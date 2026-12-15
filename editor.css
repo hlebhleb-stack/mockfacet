@@ -383,7 +383,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .open-result[data-lighting] [data-scene]:last-child:not([data-ready]),
 .open-result[data-base]:has([data-scene]:first-child[data-ready=true]) [data-scene]:last-child{opacity:0}
 header .playback{margin-left:8px}
-header .playback svg{width:16px;height:16px;fill:currentColor}
+header .playback svg{width:16px;height:16px;stroke-width:2}
 header:not(:has(.lighting)) .playback{margin-left:auto}
 header .playback+#expand{margin-left:8px}
 @media(max-width:720px){

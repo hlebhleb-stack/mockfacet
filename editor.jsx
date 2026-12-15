@@ -1,13 +1,12 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Button,Slider,Finishes,Lighting} from './controls'
-import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw} from 'lucide-react'
+import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {usePanel,usePreviewMotion,useRail} from './motion'
 import {useRotation} from './rotation'
 import {Library,remember} from './library'
 import {baseId,lightingFor,initialLighting} from './lighting.mjs'
-import {Play,Pause} from 'lucide-react'
 import {openClip,release,encodeClip} from './video'
 import wallpaper from './assets/images.jpeg'
 
@@ -336,7 +335,7 @@ function Editor(){
      {!expanded&&<Button aria-label="Catalog" className="back" icon={<ChevronLeft/>}
        title="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
-    {video&&<Button className="playback" disabled={saving} icon={playing?<Pause/>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
+    {video&&<Button className="playback" disabled={saving} icon={playing?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
     <footer hidden={expanded}>
