@@ -90,7 +90,6 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 .sizes small{font-size:13px;font-weight:400;color:#393939;font-variant-numeric:tabular-nums}
 .sizes svg{margin-left:auto;visibility:hidden}
 .sizes [aria-pressed=true] svg{visibility:visible}
-.device .sizes{width:184px}
 .drop{position:absolute;inset:0;background:#0006;display:grid;place-items:center;z-index:5;pointer-events:none}
 .drop>div,.notice{display:flex;gap:12px;align-items:center;padding:14px 22px;border-radius:28px}
 .notice{position:absolute;left:50%;transform:translateX(-50%);top:100px;z-index:4;width:max-content;max-width:90%;pointer-events:none;text-align:center}
@@ -264,7 +263,6 @@ header .playback svg{width:16px;height:16px;stroke-width:2}
 header:not(:has(.lighting)) .playback{margin-left:auto}
 header .playback+#expand{margin-left:8px}
 .device .sizes:has(.video-formats){width:224px}
-.video-formats{border-top:1px solid #0002;padding-top:4px;margin-top:4px}
 .device[data-solid] #hero.transparent{background:#f3f3f3}
 
 /* Keep the footer at the foot of short result lists and after the last card. */

@@ -156,12 +156,11 @@ export async function orbit(mesh,tex,width,settings,canvas){
   const x=p[i]=n*(.5+p[i]/176)-.5,y=p[i+1]=n*(.5+p[i+1]/176)-.5
   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
  }
- const detail=settings.detail
  const pad=Math.ceil(size*.023)
- const x0=exporting||detail?Math.floor(left/aa)-pad:0
- const y0=exporting||detail?Math.floor(top/aa)-pad:0
+ const x0=exporting?Math.floor(left/aa)-pad:0
+ const y0=exporting?Math.floor(top/aa)-pad:0
  const w=x0?Math.ceil(right/aa)+pad-x0:size
- const h=detail?Math.ceil((top+bottom)/2/aa)-y0:y0?Math.ceil(bottom/aa)+pad-y0:size
+ const h=y0?Math.ceil(bottom/aa)+pad-y0:size
  p.x0=x0*aa;p.y0=y0*aa;p.size=n
  const result=canvas(w,h),g=result.getContext('2d')
  for(let i=0;i<p.length;i+=7){p[i]-=x0*aa;p[i+1]-=y0*aa}

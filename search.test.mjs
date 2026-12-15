@@ -13,10 +13,9 @@ for(const [query,expected] of [
  ['айфон без фона',[41,42,43,44,45,46]],['ipohne 18 pro',ids],['фйащт 18 зкщ',ids],
  ['iphone 17 pro',[]],['iphone 18 pro max',[]],['iphone18pro',ids]
 ])test(query,()=>assert.deepEqual(find(query).items.map(s=>s.id),expected))
-test('crop intent',()=>{
- assert.equal(find('крупный план спереди').detail,true)
- assert.equal(find('full device').detail,false)
- assert.equal(find('спереди').detail,null)
+test('legacy crop searches still find the full device',()=>{
+ assert.deepEqual(find('крупный план спереди').items.map(s=>s.id),[42])
+ assert.deepEqual(find('full device').items.map(s=>s.id),ids.slice(5))
 })
 for(const [query,expected] of [
  ['мокапы',ids],['Mockups',ids],['айфон с прозрачным фоном',ids.slice(5)],

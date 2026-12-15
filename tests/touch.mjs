@@ -89,9 +89,36 @@ await run(async(browser,url)=>{
  await tap('#result-42')
  await frame(42)
  assert.ok(await page.getByRole('radio',{name:'Glacier'}).isChecked())
- await tap('#format')
- await page.locator('.sizes button').nth(1).tap()
+ // A changing preview must not toggle the disabled style of the export button.
+ await page.evaluate(()=>{
+  const save=document.querySelector('#save')
+  window.exportChanges=new MutationObserver(records=>window.toggles+=records.length)
+  window.toggles=0
+  window.exportChanges.observe(save,{attributes:true,attributeFilter:['disabled']})
+ })
+ // Square render coordinates keep the same scale while the silhouette changes.
+ const fixedFrame=()=>hero.evaluate(c=>c.width===c.height)
+ assert.ok(await fixedFrame())
+ const area=await page.locator('.stage').boundingBox()
+ const x=area.x+area.width/2,y=area.y+area.height/2
+ await page.mouse.move(x,y-130)
+ await page.mouse.down()
+ await page.mouse.move(x+26,y-128,{steps:5})
+ await page.mouse.move(x+130,y,{steps:8})
+ await page.mouse.up()
+ const changes=await page.evaluate(()=>{
+  window.exportChanges.disconnect()
+  return window.toggles
+ })
+ assert.equal(changes,0,'Export must stay enabled during rotation')
+ const [rotated]=await Promise.all([page.waitForEvent('download'),tap('#save')])
+ const output=PNG.sync.read(await readFile(await rotated.path()))
+ assert.ok(output.width>output.height,'export uses the final quarter turn')
  await frame(42)
+ assert.ok(await fixedFrame())
+ await tap('[aria-label="Reset rotation"]')
+ await frame(42)
+ assert.equal(await page.locator('#format').count(),0)
  await tap('.back')
  await page.waitForSelector('.catalog:visible')
  await page.waitForSelector('.cutout img[data-ready=true]')

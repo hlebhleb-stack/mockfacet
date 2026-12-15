@@ -198,7 +198,7 @@ async function create(){
  let last
  return (input,width,settings)=>{
   if(context.isContextLost())throw Error('3D context lost')
-  const {rotation,detail,pos,bright,glass}=settings
+  const {rotation,pos,bright,glass}=settings
   for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options.Silver
   if(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
    const g=map.image.getContext('2d')
@@ -213,7 +213,7 @@ async function create(){
   if(canvas.width!==n)renderer.setSize(n,n,false)
   renderer.render(scene,camera)
   let x=0,y=0,w=n,h=n
-  if(!width||detail||settings.cover){
+  if(!width||settings.cover){
    const v=new Vector3()
    let right=0,bottom=0
    x=y=n
@@ -222,10 +222,10 @@ async function create(){
     const px=(1+v.x)*n/2,py=(1-v.y)*n/2
     x=Math.min(x,px);right=Math.max(right,px);y=Math.min(y,py);bottom=Math.max(bottom,py)
    }
-   const pad=Math.ceil(n*.023),middle=(y+bottom)/2
+   const pad=Math.ceil(n*.023)
    x=Math.floor(x)-pad;y=Math.floor(y)-pad
    w=Math.ceil(right)+pad-x
-   h=(detail?Math.ceil(middle):Math.ceil(bottom)+pad)-y
+   h=Math.ceil(bottom)+pad-y
   }
   const result=makeCanvas(w,h)
   result.getContext('2d').drawImage(canvas,-x,-y)

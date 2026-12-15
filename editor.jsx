@@ -65,7 +65,7 @@ function Editor(){
  const [selected,select]=useState(()=>[Math.max(0,photoIndex(start)),Math.max(0,devices.indexOf(start))])
  const [rotation,rotate]=useState(()=>orientation(start?.id))
  const [finish,setFinish]=useState('Silver')
- const [format,setFormat]=useState(0),[detail,setDetail]=useState(false)
+ const [format,setFormat]=useState(0)
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
  const [alpha,setAlpha]=useState(true)
@@ -83,10 +83,13 @@ function Editor(){
  const [done,setDone]=useState(null)
  const focusSearch=useRef(false)
  const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
- const opts=useMemo(()=>({...settings,cover:!!mode&&touchScreen.matches,detail:!!mode&&detail,rotation:mode?rotation:null,finish:mode?finish:null}),[settings,mode,detail,rotation,finish])
- // Only offer the exact composition currently visible in the preview.
- const composition=useMemo(()=>({sc,input,opts,width,aspect}),[sc,input,opts,width,aspect])
- const canExport=!decoding&&ready===composition
+ // Keep a fixed camera frame while rotating. Only covers and downloads trim transparent margins.
+ const setup=useMemo(()=>({...settings,finish:mode?finish:null}),[settings,mode,finish])
+ const opts=useMemo(()=>({...setup,rotation:mode?rotation:null}),[setup,mode,rotation])
+ const composition=useMemo(()=>({sc,input,setup,opts,width,aspect}),[sc,input,setup,opts,width,aspect])
+ const previewReady=!decoding&&ready===composition
+ // 3D export renders the pose at tap time. Only rotation may differ from the loaded preview.
+ const canExport=previewReady||(!decoding&&!!mode&&ready?.sc===sc&&ready.input===input&&ready.setup===setup)
  const [renderFailed,failRender]=useState(false),[retry,reload]=useState(0)
  const [lightweight,quick]=useState(false)
  const live=useRef()
@@ -117,7 +120,7 @@ function Editor(){
   expand(false);setPanel('');browse(true);setDone(null)
   if(location.hash)history.replaceState(null,'',location.href.split('#')[0])
  }
- function pick(sc,crop=null,follow=false){
+ function pick(sc,follow=false){
   if(!follow){
    if(catalog)history.pushState({fromGrid:true},'',hashFor(sc))
    else history.replaceState(history.state,'',hashFor(sc))
@@ -129,7 +132,6 @@ function Editor(){
   direction.current=next===mode?Math.sign(i-position):next-mode
   if(next){
    if(sc!==group[position]||!mode)rotate(orientation(sc.id))
-   if(crop!==null)setDetail(crop)
   }
   remember(sc.id)
   select(old=>old.map((v,k)=>k===next?i:v))
@@ -140,7 +142,7 @@ function Editor(){
    const id=currentNotice(),target=linkedScene()
    setNotice(id)
    if(id)browse(true)
-   else if(target)pick(target,null,true)
+   else if(target)pick(target,true)
    else openCatalog()
   }
   window.addEventListener('hashchange',follow)
@@ -178,12 +180,12 @@ function Editor(){
     if(!c)return
     if(stale){
      // A continuous gesture can outpace the worker. Present intermediate frames
-     // without enabling export until the current pose lands.
+     // without marking the latest pose as displayed.
      const now=live.current
      if(mode&&lightweight&&now.lightweight&&!now.catalog&&now.sc===sc&&now.input===input&&now.finish===finish)draw(hero.current,c)
      return
     }
-    display(c,{sc,input,detail:opts.detail,aspect,direction:direction.current,lightweight},draw)
+    display(c,{sc,input,aspect,direction:direction.current,lightweight},draw)
     setReady(composition)
     if(!touchScreen.matches&&!video&&!mode&&!lightweight&&!expanded&&w<=2560){
      warm=setTimeout(async()=>{
@@ -223,7 +225,7 @@ function Editor(){
   return ()=>{active=false;video.pause()}
  },[video,catalog,saving,playing])
  useEffect(()=>{
-  if(!video||catalog||saving||!canExport||lightweight)return
+  if(!video||catalog||saving||!previewReady||lightweight)return
   let stopped=false,animation,last=-1
   async function tick(){
    if(stopped)return
@@ -251,7 +253,7 @@ function Editor(){
    video.removeEventListener('seeked',tick)
    cancelAnimationFrame(animation)
   }
- },[video,composition,catalog,saving,canExport,lightweight,playing])
+ },[video,composition,catalog,saving,previewReady,lightweight,playing])
  function restore(){
   request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
  }
@@ -349,14 +351,14 @@ function Editor(){
    if(c.silent)toast('Saved without audio — unsupported audio codec')
    const a=document.createElement('a')
    a.href=URL.createObjectURL(c.blob??c.png)
-   a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+(opts.detail?'-Detail':'')+'-'+c.width+'x'+c.height+'.'+(c.ext??'png')
+   a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+'-'+c.width+'x'+c.height+'.'+(c.ext??'png')
    document.body.append(a);a.click();a.remove();setDone(composition);savedTimer.current=setTimeout(()=>setDone(null),1150);setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }catch(e){if(!controller.current?.signal.aborted){console.error(e);toast(video?'Video export failed — try Chrome or a smaller size':'Export failed — try another size')}}
   finally{save(false)}
  }
  const toggleFocus=()=>{setPanel('');expand(!expanded)}
  const isAdjust=panel==='adjust',isSize=panel==='format'
- const sizes=mode?[['Full device',''],['Top detail','']]:formats
+ const formatLabel=mode?'Video background':'Export size'
  return <>
  {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
  <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
@@ -371,7 +373,7 @@ function Editor(){
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
      if(start&&end&&!e.touches?.length&&Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
     {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
-    <canvas id="hero" data-moving={lightweight} aria-busy={!canExport&&!renderFailed} aria-label={mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
+    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
    </div>
     <header>
@@ -403,16 +405,15 @@ function Editor(){
    </div>
      </div>
    <div className="export">
-    <Button id="format" className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={mode?'Device crop':'Export size'} title={mode?'Device crop':pixels}>
-     {mode?(detail?'Top detail':'Full device'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
-    </Button>
-    {showSize&&<div inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={mode?'Device crop':'Export size'}>
-     {sizes.map(([label,px],i)=><button key={i} aria-pressed={i===(mode?+detail:format)} onClick={()=>{mode?setDetail(!!i):setFormat(i);setPanel('');document.getElementById('format').focus()}}>
-      <span>{label}</span>{px&&<small>{px}</small>}<Check/></button>)}
-    {video&&!!mode&&<div className="video-formats">
-     {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('')}}>
-      <span>{label}</span><small>{i?'MP4':'WebM'}</small><Check/></button>)}
-    </div>}
+    {(!mode||video)&&<Button id="format" className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={formatLabel} title={mode?formatLabel:pixels}>
+     {mode?(alpha?'Transparent':'Light gray'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
+    </Button>}
+    {showSize&&(!mode||video)&&<div inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
+     {mode?<div className="video-formats">
+      {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('');document.getElementById('format').focus()}}>
+       <span>{label}</span><small>{i?'MP4':'WebM'}</small><Check/></button>)}
+     </div>:formats.map(([label,px],i)=><button key={i} aria-pressed={i===format} onClick={()=>{setFormat(i);setPanel('');document.getElementById('format').focus()}}>
+      <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
     <Button id="save" aria-label={video?(saving?"Cancel video export":"Export video"):undefined} disabled={saving?!controller.current:!canExport} aria-busy={saving} onClick={download} title={video?saving?'Cancel video export':mode&&alpha?'Export transparent WebM':'Export video':'Download PNG'}>
       {!saving&&<Download className="mobile-icon"/>}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?percent+"% ×":"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>

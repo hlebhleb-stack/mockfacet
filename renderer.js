@@ -14,7 +14,7 @@ if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&
  const url=URL.createObjectURL(new Blob([renderSource],{type:'text/javascript'}))
  try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
 }
-const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.detail,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
+const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
 async function paint({sc,input,width,settings,ratio,output,dynamic}){
  if(!sc.photo){
   const result=await renderHandset(input,width,settings,output)

@@ -102,11 +102,10 @@ export function indexCatalog(scenes){
   return {sc,tags}
  })
  return raw=>{
-  if(!raw.trim()||/^(?:мокап(?:ы|ов|а)?|mock[ -]?ups?)$/i.test(raw.trim()))return {items:scenes,detail:null}
+  if(!raw.trim()||/^(?:мокап(?:ы|ов|а)?|mock[ -]?ups?)$/i.test(raw.trim()))return {items:scenes}
   for(const candidate of [raw,swap(raw)]){
    const parts=intents(candidate,words)
    if(!parts.length)continue
-   const detail=parts.some(t=>t.has('detail'))?true:parts.some(t=>t.has('full'))?false:null
    const items=[]
    for(const {sc,tags} of records){
     let score=0
@@ -118,8 +117,8 @@ export function indexCatalog(scenes){
     }
     if(score)items.push({sc,score})
    }
-   if(items.length)return {items:items.sort((a,b)=>b.score-a.score).map(r=>r.sc),detail}
+   if(items.length)return {items:items.sort((a,b)=>b.score-a.score).map(r=>r.sc)}
   }
-  return {items:[],detail:null}
+  return {items:[]}
  }
 }

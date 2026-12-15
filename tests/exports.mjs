@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {PNG} from 'pngjs'
 import {readFile} from 'node:fs/promises'
 
-// Validate downloaded pixels, including transparent padding and the intended open bottom on detail crops.
+// Validate downloaded pixels, including transparent padding on every edge of the device.
 await run(async (browser,url)=>{
  const page=await browser.newPage({reducedMotion:'reduce'})
  const formats=[[3840,2160],[1920,1080],[1080,1350],[1080,1080]]
@@ -32,12 +32,14 @@ await run(async (browser,url)=>{
    }else if(target===39||target===37)await page.click('header .lighting')
    else await page.click('#thumb'+target)
    await page.waitForSelector('#hero[data-frame="'+(device?42:target)+'"][aria-busy=false]')
-   const cases=device?[[0,'Silver'],[1,'Silver']]:[[0],[1],[2],[3]]
+   const cases=device?[[0,'Silver']]:[[0],[1],[2],[3]]
    if(device&&target[0]===180)cases.push([0,'Black'],[0,'Glacier'],[0,'Burgundy'])
    for(const [i,finish] of cases){
     if(device)await page.getByRole('radio',{name:finish}).check()
-    await page.click('#format')
-    await page.locator('.sizes button').nth(i).click()
+    else{
+     await page.click('#format')
+     await page.locator('.sizes button').nth(i).click()
+    }
     await page.waitForSelector('#save:enabled')
     const [download]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
     const name=download.suggestedFilename()
@@ -91,8 +93,8 @@ await run(async (browser,url)=>{
      if(!i&&target[0]!==180)sizes.add(w+'x'+h)
      assert.ok(clear>w*h*.02,name)
      assert.equal(side,0,name)
-     assert.equal(bottom>0,i===1,name)
-     assert.equal(name.includes('-Detail-'),i===1,name)
+     assert.equal(bottom,0,name)
+     assert.ok(!name.includes('-Detail-'),name)
     }else{
      assert.deepEqual([w,h],formats[i],name)
      assert.equal(solid,w*h,name)

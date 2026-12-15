@@ -81,9 +81,9 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   observer.observe(el)
   return ()=>observer.disconnect()
  },[expanded,adjusting,cropped])
- return function display(frame,{sc,input,detail,aspect,direction,lightweight},draw){
+ return function display(frame,{sc,input,aspect,direction,lightweight},draw){
   const before=current.current,el=hero.current,device=!sc.photo
-  const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||before.detail!==detail||(!device&&before.aspect!==aspect))
+  const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||(!device&&before.aspect!==aspect))
   const delta=changed&&sc!==before.sc?direction*12:0
   if(changed){
    outgoing.current?.remove()
@@ -91,7 +91,7 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
    moving.current?.cancel()
   }
   el.classList.toggle('transparent',device)
-  if(lightweight&&before&&!changed){
+  if(!device&&lightweight&&before&&!changed){
    if(!before.lightweight){
     el.style.width=el.offsetWidth+"px"
     el.style.height=el.offsetHeight+"px"
@@ -106,6 +106,6 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'
   el.dataset.frame=sc.id
-  current.current={sc,input,detail,aspect,lightweight}
+  current.current={sc,input,aspect,lightweight}
  }
 }

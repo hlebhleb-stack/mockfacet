@@ -13,7 +13,7 @@ const {cardId,cards}=indexCollections(scenes)
 const sceneById=new Map(scenes.map(s=>[s.id,s]))
 const coverRotation=[36,-6,0]
 const filters=['All','Scenes','Devices','Saved','Recent']
-const examples=['In hand','Transparent','Close up']
+const examples=['In hand','Transparent','Front view']
 function CatalogFilter({value,onChange}){
  const [expanded,show]=useState(false)
  const root=useRef(),trigger=useRef(),menu=useRef()
@@ -108,8 +108,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
     if(previous?.settings===settings&&previous.color===color)continue
     try{
      const width=sc.photo?Math.min(1440,Math.ceil(target.clientWidth*devicePixelRatio/160)*160):960
-     // Catalog covers always show the complete device. Crop intent applies only on opening.
-     const c=await requestFrame('library',sc,input,Math.max(640,width),{...settings,detail:false,cover:true,rotation:sc.photo?null:coverRotation,finish:color})
+     const c=await requestFrame('library',sc,input,Math.max(640,width),{...settings,cover:true,rotation:sc.photo?null:coverRotation,finish:color})
      if(stopped)return
      if(!c)continue
      if(!visible.has(target)||!target.isConnected)continue
@@ -194,7 +193,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   last.current=card.id
   position.current=grid.current.scrollTop
   highlight(-1)
-  pick(card.selected,result.detail)
+  pick(card.selected)
  }
  function change(value){
   type(value);highlight(-1);grid.current.scrollTop=0

@@ -138,7 +138,7 @@ await run(async (browser,url)=>{
  await page.goForward();await frame(34)
  await page.keyboard.press('Control+k');await page.waitForSelector('#search:focus')
  await search.fill('снизу крупный план');await search.press('Enter');await frame(46)
- assert.match(await page.innerText('#format'),/Top detail/)
+ assert.equal(await page.locator('#format').count(),0)
  const hero=page.locator('#hero')
  const snapshot=()=>hero.evaluate(c=>c.toDataURL())
  const first=await snapshot()
@@ -165,7 +165,7 @@ await run(async (browser,url)=>{
  await page.waitForSelector('#result-42 canvas[data-finish=Glacier][data-ready=true]')
  await page.click('#result-42');await frame(42)
  assert.ok(await page.getByRole('radio',{name:'Glacier'}).isChecked())
- assert.match(await page.innerText('#format'),/Top detail/)
+ assert.equal(await page.locator('#format').count(),0)
  await page.click('.back');await grid()
  for(const scope of ['Devices','All']){
   await tab(scope)
@@ -176,9 +176,9 @@ await run(async (browser,url)=>{
    const g=c.getContext('2d')
    const bottom=g.getImageData(0,c.height-1,c.width,1).data
    return c.height>2.22*c.width&&bottom.every((v,i)=>i%4!==3||v===0)
-  }),scope+' must show the whole phone after Top detail')
+  }),scope+' must show the whole phone after a legacy search')
  }
- console.log('✓ full catalog covers after Top detail with an uploaded screen')
+ console.log('✓ full catalog covers after a legacy search with an uploaded screen')
  await swatch('Silver').check()
  await layout(page,bar)
  await page.click('#result-33');await frame(33)
@@ -204,8 +204,7 @@ await run(async (browser,url)=>{
  await layout(page,controls)
  await page.click('#adjust');await layout(page,controls)
  await page.keyboard.press('Escape')
- await page.click('#format');await layout(page,controls)
- await page.keyboard.press('Escape')
+ assert.equal(await page.locator('#format').count(),0)
  assert.equal(await page.locator('main .thumb').count(),0)
  const box=await page.locator('.stage').boundingBox()
  const before=await snapshot()
@@ -258,7 +257,6 @@ await run(async (browser,url)=>{
   Object.defineProperty(event,type==='paste'?'clipboardData':'dataTransfer',{value:files})
   document.body.dispatchEvent(event)
  },type)
- await page.click('#format');await page.locator('.sizes button').first().click()
  await frame(42)
  for(const type of ['paste','drop']){
   await inject(type)
