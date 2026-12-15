@@ -216,6 +216,16 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  --filter-size:132px;grid-template-columns:var(--filter-size) minmax(0,275px) auto;justify-content:center;gap:8px;pointer-events:none
 }
 .catalog-bar>*{pointer-events:auto}
+.catalog-brand{display:grid;place-items:center;justify-self:start;pointer-events:none}
+.catalog-brand img{display:block;width:32px;height:32px}
+@media(min-width:1000px){
+ .catalog-brand{position:absolute;left:16px;top:16px;width:40px;height:40px;border-radius:50%;
+  background:rgb(241 241 243 / .84)}
+}
+@media(max-width:999px){
+ .catalog-brand{grid-column:1 / -1;margin-bottom:3px}
+ .catalog{scroll-padding-top:115px}
+}
 
 .searchbox{width:100%;min-width:0;height:40px;display:flex;align-items:center;gap:9px;padding-inline:16px;border-radius:999px}
 .searchbox:has(input:focus){background-color:rgb(224 226 230 / .82)}
@@ -289,7 +299,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 }
 @media(max-width:999px){
  .catalog-bar{padding:14px 0}
- .catalog{scroll-padding-top:78px}
  .catalog-bar .upload .primary{padding-inline:16px}
 }
 @media(max-width:650px){

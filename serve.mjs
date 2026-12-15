@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 
 const port=Number(process.env.PORT||4178)
 const assetList=new URL('web-assets.json',import.meta.url)
-const types={glb:'model/gltf-binary',hdr:'application/octet-stream',png:'image/png',jpg:'image/jpeg',webp:'image/webp'}
+const types={svg:'image/svg+xml',glb:'model/gltf-binary',hdr:'application/octet-stream',png:'image/png',jpg:'image/jpeg',webp:'image/webp'}
 const server=createServer(async(req,res)=>{
  const fail=code=>{res.writeHead(code);res.end()}
  if(!['GET','HEAD'].includes(req.method))return fail(405)
@@ -13,7 +13,7 @@ const server=createServer(async(req,res)=>{
  try{
   const path=req.url.slice(1)
   if(path){
-   if(!['assets/iphone.glb','model/studio.hdr'].includes(path)&&!/^assets\/(?:(?:photo|device|preview)[0-9]+|preview42-(?:Black|Glacier|Burgundy))\.(?:jpg|png|webp)$/.test(path))return fail(404)
+   if(!['assets/iphone.glb','model/studio.hdr','mockfacet.svg'].includes(path)&&!/^assets\/(?:(?:photo|device|preview)[0-9]+|preview42-(?:Black|Glacier|Burgundy))\.(?:jpg|png|webp)$/.test(path))return fail(404)
    const allowed=JSON.parse(await readFile(assetList,'utf8'))
    if(!allowed.includes(path))return fail(404)
   }

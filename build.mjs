@@ -46,7 +46,7 @@ const scenes=data.filter(([id])=>id>=40||!process.env.PREVIEW||fs.existsSync('as
 })
 import {build} from 'esbuild'
 const worker=await build({entryPoints:['render-worker.js'],bundle:true,minify:true,write:false,target:'es2022'})
-const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl'},bundle:true,minify:true,write:false,jsx:'automatic',target:'es2022',legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'}})
+const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl','.svg':'dataurl'},bundle:true,minify:true,write:false,jsx:'automatic',target:'es2022',legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'}})
 const out=process.env.PREVIEW?'preview.html':'MockFacet.html'
 
 const licenses=['three','react','react-dom','scheduler','lucide-react'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n')
@@ -55,7 +55,8 @@ const sources=local?modelFiles:modelFiles.map(path=>'data:application/octet-stre
 // Both lighting variants share the same photograph and rendered phone.
 const compact=records.map(sc=>sc.id===39?{id:sc.id,name:sc.name,white:sc.white,cut:sc.cut,preview:sc.preview,tags:sc.tags}:sc)
 const js='const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.id===39?{...all.find(a=>a.id===38),...s}:s);\n'+bundle.outputFiles[0].text
-const template=read('layout.html')
+const favicon=local?'mockfacet.svg':'data:image/svg+xml;base64,'+fs.readFileSync('mockfacet.svg').toString('base64')
+const template=read('layout.html').replace('/*FAVICON*/',favicon)
 const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')).replace('/*STUDIO*/',()=>js)
 fs.writeFileSync(out+'.tmp',page+'\n<!--\n'+licenses.replaceAll('--','—')+'\n-->')
 fs.renameSync(out+'.tmp',out)
@@ -65,6 +66,6 @@ if(!process.argv.includes('--web'))emit(out,scenes,false)
 if(!process.env.PREVIEW){
  const records=scenes.map(sc=>({...sc,preview:attachments.get(sc.preview)||null,phone:attachments.get(sc.phone)||null,photo:attachments.get(sc.photo)||null,
   covers:sc.covers&&Object.fromEntries(Object.entries(sc.covers).map(([name,data])=>[name,attachments.get(data)]))}))
- fs.writeFileSync('web-assets.json',JSON.stringify([...attachments.values(),...modelFiles]))
+ fs.writeFileSync('web-assets.json',JSON.stringify([...attachments.values(),...modelFiles,'mockfacet.svg']))
  emit('web.html',records,true)
 }

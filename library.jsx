@@ -4,6 +4,7 @@ import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-r
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
 import {requestFrame} from './renderer'
+import mockfacet from './mockfacet.svg'
 
 const search=indexCatalog(scenes)
 const {cardId,cards}=indexCollections(scenes)
@@ -229,6 +230,7 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
  const emptyList=!query.trim()&&(scope==='Recent'||scope==='Saved')
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
   <div className="catalog-bar" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
+   <div className="catalog-brand"><img src={mockfacet} alt="MockFacet" width="32" height="32"/></div>
    {open&&<CatalogFilter value={scope} onChange={changeFilter}/>}
    <div className="frost searchbox" role="search">
     <Search aria-hidden="true"/>
