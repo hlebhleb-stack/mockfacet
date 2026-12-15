@@ -1,0 +1,91 @@
+import {renderHandset,softwareMesh} from './handset'
+import {render,texture} from './studio'
+
+// Run one job at a time. A busy slider only needs its latest pending frame.
+let worker,active=false,lastInput,remaining=0
+function workerScene(sc){
+ if(!sc.photo)return sc
+ if((sc.phone||sc.photo).startsWith('data:'))return sc
+ return {...sc,phone:sc.phone&&new URL(sc.phone,location.href).href,photo:sc.photo&&new URL(sc.photo,location.href).href}
+}
+const sent=new Set(),queue=new Map(),cache=new Map()
+const budget=12_000_000 // 48 MB of RGBA preview pixels, never cache full exports
+if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&typeof Worker!=='undefined'){
+ const url=URL.createObjectURL(new Blob([renderSource],{type:'text/javascript'}))
+ try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
+}
+const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.detail,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
+async function paint({sc,input,width,settings,ratio,output}){
+ if(!sc.photo){
+  const result=await renderHandset(input,width,settings,output)
+  if(result){result.gpu=true;return result}
+  sc={...sc,mesh:await softwareMesh()}
+ }
+ if(worker){
+  try{
+   const source=lastInput===input?null:await createImageBitmap(input)
+   const result=await new Promise((resolve,reject)=>{
+    worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result)
+    worker.onerror=reject
+    worker.onmessageerror=reject
+    worker.postMessage({id:sc.id,scene:sent.has(sc.id)?null:workerScene(sc),source,width,settings,ratio,output},source?[source]:[])
+   })
+   lastInput=input
+   sent.add(sc.id)
+   return result
+  }catch{
+   worker.terminate()
+   worker=null
+   lastInput=null
+  }
+ }
+ const c=await render(sc,width,texture(input,settings.pos),settings,ratio)
+ return output?{png:await new Promise(resolve=>c.toBlob(resolve,'image/png')),width:c.width,height:c.height}:c
+}
+function discard(key){
+ const frame=cache.get(key)
+ remaining-=frame.width*frame.height
+ frame.close?.()
+ cache.delete(key)
+}
+let cachedInput
+async function pump(){
+ if(active)return
+ for(const kind of ['export','preview','library','thumb','warm']){
+  const job=queue.get(kind)
+  if(!job)continue
+  active=true
+  queue.delete(kind)
+  const {params,resolve,reject,key}=job
+  try{
+   const frame=cache.get(key)??await paint(params)
+   if(key&&params.input===cachedInput&&!cache.has(key)){
+    cache.set(key,frame)
+    remaining+=frame.width*frame.height
+    while(cache.size>1&&remaining>budget)discard(cache.keys().next().value)
+   }
+   resolve(frame)
+  }catch(e){reject(e)}
+  finally{active=false;queueMicrotask(pump)}
+  return
+ }
+}
+export function requestFrame(kind,sc,input,width,settings,ratio=16/9){
+ if(input!==cachedInput){
+  for(const key of cache.keys())discard(key)
+  cachedInput=input
+ }
+ const params={sc,input,width,settings,ratio,output:kind==='export'}
+ const key=params.output?null:keyOf(params)
+ const old=queue.get(kind)
+ if(old){old.resolve(null);queue.delete(kind)}
+ if(cache.has(key)){
+  const frame=cache.get(key)
+  cache.delete(key);cache.set(key,frame)
+  return Promise.resolve(frame)
+ }
+ return new Promise((resolve,reject)=>{
+  queue.set(kind,{params,key,resolve,reject})
+  pump()
+ })
+}

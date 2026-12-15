@@ -1,0 +1,248 @@
+import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
+import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
+ Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils} from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
+import {texture} from './studio'
+import {studioMaterial,opticalWells} from './materials'
+
+// These coplanar faces need the same drawing order in both renderers.
+const glassLayers={KSynYqG:1,xTzzeAL:2,vHOOXzH:3}
+const makeCanvas=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
+async function bytes(url){
+ if(url.startsWith('data:'))return Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0)).buffer
+ const response=await fetch(url)
+ if(!response.ok)throw Error('Missing 3D asset')
+ return response.arrayBuffer()
+}
+let parsed,packed
+// GLTFLoader does not apply KHR_materials_variants automatically. Resolve
+// each material once, with the same UV/normal handling as the default.
+async function loadFinishes(model){
+ const {parser,scene}=model,ext='KHR_materials_variants'
+ const names=parser.json.extensions[ext].variants.map(v=>v.name)
+ const changed=new Map(),pending=[]
+ scene.traverse(o=>{
+  if(!o.isMesh)return
+  const {meshes,primitives}=parser.associations.get(o)
+  const mappings=parser.json.meshes[meshes].primitives[primitives].extensions?.[ext]?.mappings
+  const original=o.material
+  studioMaterial(original)
+  if(!mappings)return
+  const options=Object.fromEntries(names.map(name=>[name,original]))
+  changed.set(o,options)
+  for(const {material,variants} of mappings){
+   pending.push(parser.getDependency('material',material).then(mat=>{
+    o.material=mat
+    parser.assignFinalMaterial(o)
+    studioMaterial(o.material)
+    for(const id of variants)options[names[id]]=o.material
+    o.material=original
+   }))
+  }
+ })
+ await Promise.all(pending)
+ return {...model,changed,names}
+}
+function modelData(){
+ return parsed??=bytes(handsetSources[0]).then(data=>new GLTFLoader().parseAsync(data,'')).then(loadFinishes).catch(e=>{parsed=null;throw e})
+}
+// Use the exact same GLB on machines without WebGL2. Only the shading is simpler.
+export async function softwareMesh(){
+ if(packed)return packed
+ const model=await modelData()
+ const meshes=[]
+ let count=0,total=0
+ model.scene.traverse(o=>{
+  if(!o.isMesh)return
+  meshes.push(o)
+  count+=o.geometry.attributes.position.count
+  total+=o.geometry.index.count
+ })
+ const vertices=new Float32Array(count*7),indices=new Uint32Array(total)
+ const body=meshes.find(o=>o.name.startsWith('tOqBb'))
+ const colors=Object.fromEntries(model.names.map(name=>{
+  const rgb=model.changed.get(body)[name].color.toArray()
+  return [name,rgb.map(v=>Math.pow(v,.56))]
+ }))
+ const diffuser=meshes.find(o=>o.material.name.startsWith('LcWrUUj')).material.map.image
+ const ctx=makeCanvas(diffuser.width,diffuser.height).getContext('2d')
+ ctx.drawImage(diffuser,0,0)
+ const flash=ctx.getImageData(0,0,diffuser.width,diffuser.height)
+ let base=0,t=0
+ for(const o of meshes){
+  const {attributes:{position:p,normal:n},index}=o.geometry
+  const key=o.material.name.slice(0,7)
+  const finish=key==='xTzzeAL'?10:key==='vHOOXzH'?11:o.name==='Display'?1:o.name.startsWith('nWyRniY')?7:({
+   vUgmkmb:2,NTEUvFZ:2,vmHtEpz:3,crYYDRb:3,ZKYcumT:4,Dodbyqh:4,
+   IxiedJE:6,WElbLmM:6,obqsXOw:8,nUqwlgV:5,EHAmTpu:12,fREYAZa:9,VHayjpc:9,
+   LcWrUUj:9,JledLPX:5,rWTUuVc:5,hGSiEIN:3,mEyfsug:3
+  })[key]??0
+  for(let i=0;i<p.count;i++){
+   const j=7*(base+i)
+   vertices[j]=p.getX(i)*1000;vertices[j+1]=-p.getY(i)*1000;vertices[j+2]=-p.getZ(i)*1000
+   vertices[j+3]=n.getX(i);vertices[j+4]=-n.getY(i);vertices[j+5]=-n.getZ(i);vertices[j+6]=finish
+  }
+  for(let i=0;i<index.count;i++)indices[t++]=base+index.getX(i)
+  base+=p.count
+ }
+ return packed={vertices,indices,colors,flash}
+}
+// The same front glass spans the OLED, the black border and the camera island.
+// In view space the softbox stays put as the user turns the phone.
+function coverGlass(material,reflection){
+ material.toneMapped=false
+ material.customProgramCacheKey=()=>'front-glass'
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.reflection=reflection
+  shader.fragmentShader='uniform float reflection;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 eye = normalize(vViewPosition);
+   vec3 ray = reflect(-eye, normal);
+   float viewCos = clamp(dot(eye, normal), 0., 1.);
+   float fresnel = pow(1.0 - viewCos, 4.);
+   vec3 panel = normalize(ray + (vec3(0.,0.,.47)-vViewPosition)*4.5);
+   float band = dot(panel,normalize(vec3(.48, .85, -.09)));
+   float key = smoothstep(-.05, .24, band) * (1.-smoothstep(.26,.65,band));
+   float edge = smoothstep(.5,.8, -ray.x) * (1.-smoothstep(.84,.99,-ray.x));
+   float weight = reflection * (.089+.36*fresnel);
+   // Compress bright HDR reflections in isolation to keep whites legible.
+   vec3 reflected = max(outgoingLight-totalEmissiveRadiance,vec3(0.));
+   reflected = reflected/(1.+8.*reflected) * min(1.,reflection*3.3333);
+   vec3 glass = reflected+vec3(.94,.97,1.)*weight*(.90*key+.52*edge);
+   // Anti-reflective coating on the full cover, including the clear camera window.
+   // Preserve the grazing reflection while keeping the blacks near normal incidence.
+   glass *= .052 + .948 * smoothstep(.035,.72,1.-viewCos);
+   float transmission = 1.-.32*(1.-viewCos)-.44*fresnel;
+   outgoingLight = totalEmissiveRadiance*transmission + glass;
+   #include <opaque_fragment>
+  `)
+ }
+}
+async function create(){
+ const canvas=makeCanvas(1,1)
+ const context=canvas.getContext('webgl2',{alpha:true,antialias:true})
+ if(!context)return null
+ const renderer=new WebGLRenderer({canvas,context,alpha:true,antialias:true})
+ const scene=new Scene(),camera=new PerspectiveCamera(2*Math.atan(88/470)*180/Math.PI,1,.25,.7)
+ const [model,studio]=await Promise.all([
+  modelData(),
+  bytes(handsetSources[1]).then(data=>new HDRLoader().parse(data))
+ ])
+ // White-balance the HDR lights without touching the imported display image.
+ const hdr=studio.data
+ for(let i=0;i<hdr.length;i+=4){
+  const y=.2126*DataUtils.fromHalfFloat(hdr[i])+.7152*DataUtils.fromHalfFloat(hdr[i+1])+.0722*DataUtils.fromHalfFloat(hdr[i+2])
+  // Retain the narrow sources and dark flags, dial back ambient fill.
+  const value=y<1?y**1.65:1+Math.log1p(y-1)*3.2
+  hdr[i]=DataUtils.toHalfFloat(value*.992)
+  hdr[i+1]=DataUtils.toHalfFloat(value)
+  hdr[i+2]=DataUtils.toHalfFloat(value*1.024)
+ }
+ const environment=new DataTexture(hdr,studio.width,studio.height,RGBAFormat,HalfFloatType)
+ environment.mapping=EquirectangularReflectionMapping
+ environment.flipY=true;environment.needsUpdate=true
+ scene.environment=environment
+ renderer.toneMapping=NeutralToneMapping
+ scene.environmentIntensity=.32
+ // Short strip lights make the highlights fall off across a flat rail as
+ // well as around a curved corner. Dimensions are in metres.
+ RectAreaLightUniformsLib.init()
+ function strip(x,y,z,w,h,power,color,roll){
+  const light=new RectAreaLight(color,power,w,h)
+  light.position.set(x,y,z)
+  light.lookAt(0,0,0)
+  light.rotateZ(roll)
+  scene.add(light)
+ }
+ strip(-.135,.085,.025,.042,.205,3.1,0xfffcf8,-.25)
+ strip(.125,-.068,.036,.027,.154,4.2,0xeaf3ff,.5)
+ strip(-.04,.135,-.065,.16,.045,2.7,0xf6faff,.3)
+ strip(-.068,.066,.19,.19,.24,1.05,0xffffff,-.24)
+ scene.environmentRotation.set(.21,1.08,-.14)
+ camera.position.z=.47
+ const pivot=new Group()
+ scene.add(pivot)
+ pivot.add(model.scene)
+ model.scene.position.z=.004375
+ const display=model.scene.getObjectByName('Display')
+ const position=display.geometry.attributes.position
+ const uv=new Float32Array(position.count*2)
+ for(let i=0;i<position.count;i++){
+  uv[i*2]=.5+position.getX(i)/.0665
+  uv[i*2+1]=.5+position.getY(i)/.14468
+ }
+ display.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
+ const map=new CanvasTexture(makeCanvas(1206,2622))
+ map.colorSpace=SRGBColorSpace
+ map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+ // Keep Apple's glass and clearcoat. Replace only the emissive wallpaper.
+ display.material.emissiveMap=map
+ const reflection={value:0}
+ const points=[]
+ model.scene.traverse(o=>{
+  if(!o.isMesh)return
+  const p=o.geometry.attributes.position
+  for(let i=0;i<p.count;i++)points.push(new Vector3().fromBufferAttribute(p,i))
+  // The screen, bezel and island share a plane in USD. Bias depth only.
+  const key=o.material.name.slice(0,7)
+  const layer=glassLayers[key]
+  if(o.name.startsWith('kDyuTBD'))opticalWells(o)
+  if(layer){
+   o.material.polygonOffset=true
+   o.material.polygonOffsetUnits=-4*layer
+  }
+  if(layer||key==='bjwbzXN'){
+   coverGlass(o.material,reflection)
+  }
+ })
+ let last
+ return (input,width,settings)=>{
+  if(context.isContextLost())throw Error('3D context lost')
+  const {rotation,detail,pos,bright,glass}=settings
+  for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options.Silver
+  if(!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
+   const g=map.image.getContext('2d')
+   g.drawImage(texture(input,pos),0,0)
+   display.material.emissiveIntensity=(bright*.00955)**2.2
+   reflection.value=glass/100
+   map.needsUpdate=true;last={input,pos,bright,glass}
+  }
+  const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
+  pivot.rotation.set(pitch,yaw,-roll,'ZXY')
+  const n=width||2880
+  if(canvas.width!==n)renderer.setSize(n,n,false)
+  renderer.render(scene,camera)
+  let x=0,y=0,w=n,h=n
+  if(!width||detail||settings.cover){
+   const v=new Vector3()
+   let right=0,bottom=0
+   x=y=n
+   for(const point of points){
+    v.copy(point).applyMatrix4(model.scene.matrixWorld).project(camera)
+    const px=(1+v.x)*n/2,py=(1-v.y)*n/2
+    x=Math.min(x,px);right=Math.max(right,px);y=Math.min(y,py);bottom=Math.max(bottom,py)
+   }
+   const pad=Math.ceil(n*.023),middle=(y+bottom)/2
+   x=Math.floor(x)-pad;y=Math.floor(y)-pad
+   w=Math.ceil(right)+pad-x
+   h=(detail?Math.ceil(middle):Math.ceil(bottom)+pad)-y
+  }
+  const result=makeCanvas(w,h)
+  result.getContext('2d').drawImage(canvas,-x,-y)
+  return result
+ }
+}
+
+let ready
+export async function renderHandset(input,width,settings,output){
+ ready??=create().catch(error=>{console.warn('Using software 3D',error);return null})
+ const draw=await ready
+ if(!draw)return null
+ let result
+ try{result=draw(input,width,settings)}catch(error){
+  console.warn("Using software 3D",error)
+  return null
+ }
+ if(!output)return result
+ return {width:result.width,height:result.height,png:await new Promise(resolve=>result.toBlob(resolve))}
+}

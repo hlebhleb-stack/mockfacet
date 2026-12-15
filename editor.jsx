@@ -1,0 +1,339 @@
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Button,Slider,Finishes,Lighting} from './controls'
+import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw} from 'lucide-react'
+import {requestFrame} from './renderer'
+import {usePanel,usePreviewMotion,useRail} from './motion'
+import {useRotation} from './rotation'
+import {Library,remember} from './library'
+import wallpaper from './assets/images.jpeg'
+
+const demo=new Image()
+demo.src=wallpaper
+const devices=scenes.filter(s=>!s.photo)
+const photos=scenes.filter(s=>s.photo&&s.id!==39)
+const photoIndex=s=>photos.findIndex(p=>p.id===(s?.id===39?38:s?.id))
+function initialLighting(){
+ if(start?.grip)return start.id
+ try{if(localStorage.getItem('mockups/lighting')==='39')return 39}catch{}
+ return 38
+}
+const formats=[
+ ['16:9','3840 × 2160',3840,16/9],['16:9','1920 × 1080',1920,16/9],
+ ['4:5','1080 × 1350',1080,4/5],['1:1','1080 × 1080',1080,1]]
+const defaults={bright:100,glass:30,pos:50}
+// Retain the starting direction for legacy links and directional searches.
+const front=[0,0,0]
+const orientation=id=>({41:[33,0,0],43:[-32,0,0],44:[22,-32,-30],45:[-25,-24,24],46:[8,-59,-38]})[id]||front
+const shortcut=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl V'
+function draw(target,c){
+ target.width=c.width;target.height=c.height
+ target.getContext('2d').drawImage(c,0,0)
+}
+function Adjustment({label,value,onChange,min=0,max=100}){
+ return <div className="adjust"><div>{label}<output>{value}%</output></div>
+  <Slider aria-label={label} min={min} max={max} value={value} onValueChange={onChange}/></div>
+}
+const hashFor=s=>'#'+s.name.toLowerCase().replaceAll(' ','-')
+const linkedScene=()=>scenes.find(s=>hashFor(s)===location.hash)
+const start=linkedScene()
+function Editor(){
+ const [catalog,browse]=useState(!start)
+ useEffect(()=>{if(start)remember(start.id)},[])
+ const [mode,setMode]=useState(Number(!!start&&!start.photo))
+ const [lighting,setLighting]=useState(initialLighting)
+ useEffect(()=>{try{localStorage.setItem('mockups/lighting',String(lighting))}catch{}},[lighting])
+ const litPhotos=useMemo(()=>photos.map(p=>p.grip?scenes.find(s=>s.id===lighting):p),[lighting])
+ const [selected,select]=useState(()=>[Math.max(0,photoIndex(start)),Math.max(0,devices.indexOf(start))])
+ const [rotation,rotate]=useState(()=>orientation(start?.id))
+ const [finish,setFinish]=useState('Silver')
+ const [format,setFormat]=useState(0),[detail,setDetail]=useState(false)
+ const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
+ const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
+ const [decoding,setDecoding]=useState(false)
+ const [saving,save]=useState(false),[message,notify]=useState(''),[ready,setReady]=useState(null)
+ const dismiss=useRef(false),hero=useRef(),picker=useRef(),request=useRef(0),timer=useRef(),swipe=useRef(null)
+ const group=mode?devices:litPhotos,position=selected[mode],sc=group[position]
+ const [ratio,pixels,width,aspect]=formats[format]
+ const direction=useRef(0),savedTimer=useRef()
+ const [done,setDone]=useState(null)
+ const focusSearch=useRef(false)
+ const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
+ const opts=useMemo(()=>({...settings,detail:!!mode&&detail,rotation:mode?rotation:null,finish:mode?finish:null}),[settings,mode,detail,rotation,finish])
+ // Only offer the exact composition currently visible in the preview.
+ const composition=useMemo(()=>({sc,input,opts,width,aspect}),[sc,input,opts,width,aspect])
+ const canExport=!decoding&&ready===composition
+ const [renderFailed,failRender]=useState(false),[retry,reload]=useState(0)
+ const [lightweight,quick]=useState(false)
+ const live=useRef()
+ useLayoutEffect(()=>{live.current={catalog,sc,input,lightweight,finish}})
+ const rail=useMemo(()=>{
+  const from=Math.min(Math.max(0,position-2),Math.max(0,group.length-6))
+  return group.length<=6?group:group.slice(from,from+6)
+ },[group,position])
+ const strip=useRail(position,mode,expanded,catalog)
+ const display=usePreviewMotion(hero,expanded,panel==='adjust',cropped)
+ const showAdjust=usePanel(panel==='adjust'),showSize=usePanel(panel==='format')
+ function toast(text){clearTimeout(timer.current);notify(text);timer.current=setTimeout(()=>notify(''),3400)}
+ function toggle(name){setPanel(panel===name?'':name)}
+ useLayoutEffect(()=>{
+  if(catalog&&focusSearch.current){
+   focusSearch.current=false
+   const field=document.getElementById('search')
+   field.focus();field.select()
+  }else if(!catalog){
+   document.querySelector('main .back')?.focus({preventScroll:true})
+  }
+ },[catalog])
+ function returnToGrid(){
+  if(history.state?.fromGrid)history.back()
+  else openCatalog()
+ }
+ function openCatalog(){
+  expand(false);setPanel('');browse(true);setDone(null)
+  if(location.hash)history.replaceState(null,'',location.href.split('#')[0])
+ }
+ function pick(sc,crop=null,follow=false){
+  if(!follow){
+   if(catalog)history.pushState({fromGrid:true},'',hashFor(sc))
+   else history.replaceState(history.state,'',hashFor(sc))
+  }
+  if(catalog)setReady(null)
+  browse(false);if(catalog)expand(false);dismiss.current=false
+  const next=Number(!sc.photo),i=next?devices.indexOf(sc):photoIndex(sc)
+  if(sc.grip)setLighting(sc.id)
+  direction.current=next===mode?Math.sign(i-position):next-mode
+  if(next){
+   if(sc!==group[position]||!mode)rotate(orientation(sc.id))
+   if(crop!==null)setDetail(crop)
+  }
+  remember(sc.id)
+  select(old=>old.map((v,k)=>k===next?i:v))
+  setMode(next);setPanel('')
+ }
+ useEffect(()=>{
+  const follow=()=>{const target=linkedScene();if(target)pick(target,null,true);else openCatalog()}
+  window.addEventListener('hashchange',follow)
+  return ()=>window.removeEventListener('hashchange',follow)
+ })
+ function choose(i){pick(group[(i+group.length)%group.length])}
+ function step(dir){choose(position+dir)}
+ const turn=useCallback(value=>{rotate(value);quick(true)},[])
+ const stage=useRotation(!!mode&&!catalog,turn)
+ function update(key,value){
+  adjust(s=>({...s,[key]:value}))
+  quick(true)
+ }
+ useEffect(()=>{
+  if(!lightweight)return
+  const t=setTimeout(()=>quick(false),170)
+  return ()=>clearTimeout(t)
+ },[settings,lightweight,rotation])
+ // Do not reveal pixels from the previous session when reopening a card or removing a screenshot.
+ useLayoutEffect(()=>{
+  delete hero.current.dataset.frame
+  for(const c of document.querySelectorAll('.thumb canvas'))delete c.dataset.ready
+ },[catalog,input])
+ useEffect(()=>{
+  if(catalog)return
+  failRender(false)
+  let stale=false,warm
+  const w=mode?(lightweight?520:expanded?1920:1360):
+    lightweight?(aspect<=1?540:1120):aspect<=1?1080:Math.min(width,Math.max(1920,Math.round(window.innerWidth*devicePixelRatio/16)*16))
+  async function preview(){
+   try{
+    const c=await requestFrame('preview',sc,input,w,opts,aspect)
+    if(!c)return
+    if(stale){
+     // A continuous gesture can outpace the worker. Present intermediate frames
+     // without enabling export until the current pose lands.
+     const now=live.current
+     if(mode&&lightweight&&now.lightweight&&!now.catalog&&now.sc===sc&&now.input===input&&now.finish===finish)draw(hero.current,c)
+     return
+    }
+    display(c,{sc,input,detail:opts.detail,aspect,direction:direction.current,lightweight},draw)
+    setReady(composition)
+    if(!mode&&!lightweight&&!expanded&&w<=2560){
+     warm=setTimeout(async()=>{
+      for(const delta of [1,-1]){
+       if(stale)return
+       const neighbor=group[(position+group.length+delta)%group.length]
+       try{await requestFrame('warm',neighbor,input,w,opts,aspect)}catch{return}
+      }
+     },320)
+    }
+   }catch(e){if(!stale){console.error(e);setReady(null);failRender(true)}}
+  }
+  preview()
+  return ()=>{stale=true;clearTimeout(warm)}
+ },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry])
+ useEffect(()=>{
+  if(catalog||mode||lightweight)return
+  let stale=false
+  async function fill(){
+   for(let s of rail){
+    if(stale)return
+    const c=await requestFrame('thumb',s,input,320,opts,aspect)
+    if(stale||!c)return
+    const thumb=document.getElementById('thumb'+s.id)
+    draw(thumb,c)
+    thumb.dataset.ready='true'
+    await new Promise(resolve=>setTimeout(resolve,10))
+   }
+  }
+  fill().catch(e=>{if(!stale)toast('Try another screenshot')})
+  return ()=>{stale=true}
+ },[catalog,rail,mode,input,opts,lightweight,aspect,retry])
+ function restore(){
+  request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
+ }
+ async function useFile(file){
+  if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return toast('Choose a PNG, JPEG or WebP screenshot')
+  const id=++request.current,im=new Image()
+  setDecoding(true)
+  try{
+   im.src=URL.createObjectURL(file)
+   await im.decode()
+   if(request.current!==id)return
+   if(!im.naturalWidth)throw Error()
+   notify('');setInput(im);adjust(s=>({...s,pos:50}))
+   const crop=Math.abs(im.width/im.height/(1206/2622)-1)>.002
+   if(expanded)expand(false)
+   setPanel(!catalog&&crop?'adjust':'')
+
+  }catch{if(id===request.current)toast('File unreadable — try another screenshot')}
+  finally{
+   if(id===request.current)setDecoding(false)
+   if(im.src)URL.revokeObjectURL(im.src)
+  }
+ }
+ useEffect(()=>{
+  const paste=e=>{const f=e.clipboardData?.files?.[0];if(f){e.preventDefault();useFile(f)}}
+  const over=e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();setDrag(true)}}
+  const out=e=>{if(!e.relatedTarget)setDrag(false)}
+  const drop=e=>{setDrag(false);if(e.dataTransfer.files.length){e.preventDefault();useFile(e.dataTransfer.files[0])}}
+  const key=e=>{
+   if((e.key.toLowerCase()==='k'&&(e.metaKey||e.ctrlKey))||(e.key==='/'&&!e.target.closest('input'))){
+    e.preventDefault()
+    if(catalog){
+     const el=document.getElementById('search')
+     el.focus();el.select()
+    }else{focusSearch.current=true;returnToGrid()}
+    return
+   }
+   if(catalog)return
+   if(e.key==='Escape'){
+    if(panel){document.getElementById(panel)?.focus();setPanel('')}
+    else if(expanded)expand(false)
+    else returnToGrid()
+    return
+   }
+   if(e.target.closest('input,select,[role="tablist"],[role="radiogroup"],[role="slider"],.modes')||e.metaKey||e.ctrlKey||e.altKey)return
+   if(mode&&['BracketLeft','BracketRight'].includes(e.code)){
+    e.preventDefault()
+    turn(([x,y,z])=>[x,y,z+(e.code==='BracketRight'?1:-1)*(e.shiftKey?1:5)])
+    return
+   }
+   if(mode&&['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key)){
+    e.preventDefault()
+    const delta=e.shiftKey?1:5
+    turn(([x,y,z])=>[x+(e.key==='ArrowRight'?delta:e.key==='ArrowLeft'?-delta:0),y+(e.key==='ArrowDown'?delta:e.key==='ArrowUp'?-delta:0),z])
+    return
+   }
+   if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+  }
+  const away=e=>{if(!catalog&&!e.target.closest('.popup,.trigger,.finder')){if(e.type==='pointerdown')dismiss.current=!!panel;setPanel('')}}
+  const events={paste,dragover:over,dragleave:out,drop,keydown:key,pointerdown:away,focusin:away}
+  for(let name in events)window.addEventListener(name,events[name])
+  return ()=>{for(let name in events)window.removeEventListener(name,events[name])}
+ })
+ async function download(){
+  if(saving||!canExport)return
+  setPanel('');clearTimeout(savedTimer.current);setDone(null);save(true)
+  try{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   const c=await requestFrame('export',sc,input,mode?0:width,opts,aspect)
+   if(!c.png)throw Error()
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(c.png)
+   a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+(opts.detail?'-Detail':'')+'-'+c.width+'x'+c.height+'.png'
+   document.body.append(a);a.click();a.remove();setDone(composition);savedTimer.current=setTimeout(()=>setDone(null),1150);setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }catch(e){console.error(e);toast('Export failed — try another size')}
+  finally{save(false)}
+ }
+ const toggleFocus=()=>{setPanel('');expand(!expanded)}
+ const isAdjust=panel==='adjust',isSize=panel==='format'
+ const sizes=mode?[['Full device',''],['Top detail','']]:formats
+ return <>
+ <Library open={catalog} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
+   uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
+ <main hidden={catalog} data-panel={panel} data-cropped={cropped} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
+  <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
+  <div className="workspace">
+   <section className="artboard" data-wide={!mode&&aspect>1} aria-label="Preview">
+   <div className="stage" aria-live="polite" ref={stage} onTouchStart={e=>swipe.current=!mode&&e.touches.length===1?e.touches[0]:null}
+    onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
+     if(start && Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
+    <canvas id="hero" data-moving={lightweight} aria-busy={!canExport&&!renderFailed} aria-label={mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current)toggleFocus();dismiss.current=false}}/>
+    {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
+   </div>
+    <header>
+     {!expanded&&<Button aria-label="Catalog" className="back" icon={<ChevronLeft/>}
+       onClick={returnToGrid}>Catalog</Button>}
+    {!expanded&&sc.grip&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
+    <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
+    </header>
+    <footer hidden={expanded}>
+     <div className="screen-actions">
+   <div className="import">
+    <Button id="pick" onClick={()=>picker.current.click()} title={'Drop a screenshot or paste with '+shortcut}>
+      <span>{input===demo?<><span className="wide">Add screenshot</span><span className="compact">Upload</span></>:"Replace"}</span>
+    </Button>
+    {input!==demo&&<Button icon={<X/>} aria-label="Remove screenshot" title="Remove screenshot" onClick={restore}/>}
+   </div>
+   <div className="tools">
+    {!expanded&&<Button className="trigger" id="adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}>Adjust</Button>}
+    {showAdjust&&<div inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
+     <div className="topline"><strong>Adjust</strong>{Object.keys(defaults).some(k=>settings[k]!==defaults[k])&&<button className="reset" onClick={()=>adjust(defaults)}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
+     <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
+     <Adjustment label="Reflection" value={settings.glass} onChange={v=>update('glass',v)}/>
+     {cropped&&<Adjustment label={input.width/input.height>1206/2622?'Horizontal crop':'Vertical crop'} value={settings.pos} onChange={v=>update('pos',v)}/>}
+    </div>}
+
+   </div>
+     </div>
+   <div className="export">
+    <Button id="format" className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={mode?'Device crop':'Export size'} title={mode?'Device crop':pixels}>
+     {mode?(detail?'Top detail':'Full device'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
+    </Button>
+    {showSize&&<div inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={mode?'Device crop':'Export size'}>
+     {sizes.map(([label,px],i)=><button key={i} aria-pressed={i===(mode?+detail:format)} onClick={()=>{mode?setDetail(!!i):setFormat(i);setPanel('');document.getElementById('format').focus()}}>
+      <span>{label}</span>{px&&<small>{px}</small>}<Check/></button>)}
+    </div>}
+    <Button id="save" disabled={!canExport||saving} aria-busy={saving} onClick={download} title="Download PNG">
+      <span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?"Saving":done===composition?"Saved":"Export"}</span>
+    </Button>
+   </div>
+    </footer>
+   </section>
+  </div>
+  {!!mode&&!expanded&&<div className="orbit-tools">
+   <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
+   <span className="gesture"><Rotate3d/>Drag to rotate · Scroll to tilt</span>
+   <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{quick(false);rotate(front)}}/>
+  </div>}
+  {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">
+   <Button className="prev" icon={<ChevronLeft/>} title="Previous (←)" aria-label="Previous mockup" onClick={()=>step(-1)}/>
+   <div ref={strip} className="strip" style={{"--count":rail.length}} role="group" aria-label="Scenes">
+     <span key={mode} hidden aria-hidden="true" className="marker"/>
+     {rail.map(s=><button className="thumb" key={s.id} aria-label={s.name} title={s.name} aria-pressed={sc===s} onClick={()=>pick(s)}>
+       <canvas id={'thumb'+s.id} width="320" height="180" aria-hidden="true"/></button>)}
+   </div>
+   <Button className="next" icon={<ChevronRight/>} title="Next (→)" aria-label="Next mockup" onClick={()=>step(1)}/>
+  </nav>}
+ </main>
+  {drag&&<div className="drop"><div className="frost">Drop screenshot</div></div>}
+  {message&&<div className="frost notice" role="status">{message}</div>}
+ </>
+}
+demo.decode().then(()=>createRoot(document.getElementById('root')).render(<Editor/>))

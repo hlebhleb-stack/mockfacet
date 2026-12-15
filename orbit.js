@@ -1,0 +1,178 @@
+// The software path receives the same indexed meshes as WebGL.
+let lastTex,screen
+function pixels(tex){
+ if(lastTex!==tex){
+  screen=tex.getContext('2d').getImageData(0,0,tex.width,tex.height).data
+  lastTex=tex
+ }
+ return screen
+}
+function project(vertices,[yaw,pitch,roll]){
+ const rad=Math.PI/180
+ const a=Math.cos(yaw*rad),b=Math.sin(yaw*rad),c=Math.cos(pitch*rad),d=Math.sin(pitch*rad)
+ const e=Math.cos(roll*rad),f=Math.sin(roll*rad)
+ const out=new Float32Array(vertices.length)
+ // Camera faces +Z, positive Y down, pivot at the centre of the frame.
+ for(let i=0;i<vertices.length;i+=7){
+  for(let j=i;j<=i+3;j+=3){
+   const x=vertices[j],y=vertices[j+1],z=vertices[j+2]-(j===i?4.375:0)
+   const u=a*x-b*z,v=c*y-d*(b*x+a*z),w=d*y+c*(b*x+a*z)
+   const scale=j===i?470/(470+w):1
+   out[j]=(e*u-f*v)*scale
+   out[j+1]=(f*u+e*v)*scale
+   out[j+2]=j===i?scale:w
+  }
+  out[i+6]=vertices[i+6]
+ }
+ return out
+}
+// Reflect a studio with two vertical softboxes and a broad overhead source.
+function fourth(x){const s=x*x;return s*s}
+function lobe(x){
+ if(x<=0)return 0
+ const a=fourth(x),b=a*a
+ return b*b*b*a
+}
+function finish(kind,nx,ny,nz,x,y){
+ const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz||1)
+ nx*=inv;ny*=inv;nz*=inv
+ const dot=2*(nx*x+ny*y+nz)
+ const u=x-dot*nx,v=y-dot*ny,w=1-dot*nz
+ const key=1/(1+fourth((u+.58)*4)+fourth((v+.48)*1.32))
+ const strip=1/(1+fourth((u-.74)*10)+fourth((v+.1)*1.24))
+ const sky=1/(1+fourth((v+.82)*5))
+ const edge=1/(1+fourth((w-.24)*7))
+ const light=key*.73+strip*.98+sky*.68+edge*.44
+ const grazing=1-Math.abs(nz)
+ switch(kind){
+  case 2:return 127-43*v-40*w+light*143+17*grazing
+  case 3:return 86-25*v-21*w+light*106
+  case 4:return 165-36*v-25*w+light*60
+  case 6:return 192-18*v+light*48
+  case 7:return 118-34*v+light*108
+  case 8:return 10+light*38+grazing*54
+  case 9:return 205+light*40
+  case 10:case 11:return 6+light*14+grazing*12
+  case 5:return 8+light*34
+  default:return 5+light*16+grazing*12
+ }
+}
+function raster(tile,depth,p,mesh,tex,settings,offset){
+ const {width,height,data}=tile,src=pixels(tex),{vertices,indices,colors,flash}=mesh
+ const tint=colors[settings.finish]??colors.Silver
+ const end=offset+height,brightness=settings.bright/100
+ for(let t=0;t<indices.length;t+=3){
+  const a=indices[t]*7,b=indices[t+1]*7,c=indices[t+2]*7
+  const x=p[a],y=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1]
+  const lo=Math.max(offset,Math.ceil(Math.min(y,by,cy))),hi=Math.min(end-1,Math.floor(Math.max(y,by,cy)))
+  if(hi<lo)continue
+  const left=Math.max(0,Math.ceil(Math.min(x,bx,cx))),right=Math.min(width-1,Math.floor(Math.max(x,bx,cx)))
+  if(right<left)continue
+  const det=(bx-x)*(cy-y)-(by-y)*(cx-x)
+  if(Math.abs(det)<1e-8)continue
+  const du=(cy-y)/det,dv=(y-by)/det,eu=(x-cx)/det,ev=(bx-x)/det
+  const kind=p[a+6]
+  const bias=kind===1?1e-6:kind===10?2e-6:kind===11?3e-6:0
+  for(let row=lo;row<=hi;row++){
+   let u=(left-x)*du+(row-y)*eu,v=(left-x)*dv+(row-y)*ev
+   for(let col=left,j=(row-offset)*width+left;col<=right;col++,j++,u+=du,v+=dv){
+    const h=1-u-v
+    if(h< -1e-7||u< -1e-7||v< -1e-7)continue
+    const A=p[a+2]*h,B=p[b+2]*u,C=p[c+2]*v,q=A+B+C
+    const z=q+bias
+    if(z<=depth[j])continue
+    depth[j]=z
+    const i=j*4
+    data[i+3]=255
+    if(kind===1){
+     const s=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q/66.5+.5
+     const r=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q/144.68+.5
+     const tx=Math.max(0,Math.min(tex.width-1.001,s*tex.width-.5))
+     const ty=Math.max(0,Math.min(tex.height-1.001,r*tex.height-.5))
+     const ix=tx|0,iy=ty|0,fx=tx-ix,fy=ty-iy,k=4*(ix+iy*tex.width),l=k+4*tex.width
+     // Project the studio softbox into the glass in camera space.
+     const nx=p[a+3],ny=p[a+4],nz=p[a+5]
+     const vx=(col+p.x0)/p.size-.5,vy=(row+p.y0)/p.size-.5
+     const dot=nx*vx*.375+ny*vy*.375+nz
+     const viewCos=Math.min(1,Math.abs(dot)/Math.sqrt(1+.14*(vx*vx+vy*vy)))
+     const fresnel=(1-viewCos)**4
+     const band=.48*(vx*1.16-2*dot*nx)-.85*(vy*1.16-2*dot*ny)+.09*(1-2*dot*nz)
+     const glare=settings.glass*.01*(.012+(.17+.37*fresnel)*Math.max(0,1-((band-.25)*2.8)**2))
+     const transmission=1-.32*(1-viewCos)-.44*fresnel
+     for(let ch=0;ch<3;ch++){
+      const colour=(src[k+ch]*(1-fx)+src[k+ch+4]*fx)*(1-fy)+(src[l+ch]*(1-fx)+src[l+ch+4]*fx)*fy
+      data[i+ch]=colour*brightness*.955*Math.sqrt(transmission)*(1-glare)+240*glare
+     }
+    }else if(kind===8){
+     // The software path has a single opaque depth layer. Shade the
+     // aperture and reflection inside the three original glass windows.
+     const x=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q
+     const y=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q+51
+     const dx=(x-(x<12?3.43:21.54))/6.43,dy=(x<12?y:Math.abs(y)-9.615)/6.43
+     const r=dx*dx+dy*dy
+     const highlight=85/(1+fourth((dx+.24*p[a+3])*10)+fourth((dy-.17+.19*p[a+4])*16))
+     const base=r>.62?6:r<.066?9:17+dy*9
+     data[i]=base+highlight;data[i+1]=base+highlight;data[i+2]=base+highlight+(r<.6?9:0)
+    }else if(kind===12){
+     // Sample the original diffuser on the outer cover in the opaque rasterizer.
+     const x=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q+22.08
+     const y=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q+61.17
+     const fx=Math.max(0,Math.min(flash.width-1,Math.floor((.5-x/6)*flash.width)))
+     const fy=Math.max(0,Math.min(flash.height-1,Math.floor((.5+y/6)*flash.height)))
+     const k=4*(fy*flash.width+fx),shade=x*x+y*y>8.95?.54:.95
+     for(let ch=0;ch<3;ch++)data[i+ch]=flash.data[k+ch]*shade
+    }else{
+     const nx=A*p[a+3]+B*p[b+3]+C*p[c+3],ny=A*p[a+4]+B*p[b+4]+C*p[c+4],nz=A*p[a+5]+B*p[b+5]+C*p[c+5]
+     const sx=(col+p.x0)/p.size-.5,sy=(row+p.y0)/p.size-.5
+     const value=finish(kind,nx,ny,nz,sx*.38,sy*.38)
+     if(kind===2||kind===3||kind===4||kind===6||kind===7){
+      const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz||1)
+      const key=lobe((-.58*nx-.67*ny-.46*nz)*inv)
+      const strip=lobe((-.12*nx-.22*ny-.97*nz)*inv)**2
+      const light=(key*170+strip*42)*(.7-sy)
+      const px=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q
+      const py=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q
+      const pz=(A*vertices[a+2]+B*vertices[b+2]+C*vertices[c+2])/q
+      let hash=Math.imul(Math.floor(px*22),73856093)^Math.imul(Math.floor(py*22),19349663)^Math.imul(Math.floor(pz*22),83492791)
+      hash=Math.imul(hash^(hash>>>16),0x45d9f3b)
+      const grain=((hash&65535)/65535-.5)*(10+15*tint[1])
+      const r=Math.min((px-21.54)**2+(Math.abs(py+51)-9.615)**2,(px-3.43)**2+(py+51)**2)
+      const shadow=kind===2&&pz<11.6&&r<205?.64+.36*Math.min(1,Math.max(0,(r-68)/95)):1
+      for(let ch=0;ch<3;ch++){
+       const base=value*tint[ch]*(1-sy*.24)
+       data[i+ch]=(base+light+Math.max(0,value-191)*.44)*shadow+grain
+      }
+     }else data[i]=data[i+1]=data[i+2]=value
+    }
+   }
+  }
+ }
+}
+export async function orbit(mesh,tex,width,settings,canvas){
+ const p=project(mesh.vertices,settings.rotation)
+ const exporting=!width||settings.cover,size=width||2880,aa=size>650?2:1,n=size*aa
+ let left=n,right=0,top=n,bottom=0
+ for(let i=0;i<p.length;i+=7){
+  const x=p[i]=n*(.5+p[i]/176)-.5,y=p[i+1]=n*(.5+p[i+1]/176)-.5
+  left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+ }
+ const detail=settings.detail
+ const pad=Math.ceil(size*.023)
+ const x0=exporting||detail?Math.floor(left/aa)-pad:0
+ const y0=exporting||detail?Math.floor(top/aa)-pad:0
+ const w=x0?Math.ceil(right/aa)+pad-x0:size
+ const h=detail?Math.ceil((top+bottom)/2/aa)-y0:y0?Math.ceil(bottom/aa)+pad-y0:size
+ p.x0=x0*aa;p.y0=y0*aa;p.size=n
+ const result=canvas(w,h),g=result.getContext('2d')
+ for(let i=0;i<p.length;i+=7){p[i]-=x0*aa;p[i+1]-=y0*aa}
+ // Supersample in horizontal strips to cap depth-buffer and canvas memory.
+ const rows=Math.min(512,h),strip=canvas(w*aa,rows*aa),ctx=strip.getContext('2d')
+ const tile=ctx.createImageData(strip.width,strip.height),depth=new Float32Array(strip.width*strip.height)
+ for(let row=0;row<h;row+=rows){
+  tile.data.fill(0);depth.fill(0)
+  raster(tile,depth,p,mesh,tex,settings,row*aa)
+  ctx.putImageData(tile,0,0)
+  g.drawImage(strip,0,row,w,rows)
+ }
+ return result
+}
