@@ -10,7 +10,7 @@
 @container (max-width:480px){.cutout .model-tag{--curve:14px}}
 @media(max-width:650px){.catalog .entry{--curve:19px}}
 
-/* Keep circles and capsule ends round. Match the focus and selection rings
+/* Match the focus and selection rings
    to the continuous corners in engines with native border support. */
 @supports (corner-shape:superellipse(1.4)){
  .entry,.strip .marker{corner-shape:superellipse(1.4)}
@@ -62,10 +62,26 @@
  }
  .photo .model-tag{--end:18px}
  :is(.action,.empty button,.reset):focus-visible{clip-path:none;border-radius:999px}
- .close:hover{border-radius:50%}
 }
 /* Once a fade completes the lower image must not leak through antialiasing,
    including in browsers using the regular border-radius fallback. */
 .open-result[data-lighting]:not([data-base]):has([data-scene]:last-child[data-ready=true]) [data-scene]:first-child{
  visibility:hidden;transition:visibility 0s var(--lighting-time),transform .56s var(--settle)
+}
+
+/* Icon tiles keep their silhouette on hover, keyboard focus and press. */
+:root{--icon-radius:35%}
+@supports (corner-shape:superellipse(1.38)){
+ :root{--icon-radius:42%}
+}
+:is(.action[data-icon=only],.catalog-brand,.entry .heart,.heart button,.close,.searchbox button,.policy button){
+ border-radius:var(--icon-radius);corner-shape:superellipse(1.38)
+}
+@media(max-width:999px){
+ .catalog-bar .action.primary{clip-path:none;border-radius:var(--icon-radius);corner-shape:superellipse(1.38)}
+}
+@media(max-width:999px),(max-aspect-ratio:1/1){
+ main:not(.expanded) :is(#pick,#adjust,#save[aria-busy=false]){
+  clip-path:none;border-radius:var(--icon-radius);corner-shape:superellipse(1.38)
+ }
 }
