@@ -138,6 +138,23 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
  const [a,b,c,e,f,h,l,m]=inverse(quad)
  if(!plate)refineSilhouette(d,coverageMap([sc.contour],n,k,x0,y0),n)
  const maskAlpha=coverageMap(sc.outline,n,k,x0,y0)
+ if(sc.id===36){
+  // The second display loop is the camera cutout. Its surroundings are
+  // replaced by the screen below, including fractional edge coverage.
+  const island=sc.outline[1]
+  const bounds=(axis,origin)=>{
+   const values=island.map(p=>(p[axis]-origin)*k)
+   return [Math.max(0,Math.floor(Math.min(...values))),Math.min(n,Math.ceil(Math.max(...values)))]
+  }
+  const [left,right]=bounds(0,x0),[top,bottom]=bounds(1,y0)
+  const size=Math.max(right-left,bottom-top)
+  const cutout=coverageMap([island],size,k,x0+left/k,y0+top/k)
+  for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+   if(!cutout[(y-top)*size+x-left])continue
+   const i=(y*n+x)*4
+   for(let c=i;c<i+3;c++)d[c]*=.29
+  }
+ }
  if(sc.grip)softenPalmJunctions(maskAlpha,n,k,x0,y0)
  const width=Math.min(1206,Math.max(100,Math.round(Math.hypot(quad[0][0]-quad[1][0],quad[0][1]-quad[1][1])*2.15)))
  const height=Math.round(width*2622/1206),temp=ctx(canvas(width,height))
