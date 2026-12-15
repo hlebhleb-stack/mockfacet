@@ -67,5 +67,5 @@
 /* Once a fade completes the lower image must not leak through antialiasing,
    including in browsers using the regular border-radius fallback. */
 .open-result[data-lighting]:not([data-base]):has([data-scene]:last-child[data-ready=true]) [data-scene]:first-child{
- visibility:hidden;transition:visibility 0s 210ms,transform .56s var(--settle)
+ visibility:hidden;transition:visibility 0s var(--lighting-time),transform .56s var(--settle)
 }

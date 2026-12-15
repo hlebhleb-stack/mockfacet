@@ -31,7 +31,8 @@
   padding:calc(10px + env(safe-area-inset-top)) 52px 12px;background:#fff;pointer-events:auto
  }
  .catalog-brand{position:absolute;left:0;top:calc(10px + env(safe-area-inset-top));margin:0}
- .catalog-bar .primary{padding:0 16px;gap:6px;color:white;background:#181818}
+ .upload-label{display:none}
+ .catalog-bar .primary{width:44px;padding:0;color:white;background:#181818}
  .catalog-bar .primary svg{display:block;width:17px;height:17px;order:-1}
  .empty{margin-top:clamp(16px,10dvh,80px)}
  .empty strong{font-size:21px}
@@ -62,8 +63,6 @@
  .catalog-bar{grid-template-columns:102px minmax(0,218px) auto;padding:6px 48px 9px;gap:6px}
  .catalog-brand{grid-area:auto;position:absolute;top:6px}
  .catalog-bar .upload,.catalog-bar .categories,.catalog-bar .searchbox{grid-area:auto}
- .catalog-bar .primary{width:44px;padding:0}
- .upload-label{display:none}
  .filter-menu{max-height:calc(100dvh - 64px - env(safe-area-inset-bottom))}
  .shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
  .empty{margin-top:12px}
@@ -72,7 +71,6 @@
  main:not(.expanded){--pad:14px}
  main:not(.expanded) #save{background:#181818;color:white;font-weight:550;min-width:90px}
  main:not(.expanded) :is(#format,#adjust)[aria-expanded=true]{background:#e2e2e5}
- main:not(.expanded) .mobile-icon{display:block;width:16px;height:16px}
  main:not(.expanded) .popup{background-color:rgb(245 245 247/.96)}
  main:not(.expanded) .topline{margin:0 0 2px}
  main:not(.expanded) .close{margin-right:-10px}
@@ -142,11 +140,7 @@
  .orbit-tools{gap:18px}
 }
 @media(max-width:374px){
- main:not(.expanded){--save-width:78px}
  main:not(.expanded) .action:not([data-icon=only]){padding-inline:10px;font-size:13px}
- main:not(.expanded) :is(#save,#adjust) .mobile-icon{display:none}
- main:not(.expanded)[data-media=true] #pick{width:44px;padding:0}
- main:not(.expanded)[data-media=true] #pick span{display:none}
 }
 /* Landscape phones keep the controls to the sides of the preview. */
 @container editor (max-height:550px) and (orientation:landscape){
@@ -157,7 +151,6 @@
  main:not(.expanded) .artboard header{top:0}
  main:not(.expanded) .artboard footer{bottom:0}
  main:not(.expanded) .action:not([data-icon=only]){padding-inline:12px;font-size:13px}
- main:not(.expanded) .action .mobile-icon{display:none}
  main:not(.expanded)[data-panel=""] .timeline{
   position:absolute;display:flex;top:max(8px,env(safe-area-inset-top));
   left:calc(max(8px,env(safe-area-inset-left)) + 58px);
@@ -179,14 +172,26 @@
  main:not(.expanded)[data-panel=adjust] .artboard .stage{left:calc(min(290px,44vw) + 10px)}
  main:not(.expanded)[data-panel=format] .artboard .stage{right:242px}
 }
-@media(max-width:399px){
- main:not(.expanded)[data-media=true]:has(.playback) #pick{width:44px;padding:0}
- main:not(.expanded)[data-media=true]:has(.playback) #pick span{display:none}
-}
 @media(pointer:coarse){
  .expanded.scene .stage{overflow:hidden;touch-action:none}
  .expanded.scene header .inspect{margin-left:auto}
  .expanded.scene header .playback+.inspect,.expanded.scene header .inspect+#expand{margin-left:8px}
  .expanded.scene[data-zoomed=true] .rail{display:none}
- .action:active:not(:disabled){scale:1;opacity:.76}
+ .action,.filter-menu button,.finishes label span{transition:scale .24s var(--settle),background-color .18s,opacity .18s}
+ .action:active:not(:disabled){scale:1;opacity:.8}
+ .action>svg{transition:scale .22s var(--settle),rotate .25s var(--settle)}
+ .action:active:not(:disabled)>svg,.finishes label:active span{scale:.88;transition-duration:80ms}
+ .filter-menu button:active{background-color:#00000018}
+ .heart[data-saved=true] svg,.finishes :checked+span{animation:select-item .3s var(--settle)}
+ main:not(.expanded) .orbit-tools{animation:reveal .24s var(--settle)}
+}
+@keyframes select-item{from{scale:.85}55%{scale:1.08}to{scale:1}}
+@media(max-width:999px),(max-aspect-ratio:1/1){
+ main:not(.expanded){--save-width:44px}
+ main:not(.expanded):has(#save[aria-busy=true]){--save-width:88px}
+ main:not(.expanded) :is(#adjust,#pick,#save){width:44px;min-width:0;padding:0}
+ main:not(.expanded) #save{width:var(--save-width)}
+ main:not(.expanded) :is(#adjust,#pick,#save[aria-busy=false])>span{display:none}
+ main:not(.expanded) .action .mobile-icon{display:block;width:19px;height:19px}
+ #save .mobile-icon{animation:confirm .19s var(--settle)}
 }

@@ -105,7 +105,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 #root:has(>main:not([hidden])){height:100dvh;container:editor / size}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Motion is scoped to the editor. Export always uses the unanimated render. */
-:root{--settle:cubic-bezier(.2,.8,.25,1)}
+:root{--lighting-time:360ms;--settle:cubic-bezier(.2,.8,.25,1)}
 .strip .marker{position:absolute;top:0;left:0;pointer-events:none;border:1.5px solid #171717;border-radius:18px;transition:transform 245ms var(--settle);z-index:1}
 .thumb canvas{transition:transform 175ms var(--settle),opacity 155ms ease-out}
 .thumb canvas:not([data-ready]){opacity:0}
@@ -116,6 +116,8 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 #format .down{transition:rotate .22s var(--settle)}
 #format[aria-expanded=true] .down{rotate:180deg}
 #save{min-width:84px}
+.export-progress{display:grid;grid-template-columns:4.5ch 14px;gap:5px;align-items:center;text-align:right;font-variant-numeric:tabular-nums}
+#save .export-progress svg{width:14px;height:14px}
 #save span:not([class]),.reset{animation:confirm .19s var(--settle)}
 .popup,.drop>div,.notice{--lift:8px;animation:open .24s var(--settle)}
 .popup.sizes{--lift:7px}
@@ -195,16 +197,16 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .drop,.notice{position:fixed;z-index:10}
 .categories{position:relative}
 .categories>.action{width:100%;justify-content:space-between;padding-inline:16px 13px}
-.categories>.action svg{width:15px;height:15px;transition:rotate .16s ease}
+.categories>.action svg{width:15px;height:15px;transition:rotate .28s var(--settle)}
 .categories>.action[aria-expanded=true] svg{rotate:180deg}
 .filter-menu{
  position:absolute;top:calc(100% + 8px);left:0;width:100%;padding:6px;border-radius:20px;z-index:2;
  max-height:calc(100dvh - 82px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;
- transition:opacity .14s,transform .16s var(--settle),visibility 0s
+ transform-origin:top center;transition:opacity .18s,transform .28s var(--settle),visibility 0s
 }
 .filter-menu[inert]{
- visibility:hidden;opacity:0;pointer-events:none;transform:translateY(-5px);
- transition:opacity .11s,transform .11s ease-in,visibility 0s .11s
+ visibility:hidden;opacity:0;pointer-events:none;transform:translateY(-6px) scale(.97);
+ transition:opacity .14s,transform .16s ease-in,visibility 0s .16s
 }
 .filter-menu button{
  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;
@@ -252,7 +254,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 }
 /* Keep the base image visible until the second lighting layer is ready. */
 .open-result[data-lighting] [data-scene]{
- position:absolute;inset:0;transition:transform .56s var(--settle),opacity 210ms cubic-bezier(.2,.8,.25,1)
+ position:absolute;inset:0;transition:transform .56s var(--settle),opacity var(--lighting-time) cubic-bezier(.32,0,.2,1)
 }
 .open-result[data-lighting]{isolation:isolate}
 .open-result[data-lighting] [data-scene]:last-child{z-index:1}

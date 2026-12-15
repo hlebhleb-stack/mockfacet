@@ -101,6 +101,16 @@ await run(async(browser,url)=>{
  await page.waitForSelector('main[data-solid=true]')
  await page.click('#save')
  await page.waitForSelector('#save[aria-busy=true]')
+ const positions=await page.locator('.export-progress').evaluate(label=>{
+  const text=label.firstChild,original=text.data
+  const xs=[9,10,100].map(value=>{
+   text.data=value+'%'
+   return label.querySelector('svg').getBoundingClientRect().x
+  })
+  text.data=original
+  return xs
+ })
+ assert.equal(new Set(positions).size,1,'Cancel icon moved with progress')
  await page.click('#save')
  await page.waitForSelector('#save[aria-busy=false]')
  const [solid]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.tap('#save')])

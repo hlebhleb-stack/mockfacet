@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Button,Slider,Finishes,Lighting} from './controls'
 import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
-import {usePanel,usePreviewMotion,useRail} from './motion'
+import {fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
 import {useInspection} from './inspect'
 import {useRotation} from './rotation'
@@ -187,8 +187,14 @@ function Editor(){
     }
     display(c,{sc,input,aspect,direction:direction.current,lightweight},draw)
     setReady(composition)
-    if(!touchScreen.matches&&!video&&!mode&&!lightweight&&!expanded&&w<=2560){
+    if(!video&&!mode&&!lightweight&&!expanded&&w<=2560){
      warm=setTimeout(async()=>{
+      const pair=lightingFor(sc.id)
+      if(pair){
+       const alt=sc.id===pair.dark?pair.light:pair.dark
+       try{await requestFrame('warm',scenes.find(s=>s.id===alt),input,w,opts,aspect)}catch{return}
+      }
+      if(touchScreen.matches)return
       for(const delta of [1,-1]){
        if(stale)return
        const neighbor=group[(position+group.length+delta)%group.length]
@@ -210,6 +216,7 @@ function Editor(){
     const c=await requestFrame('thumb',s,input,320,opts,aspect)
     if(stale||!c)return
     const thumb=document.getElementById('thumb'+s.id)
+    fadeThumbnail(thumb,s.id)
     draw(thumb,c)
     thumb.dataset.ready='true'
     await new Promise(resolve=>setTimeout(resolve,10))
@@ -394,7 +401,7 @@ function Editor(){
     {input!==demo&&<Button icon={<X/>} aria-label={video?'Remove video':'Remove screenshot'} title={video?'Remove video':'Remove screenshot'} onClick={restore}/>}
    </div>
    <div className="tools">
-    {!expanded&&<Button className="trigger" id="adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/>Adjust</Button>}
+    {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
     {showAdjust&&<div inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
      <div className="topline"><strong>Adjust</strong>{Object.keys(defaults).some(k=>settings[k]!==defaults[k])&&<button className="reset" onClick={()=>adjust(defaults)}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
@@ -415,8 +422,8 @@ function Editor(){
      </div>:formats.map(([label,px],i)=><button key={i} aria-pressed={i===format} onClick={()=>{setFormat(i);setPanel('');document.getElementById('format').focus()}}>
       <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
-    <Button id="save" aria-label={video?(saving?"Cancel video export":"Export video"):undefined} disabled={saving?!controller.current:!canExport} aria-busy={saving} onClick={download} title={video?saving?'Cancel video export':mode&&alpha?'Export transparent WebM':'Export video':'Download PNG'}>
-      {!saving&&<Download className="mobile-icon"/>}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?percent+"% ×":"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>
+    <Button id="save" aria-label={video?(saving?"Cancel video export":"Export video"):"Export"} disabled={saving?!controller.current:!canExport} aria-busy={saving} onClick={download} title={video?saving?'Cancel video export':mode&&alpha?'Export transparent WebM':'Export video':'Download PNG'}>
+      {!saving&&(done===composition?<Check className="mobile-icon"/>:<Download className="mobile-icon"/>)}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?<span className="export-progress">{percent}%<X aria-hidden="true"/></span>:"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>
     </Button>
    </div>
     </footer>
@@ -432,7 +439,7 @@ function Editor(){
    <Button className="prev" icon={<ChevronLeft/>} title="Previous (←)" aria-label="Previous mockup" onClick={()=>step(-1)}/>
    <div ref={strip} className="strip" style={{"--count":rail.length}} role="group" aria-label="Scenes">
      <span key={mode} hidden aria-hidden="true" className="marker"/>
-     {rail.map(s=><button className="thumb" key={s.id} aria-label={s.name} title={s.name} aria-pressed={sc===s} onClick={()=>pick(s)}>
+     {rail.map(s=><button className="thumb" key={baseId(s.id)} aria-label={s.name} title={s.name} aria-pressed={sc===s} onClick={()=>pick(s)}>
        <canvas id={'thumb'+s.id} width="320" height="180" aria-hidden="true"/></button>)}
    </div>
    <Button className="next" icon={<ChevronRight/>} title="Next (→)" aria-label="Next mockup" onClick={()=>step(1)}/>

@@ -4,7 +4,7 @@ import {DarkSide} from './dark-side'
 export function Lighting({scene,onChange}){
  const pair=lightingFor(scene.id)
  const dark=scene.id===pair.dark
- return <DarkSide className="frost action lighting" data-icon="only" toggled={dark}
+ return <DarkSide duration={360} className="frost action lighting" data-icon="only" toggled={dark}
   aria-label="Night lighting" title={dark?'Switch to light':'Switch to dark'}
   onClick={()=>onChange(dark?pair.light:pair.dark)}/>
 }

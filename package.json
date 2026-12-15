@@ -21,6 +21,6 @@
     "test:exports": "node tests/exports.mjs",
     "build:vercel": "node build.mjs --web && node build-static.mjs",
     "test:video": "node tests/video.mjs",
-    "test:mobile": "node tests/mobile.mjs && node tests/touch.mjs"
+    "test:mobile": "node tests/mobile.mjs && node tests/touch.mjs && node tests/motion.mjs"
   }
 }

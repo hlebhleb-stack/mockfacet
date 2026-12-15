@@ -1,3 +1,4 @@
+import {baseId} from './lighting.mjs'
 import {useLayoutEffect,useRef,useState} from 'react'
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -44,19 +45,39 @@ function snapshot(node,rect){
  const copy=document.createElement('canvas')
  copy.width=node.width;copy.height=node.height
  copy.getContext('2d').drawImage(node,0,0)
- const style=getComputedStyle(node)
- Object.assign(copy.style,{position:'fixed',left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',
-  height:rect.height+'px',background:style.background,borderRadius:style.borderRadius,clipPath:style.clipPath,pointerEvents:'none'})
+ if(!rect)copy.dataset.ready="true"
+ else{
+  const style=getComputedStyle(node)
+  Object.assign(copy.style,{position:'fixed',left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',
+   height:rect.height+'px',background:style.background,borderRadius:style.borderRadius,clipPath:style.clipPath,pointerEvents:'none'})
+ }
  copy.setAttribute('aria-hidden','true')
  node.after(copy)
  return copy
 }
-function fadeAway(node,rect,duration,offset=0){
- if(!node.width||!rect.width||reduced.matches||!node.animate)return
+function fadeAway(node,{rect,offset=0,previous,lighting=false}){
+ if(!node.width||rect?.width===0||reduced.matches||!node.animate)return
  const copy=snapshot(node,rect)
- const animation=play(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+offset+'px)'}],duration)
+ // Capture the visible blend when the user reverses the light mid-transition.
+ if(lighting&&previous?.isConnected&&previous.dataset.light){
+  const ctx=copy.getContext('2d')
+  ctx.globalAlpha=Number(getComputedStyle(previous).opacity)
+  ctx.drawImage(previous,0,0,copy.width,copy.height)
+ }
+ if(lighting)copy.dataset.light='true'
+ const animation=lighting
+  ?copy.animate([{opacity:1},{opacity:0}],{duration:360,easing:'cubic-bezier(.32,0,.2,1)'})
+  :play(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+offset+'px)'}],210)
  animation.onfinish=animation.oncancel=()=>copy.remove()
  return copy
+}
+export function fadeThumbnail(node,id){
+ if(node.dataset.ready&&node.dataset.frame!==String(id)){
+  const previous=node.parentNode.querySelector('[data-light]')
+  fadeAway(node,{previous,lighting:true})
+  previous?.remove()
+ }
+ node.dataset.frame=id
 }
 export function usePreviewMotion(hero,expanded,adjusting,cropped){
  const current=useRef(),box=useRef(),moving=useRef(),outgoing=useRef()
@@ -85,9 +106,11 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   const before=current.current,el=hero.current,device=!sc.photo
   const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||(!device&&before.aspect!==aspect))
   const delta=changed&&sc!==before.sc?direction*12:0
+  const lighting=changed&&sc!==before.sc&&baseId(sc.id)===baseId(before.sc.id)&&aspect===before.aspect&&input===before.input
   if(changed){
-   outgoing.current?.remove()
-   outgoing.current=fadeAway(el,el.getBoundingClientRect(),210,-delta)
+   const previous=outgoing.current
+   outgoing.current=fadeAway(el,{rect:el.getBoundingClientRect(),offset:-delta,previous,lighting})
+   previous?.remove()
    moving.current?.cancel()
   }
   el.classList.toggle('transparent',device)
@@ -101,7 +124,7 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   if(!el.dataset.frame||!before||changed){
    box.current=el.getBoundingClientRect()
    const cross=before&&sc.photo&&before.sc.photo&&aspect===before.aspect
-   play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
+   if(!lighting)play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
     {opacity:1,transform:'none'}],235)
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'
