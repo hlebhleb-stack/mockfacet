@@ -81,7 +81,7 @@ function Editor(){
  const [ratio,pixels,width,aspect]=formats[format]
  const direction=useRef(0),savedTimer=useRef()
  const [done,setDone]=useState(null)
- const focusSearch=useRef(false)
+ const focusSearch=useRef(false),wasCatalog=useRef(catalog)
  const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
  // Keep a fixed camera frame while rotating. Only covers and downloads trim transparent margins.
  const setup=useMemo(()=>({...settings,finish:mode?finish:null}),[settings,mode,finish])
@@ -108,9 +108,10 @@ function Editor(){
    focusSearch.current=false
    const field=document.getElementById('search')
    field.focus();field.select()
-  }else if(!catalog&&!touchScreen.matches){
+  }else if(wasCatalog.current&&!catalog&&!touchScreen.matches){
    document.querySelector('main .back')?.focus({preventScroll:true})
   }
+  wasCatalog.current=catalog
  },[catalog])
  function returnToGrid(){
   if(history.state?.fromGrid)history.back()
