@@ -312,6 +312,7 @@ function Editor(){
   const out=e=>{if(!e.relatedTarget)setDrag(false)}
   const drop=e=>{setDrag(false);if(e.dataTransfer.files.length){e.preventDefault();useFile(e.dataTransfer.files[0])}}
   const key=e=>{
+   if(document.querySelector('dialog[open]'))return
    if((e.key.toLowerCase()==='k'&&(e.metaKey||e.ctrlKey))||(e.key==='/'&&!e.target.closest('input'))){
     e.preventDefault()
     if(catalog){

@@ -6,6 +6,7 @@ import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
 import {requestFrame} from './renderer'
 import {CatalogFooter} from './policies'
+import {AccountButton} from './accounts'
 import mockfacet from './mockfacet.svg'
 
 const search=indexCatalog(scenes)
@@ -256,6 +257,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
      <span className="upload-label">{uploaded?'Replace':'Add media'}</span>
      {uploaded?<RefreshCw aria-hidden="true"/>:<Plus aria-hidden="true"/>}
     </Button>
+    <AccountButton/>
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>

@@ -52,13 +52,31 @@ const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl','
 const out=process.env.PREVIEW?'preview.html':'MockFacet.html'
 
 const licenses='Mediabunny source: https://www.npmjs.com/package/mediabunny/v/'+JSON.parse(read('node_modules/mediabunny/package.json')).version+'\n'+['three','react','react-dom','scheduler','lucide-react','mediabunny'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n')
+const {SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, MOCKFACET_AUTH_METHODS} = process.env
+let accounts = null
+if(MOCKFACET_AUTH_METHODS){
+ const url = new URL(SUPABASE_URL)
+ const isHosted = url.protocol === 'https:' && url.hostname.endsWith('.supabase.co')
+ const isLocal = url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname)
+ if(!(isHosted || isLocal) || url.href !== url.origin + '/' ||
+  !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(SUPABASE_PUBLISHABLE_KEY ?? '')){
+  throw new Error('Use a Supabase project origin and a publishable key for browser authentication.')
+ }
+ const methods = MOCKFACET_AUTH_METHODS.split(',').map(value => value.trim())
+ if(methods.some(method => !['email','github','x','google','apple'].includes(method))){
+  throw new Error('Unknown MockFacet authentication method.')
+ }
+ accounts = {url:url.origin, key:SUPABASE_PUBLISHABLE_KEY, methods}
+}
+
 function emit(out,records,local){
 const sources=local?modelFiles:modelFiles.map(path=>'data:application/octet-stream;base64,'+fs.readFileSync(path).toString('base64'))
 // Both lighting variants share the same photograph and rendered phone.
 const compact=records.map(sc=>baseId(sc.id)!==sc.id?{source:baseId(sc.id),id:sc.id,name:sc.name,white:sc.white,cut:sc.cut,preview:sc.preview,tags:sc.tags}:sc)
-const js='const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
+const js='const accountConfig='+JSON.stringify(local?accounts:null)+';const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
 const favicon=local?'favicon.svg':'data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg').toString('base64')
 const template=read('layout.html').replace('/*FAVICON*/',favicon)
+ .replace('connect-src blob:', 'connect-src blob:'+(local&&accounts?' '+accounts.url:''))
 const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')+'\n'+read('mobile.css')+'\n'+read('corners.css')).replace('/*STUDIO*/',()=>js)
 fs.writeFileSync(out+'.tmp',page+'\n<!--\n'+licenses.replaceAll('--','—')+'\n-->')
 fs.renameSync(out+'.tmp',out)

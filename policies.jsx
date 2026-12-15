@@ -14,7 +14,7 @@ const notices={
    <h2>Hosting</h2>
    <p>Vercel hosts mockfacet.com. It may process your IP address, approximate location, browser details and request logs. We rely on our legitimate interest in delivering the site, fixing errors and preventing abuse. See <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s privacy notice</a> for details about data transfers and retention.</p>
    <h2>Accounts</h2>
-   <p>MockFacet currently works without an account. When registration opens, we may use an email address, an account ID and sign-in records to verify your identity, maintain your session and help you recover access. We’ll explain which details are required, who processes them and how to delete them before you register.</p>
+   <p>MockFacet works without an account. If you choose to sign in, Supabase Auth processes your email address, account ID, and sign-in records. A social sign-in provider may share your account identifier and profile details with Supabase. Email the contact below to request deletion of your account.</p>
    <h2>Privacy requests</h2>
    <p>If you email us, we use your address and message to respond and keep the correspondence as needed to resolve your request.</p>
    <p>Depending on where you live, you can ask for a copy, correction or deletion of your data, restrict or object to processing, withdraw consent or contact a data protection authority.</p>
@@ -31,7 +31,7 @@ const notices={
    <p>You can combine a scene or device with your content and download the result. Check third-party rights before publishing. Access to the editor does not transfer rights to the underlying templates, models or trademarks.</p>
    <p>MockFacet is independent of Apple. Apple and iPhone are trademarks of Apple Inc. Device renders may differ from the physical product.</p>
    <h2>Access</h2>
-   <p>When registration becomes available, use an email address you control. Keep your sign-in details private and report any unauthorized use of your account.</p>
+   <p>If you register, use an email address you control. Keep your sign-in details private and report any unauthorized use of your account.</p>
    <p>Do not use MockFacet to impersonate others, mislead people, disrupt the service or access someone else’s account.</p>
   </>
  },
@@ -42,8 +42,8 @@ const notices={
    <h2>On this device</h2>
    <p>Saved keeps the IDs of mockups you mark with a heart. Recent keeps the last 24 mockup IDs you opened. For scenes with two lighting options, the browser remembers your last choice.</p>
    <p>These entries contain no images or videos. They stay until you change them or clear site data. If you block storage, your choices may last only for this visit.</p>
-   <h2>Sign-in cookies</h2>
-   <p>Accounts aren’t available yet. When sign-in launches, we may use session cookies to keep you signed in and protect your account. We’ll list their purpose and lifetime here before launch.</p>
+   <h2>Sign-in storage</h2>
+   <p>If you sign in, MockFacet stores session tokens in your browser’s local storage to keep you signed in. Signing out clears the session from this browser. The sign-in provider may use cookies on its own website.</p>
    <h2>Clearing site data</h2>
    <p>Tap the heart again to remove a saved mockup. To reset everything, find mockfacet.com in your browser’s site data settings and clear its data. Download work in progress first. Files already on your device won’t be affected.</p>
   </>

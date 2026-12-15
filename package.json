@@ -1,6 +1,7 @@
 {
   "name": "mockfacet",
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "esbuild": "0.28.2",
     "lucide-react": "1.91.0",
     "mediabunny": "^1.66.7",

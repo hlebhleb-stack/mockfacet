@@ -323,3 +323,25 @@ header .playback+#expand{margin-left:8px}
  .policy-links{gap:8px}
  .policy header{font-size:13px}
 }
+
+.account-dialog{
+ width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 32px);
+ padding:24px;border:0;border-radius:26px;color:#161616;background:#fff
+}
+.account-dialog::backdrop{background:#0007}
+.account-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.account-heading h2{margin:0;font-size:23px;letter-spacing:-.04em}
+.account-heading .close{flex:none;min-width:44px;min-height:44px;display:grid;place-items:center}
+.account-providers,.account-form{display:grid;gap:8px}
+.account-providers + .account-form{margin-top:20px}
+.account-providers button,.account-submit,.account-form input{
+ min-height:44px;padding:8px 14px;border:0;border-radius:15px;background:#f1f1f3;color:inherit;font:inherit
+}
+.account-form input{width:100%;font-size:16px}
+.account-form label{font-weight:550}
+.account-dialog .account-submit{background:#181818;color:white;width:100%;margin-top:4px}
+.account-dialog>p+.account-submit{margin-top:16px}
+.account-form p,.account-dialog>p{overflow-wrap:anywhere}
+.account-switch{display:block;min-height:44px;margin:6px auto 0;color:#46464a;text-decoration:underline;text-underline-offset:3px}
+.account-error{margin-top:8px;color:#9e2929}
+.account-dialog button:disabled{opacity:.6;cursor:default}
