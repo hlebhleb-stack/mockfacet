@@ -48,7 +48,7 @@
  .open-result[data-lighting]{mask-image:linear-gradient(white,white)}
  .sizes button:focus-visible{outline-offset:-4px}
  /* Short capsules use a shallower curve so they keep their full height. */
- :is(.action:not([data-icon=only]),.searchbox,.empty button,.photo .model-tag,.drop>div,.notice,.reset){
+ :is(.action:not([data-icon=only]),.empty button,.photo .model-tag,.drop>div,.notice,.reset){
   --end:min(50%,calc(var(--control-size,40px) * .56));
   --handle:calc(var(--end) * .37);
   clip-path:shape(from var(--end) 0,
@@ -77,7 +77,7 @@
 :is(.action[data-icon=only],.catalog-brand,.entry .heart,.heart button,.close,.searchbox button,.policy button){
  border-radius:var(--icon-radius);corner-shape:superellipse(1.38)
 }
-#format,#pick,#adjust,#save,.catalog-bar .action.primary{
+#format,#pick,#adjust,#save,.catalog-bar .action.primary,.categories>.action,.searchbox{
  clip-path:none;
  border-radius:calc(var(--control-size,40px) * var(--button-curve));
  corner-shape:superellipse(1.38)
