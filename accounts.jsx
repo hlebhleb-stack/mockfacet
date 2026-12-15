@@ -59,8 +59,17 @@ export function AccountButton(){
   trigger.current?.focus({preventScroll:true})
  }
 
+ function dismiss(){
+  const panel = dialog.current
+  if(!panel?.open || panel.hasAttribute('data-closing')) return
+  panel.setAttribute('data-closing', '')
+  // Wait for the actual transition, including a reversed or reduced-motion entry.
+  const transitions = panel.getAnimations().map(animation => animation.finished)
+  Promise.allSettled(transitions).then(() => panel.close())
+ }
+
  async function run(action, message, done){
-  if(busy.current) return
+  if(busy.current || dialog.current?.hasAttribute('data-closing')) return
   busy.current = true
   setPending(true)
   setError('')
@@ -103,21 +112,25 @@ export function AccountButton(){
    {session ? 'Account' : 'Sign up'}
   </Button>
   {open && <dialog ref={dialog} className="account-dialog frost" aria-labelledby="account-title" onClose={close}
-   closedby="any"
-   onCancel={event => {if(pending) event.preventDefault()}}>
+   onClick={event => {
+    if(pending || event.target !== event.currentTarget) return
+    const {left,top,right,bottom} = event.currentTarget.getBoundingClientRect()
+    const {clientX:x,clientY:y} = event
+    if(x < left || x > right || y < top || y > bottom) dismiss()
+   }}
+   onCancel={event => {event.preventDefault(); if(!pending) dismiss()}}>
    <div className="account-heading">
     <img src={mockfacet} width="40" height="40" alt="" draggable={false}/>
-    <h2 ref={title} tabIndex={-1} id="account-title">{session ? 'Your account' : mode === 'signup' ? 'Create an account' : 'Sign in'}</h2>
+    <h2 ref={title} tabIndex={-1} id="account-title" aria-live="polite">
+     <span key={mode}>{session ? 'Your account' : mode === 'signup' ? 'Create an account' : 'Sign in'}</span>
+    </h2>
     <button className="close" type="button" aria-label="Close account" disabled={pending}
-     onClick={() => dialog.current.close()}><X aria-hidden="true"/></button>
+     onClick={dismiss}><X aria-hidden="true"/></button>
    </div>
    {session ? <>
     <p>{session.user.email || 'Signed in with a connected provider'}</p>
     <button type="button" className="account-submit" disabled={pending}
-     onClick={() => run(() => auth.signOut({scope:'local'}), 'Could not sign out. Try again.', () => {
-      switchMode('signup')
-      dialog.current.close()
-     })}>Sign out</button>
+     onClick={() => run(() => auth.signOut({scope:'local'}), 'Could not sign out. Try again.', dismiss)}>Sign out</button>
    </> : <>
     {!sent && enabledProviders.length > 0 && <div className="account-providers">
      {enabledProviders.map(([id, name, Logo]) => <button key={id} type="button" disabled={pending}

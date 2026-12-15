@@ -7,7 +7,7 @@ import {indexCollections} from './collections.mjs'
 import {requestFrame} from './renderer'
 import {CatalogFooter} from './policies'
 import {AccountButton} from './accounts'
-import mockfacet from './mockfacet.svg'
+import {GlassLogo} from './glass-logo'
 
 const search=indexCatalog(scenes)
 const {cardId,cards}=indexCollections(scenes)
@@ -140,6 +140,30 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
  },[grid,open,items,input,settings,demo,missing,finish])
 }
 
+// On phones let the photograph slide behind the logo without stacking card
+// labels or buttons on top of the sticky toolbar.
+function useToolbarOverlap(grid,open,items){
+ useEffect(()=>{
+  if(!open)return
+  const root=grid.current
+  const bar=root.querySelector('.catalog-bar')
+  const controls=root.querySelectorAll('.entry :is(.model-tag,.heart,.lighting,.finishes)')
+  let observer
+  const resize=new ResizeObserver(()=>{
+   observer?.disconnect()
+   const top=bar.offsetHeight
+   observer=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+     entry.target.toggleAttribute('data-under-bar',entry.boundingClientRect.top<top)
+    }
+   },{root,rootMargin:'-'+top+'px 0px 0px',threshold:[0,1]})
+   for(const node of controls)observer.observe(node)
+  })
+  resize.observe(bar)
+  return ()=>{resize.disconnect();observer?.disconnect()}
+ },[grid,open,items])
+}
+
 export function Library({open,onNotice,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove}){
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
@@ -173,6 +197,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
  }),[matchesByCard,result,lighting,override])
  const demo=!uploaded&&settings.bright===100&&settings.glass===30&&settings.pos===50
  usePreviews(grid,open,items,input,settings,demo,missing,finish)
+ useToolbarOverlap(grid,open,items)
  useLayoutEffect(()=>{
   if(!open)return
   grid.current.scrollTop=position.current
@@ -240,7 +265,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
   <div className="catalog-bar" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
    <button type="button" className="catalog-brand" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
-    <img draggable={false} src={mockfacet} alt="" width="32" height="32"/>
+    <GlassLogo/>
    </button>
    {open&&<CatalogFilter value={scope} onChange={changeFilter}/>}
    <div className="frost searchbox" role="search">

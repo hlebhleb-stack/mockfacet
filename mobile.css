@@ -28,9 +28,11 @@
  .catalog{--space:14px;--gap:12px;scroll-padding-top:calc(72px + env(safe-area-inset-top))}
  .catalog-bar{
   --filter-size:112px;grid-template-columns:var(--filter-size) minmax(0,245px) auto;
-  padding:calc(10px + env(safe-area-inset-top)) 52px 12px;background:#fff;pointer-events:auto
+  padding:calc(10px + env(safe-area-inset-top)) 52px 12px;pointer-events:auto
  }
  .catalog-brand{position:absolute;left:0;top:calc(10px + env(safe-area-inset-top));margin:0}
+ .catalog .entry [data-under-bar]:not(:focus-within){opacity:0;pointer-events:none}
+ .catalog-bar :is(.categories>.action,.searchbox,.upload>.action:not(.primary)){background-color:rgb(241 241 243/.9)}
  .upload-label{display:none}
  .catalog-bar .primary{width:44px;padding:0;color:white;background:#181818}
  .catalog-bar .primary svg{display:block;width:17px;height:17px;order:-1}

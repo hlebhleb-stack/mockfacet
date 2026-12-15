@@ -149,11 +149,17 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  --filter-size:132px;grid-template-columns:var(--filter-size) minmax(0,275px) auto;justify-content:center;gap:8px;pointer-events:none
 }
 .catalog-bar>*{pointer-events:auto}
-.catalog-brand{display:grid;place-items:center;justify-self:start;border-radius:50%}
-.catalog-brand img{display:block;width:32px;height:32px}
+.catalog-brand{display:grid;place-items:center;justify-self:start;width:44px;height:44px}
+.glass-logo{
+ display:grid;width:44px;height:44px;pointer-events:none;mask-size:100% 100%
+}
+.glass-logo:not(:has(canvas)){backdrop-filter:url(#facet-lens) saturate(1.3)}
+.glass-logo :is(canvas,span){grid-area:1/1;width:44px;height:44px}
+.glass-logo canvas{filter:url(#facet-lens) saturate(1.3)}
+.glass-logo span{background-size:100% 100%;position:relative}
+.glass-logo svg{position:absolute;width:0;height:0}
 @media(min-width:1000px){
- .catalog-brand{position:absolute;left:16px;top:16px;width:40px;height:40px;border-radius:50%;
-  background:rgb(241 241 243 / .84)}
+ .catalog-brand{position:absolute;left:14px;top:14px}
 }
 
 .searchbox{width:100%;min-width:0;height:40px;display:flex;align-items:center;gap:9px;padding-inline:16px;border-radius:999px}
@@ -328,16 +334,31 @@ header .playback+#expand{margin-left:8px}
  width:min(364px,calc(100% - 32px));max-height:calc(100dvh - 32px);
  padding:24px clamp(16px,5vw,24px);border:0;border-radius:28px;corner-shape:superellipse(1.38);
  color:#161616;text-align:center;overscroll-behavior:contain;
- box-shadow:0 12px 48px #0002;animation:reveal .22s var(--settle)
+ box-shadow:0 12px 48px #0002;
+ transition:opacity .24s ease-out,transform .34s var(--settle)
 }
-.account-dialog::backdrop{background:rgb(12 12 16 / .28)}
+.account-dialog::backdrop{background:rgb(12 12 16 / .28);transition:opacity .26s ease-out}
+.account-dialog[data-closing]{
+ opacity:0;transform:translateY(6px) scale(.97);pointer-events:none;
+ transition:opacity .18s ease-in,transform .2s ease-in
+}
+.account-dialog[data-closing]::backdrop{opacity:0;transition-duration:.2s}
+@media(prefers-reduced-motion:reduce){
+ .account-dialog::backdrop{transition:none!important}
+}
+@starting-style{
+ .account-dialog[open]{opacity:0;transform:translateY(10px) scale(.955)}
+ .account-dialog[open]::backdrop{opacity:0}
+}
 /* WebKit can skip backdrop blur on native dialogs. The modal stays in the top layer. */
-.catalog:has(.account-dialog[open]){filter:blur(7px)}
+.catalog{transition:filter .2s ease-out}
+.catalog:has(.account-dialog[open]:not([data-closing])){filter:blur(7px);transition-duration:.28s}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  .account-dialog{background:#f1f1f3}
 }
 .account-heading{display:grid;justify-items:center;gap:8px;margin-bottom:24px}
 .account-heading h2{margin:0;font-size:21px;line-height:1.25;font-weight:500;letter-spacing:-.015em;outline:none}
+.account-heading h2 span{display:block;animation:confirm .19s var(--settle)}
 .account-heading .close{position:absolute;top:10px;right:10px;width:44px;height:44px;display:grid;place-items:center}
 .account-providers,.account-form{display:grid;gap:10px}
 .account-providers + .account-form{margin-top:20px}
