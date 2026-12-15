@@ -244,9 +244,9 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
     {query&&<button aria-label="Clear search" onClick={()=>{change('');field.current.focus()}}><X/></button>}
    </div>
    <div className="upload">
-    {uploaded&&<Button aria-label="Remove screenshot" onClick={remove} icon={<X/>}/>}
-    <Button className="primary" onClick={upload} aria-label={uploaded?'Replace screenshot':'Add screenshot'}>
-     <span className="upload-label">{uploaded?'Replace':<><span className="wide">Add screenshot</span><span className="compact">Upload</span></>}</span>
+    {uploaded&&<Button aria-label={input.clip?'Remove video':'Remove screenshot'} onClick={remove} icon={<X/>}/>}
+    <Button className="primary" onClick={upload} aria-label={uploaded?input.clip?'Replace video':'Replace screenshot':'Add screenshot or video'}>
+     <span className="upload-label">{uploaded?'Replace':<><span className="wide">Add media</span><span className="compact">Upload</span></>}</span>
      {uploaded?<RefreshCw aria-hidden="true"/>:<Plus aria-hidden="true"/>}
     </Button>
    </div>

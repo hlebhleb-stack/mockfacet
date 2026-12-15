@@ -15,7 +15,7 @@ if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&
  try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
 }
 const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.detail,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
-async function paint({sc,input,width,settings,ratio,output}){
+async function paint({sc,input,width,settings,ratio,output,dynamic}){
  if(!sc.photo){
   const result=await renderHandset(input,width,settings,output)
   if(result){result.gpu=true;return result}
@@ -23,14 +23,14 @@ async function paint({sc,input,width,settings,ratio,output}){
  }
  if(worker){
   try{
-   const source=lastInput===input?null:await createImageBitmap(input)
+   const source=!dynamic&&lastInput===input?null:await createImageBitmap(input)
    const result=await new Promise((resolve,reject)=>{
     worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result)
     worker.onerror=reject
     worker.onmessageerror=reject
     worker.postMessage({id:sc.id,scene:sent.has(sc.id)?null:workerScene(sc),source,width,settings,ratio,output},source?[source]:[])
    })
-   lastInput=input
+   lastInput=dynamic?null:input
    sent.add(sc.id)
    return result
   }catch{
@@ -51,7 +51,7 @@ function discard(key){
 let cachedInput
 async function pump(){
  if(active)return
- for(const kind of ['export','preview','library','thumb','warm']){
+ for(const kind of ['export','encode','preview','library','thumb','motion','warm']){
   const job=queue.get(kind)
   if(!job)continue
   active=true
@@ -71,12 +71,13 @@ async function pump(){
  }
 }
 export function requestFrame(kind,sc,input,width,settings,ratio=16/9){
- if(input!==cachedInput){
+ const dynamic=kind==='motion'||kind==='encode'
+ if(!dynamic&&input!==cachedInput){
   for(const key of cache.keys())discard(key)
   cachedInput=input
  }
- const params={sc,input,width,settings,ratio,output:kind==='export'}
- const key=params.output?null:keyOf(params)
+ const params={sc,input,width,settings,ratio,dynamic,output:kind==='export'}
+ const key=dynamic||params.output?null:keyOf(params)
  const old=queue.get(kind)
  if(old){old.resolve(null);queue.delete(kind)}
  if(cache.has(key)){

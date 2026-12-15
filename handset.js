@@ -200,7 +200,7 @@ async function create(){
   if(context.isContextLost())throw Error('3D context lost')
   const {rotation,detail,pos,bright,glass}=settings
   for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options.Silver
-  if(!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
+  if(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
    const g=map.image.getContext('2d')
    g.drawImage(texture(input,pos),0,0)
    display.material.emissiveIntensity=(bright*.00955)**2.2

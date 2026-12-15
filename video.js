@@ -1,0 +1,96 @@
+import {Input,BlobSource,ALL_FORMATS,VideoSampleSink,AudioSampleSink,AudioSampleSource,Output,BufferTarget,CanvasSource,Mp4OutputFormat,WebMOutputFormat,canEncodeVideo,canEncodeAudio} from 'mediabunny'
+import {requestFrame} from './renderer'
+
+const canvas=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
+export function release(video){
+ video.pause()
+ URL.revokeObjectURL(video.src)
+ video.removeAttribute('src')
+ video.load()
+}
+export async function openClip(file){
+ const video=Object.assign(document.createElement('video'),{muted:true,loop:true,playsInline:true,preload:'auto'})
+ try{
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('Video timeout')),20000)
+   video.onloadeddata=()=>{clearTimeout(timer);resolve()}
+   video.onerror=()=>{clearTimeout(timer);reject(Error('Video decode failed'))}
+   video.src=URL.createObjectURL(file)
+  })
+  if(!video.videoWidth||!video.videoHeight)throw Error('Missing frame')
+  video.width=video.videoWidth;video.height=video.videoHeight
+  const poster=canvas(video.width,video.height)
+  poster.getContext('2d').drawImage(video,0,0)
+  return Object.assign(poster,{clip:video,file})
+ }catch(e){release(video);throw e}
+}
+
+// Preview follows playback time. Export decodes independently so a slow render
+// never drops frames or changes the playback rate.
+export async function encodeClip({input,sc,opts,width,aspect},signal,progress,transparent){
+ const media=new Input({source:new BlobSource(input.file),formats:ALL_FORMATS})
+ let output,nextAudio,audioFrames
+ try{
+  const renderOpts=sc.photo?opts:{...opts,cover:true}
+  const track=await media.getPrimaryVideoTrack()
+  if(!track||!await track.canDecode())throw Error('Unsupported codec')
+  const start=await track.getFirstTimestamp()
+  const duration=(await track.computeDuration())-start
+  if(!Number.isFinite(duration)||duration<=0)throw Error('Invalid duration')
+  const fps=30,count=Math.ceil(duration*fps)
+  function* times(){for(let i=0;i<count;i++)yield start+i/fps}
+  const source=canvas(input.width,input.height),ctx=source.getContext('2d')
+  const audio=await media.getPrimaryAudioTrack()
+  let target,encoder,audioEncoder,ext,i=0
+  for await(const sample of new VideoSampleSink(track).samplesAtTimestamps(times())){
+   try{
+    signal.throwIfAborted()
+    if(sample)sample.draw(ctx,0,0,source.width,source.height)
+    else if(!i)ctx.drawImage(input,0,0)
+   }finally{sample?.close()}
+   const frame=await requestFrame('encode',sc,source,sc.photo?width:1440,renderOpts,aspect)
+   try{
+    if(!target){
+     target=canvas(frame.width+frame.width%2,frame.height+frame.height%2)
+     const size={width:target.width,height:target.height,frameRate:fps}
+     const mp4=!transparent&&await canEncodeVideo('avc',size)
+     ext=mp4?'mp4':'webm'
+     const codec=mp4?'avc':await canEncodeVideo('vp9',size)?'vp9':'vp8'
+     output=new Output({format:mp4?new Mp4OutputFormat():new WebMOutputFormat(),target:new BufferTarget()})
+     encoder=new CanvasSource(target,{codec,alpha:transparent?'keep':'discard',bitrate:Math.max(3000000,6*target.width*target.height)})
+     output.addVideoTrack(encoder,{frameRate:fps})
+     const audioCodec=mp4?'aac':'opus'
+     if(audio&&await audio.canDecode()&&await canEncodeAudio(audioCodec,{sampleRate:await audio.getSampleRate(),numberOfChannels:await audio.getNumberOfChannels()})){
+      audioEncoder=new AudioSampleSource({codec:audioCodec,bitrate:128000})
+      output.addAudioTrack(audioEncoder)
+      audioFrames=new AudioSampleSink(audio).samples(start,start+duration)
+     }
+     await output.start()
+    }
+    const g=target.getContext('2d')
+    if(transparent)g.clearRect(0,0,target.width,target.height)
+    else if(!sc.photo){g.fillStyle='#f3f3f3';g.fillRect(0,0,target.width,target.height)}
+    g.drawImage(frame,0,0,target.width,target.height)
+   }finally{frame.close?.()}
+   await encoder.add(i/fps,Math.min(1/fps,duration-i/fps))
+   if(audioFrames){
+    nextAudio??=await audioFrames.next()
+    while(!nextAudio.done&&nextAudio.value.timestamp<start+(i+1)/fps){
+     const a=nextAudio.value
+     try{a.setTimestamp(Math.max(0,a.timestamp-start));await audioEncoder.add(a)}finally{a.close()}
+     nextAudio=await audioFrames.next()
+    }
+   }
+   progress(Math.floor(++i/count*100))
+  }
+  signal.throwIfAborted()
+  await output.finalize()
+  signal.throwIfAborted()
+  return {blob:new Blob([output.target.buffer],{type:'video/'+ext}),ext,width:target.width,height:target.height,silent:audio&&!audioEncoder}
+ }finally{
+  nextAudio?.value?.close()
+  await audioFrames?.return()
+  if(output?.state==='started')await output.cancel()
+  media.dispose()
+ }
+}

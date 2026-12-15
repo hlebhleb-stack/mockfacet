@@ -1,0 +1,90 @@
+import {chromium} from 'playwright'
+import {run} from './setup.mjs'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+
+await run(async(browser,url)=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'})
+ page.on('console',m=>{if(m.type()==='error')console.log(m.text())})
+ await page.goto(url)
+ const bytes=await page.evaluate(async()=>{
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
+  canvas.width=180;canvas.height=390
+  const stream=canvas.captureStream(30)
+  const recorder=new MediaRecorder(stream),chunks=[]
+  recorder.ondataavailable=e=>chunks.push(e.data)
+  const done=new Promise(resolve=>recorder.onstop=resolve)
+  recorder.start()
+  for(let i=0;i<16;i++){
+   g.fillStyle=i<8?'red':'blue'
+   g.fillRect(0,0,180,390)
+   await new Promise(resolve=>setTimeout(resolve,45))
+  }
+  recorder.stop();await done
+  return {type:recorder.mimeType.split(";")[0],data:Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()))}
+ })
+ await page.setInputFiles('#file',{name:'clip.'+bytes.type.split('/')[1],mimeType:bytes.type,buffer:Buffer.from(bytes.data)})
+ console.log(bytes.type,bytes.data.length)
+ await page.waitForSelector('[aria-label="Replace video"],.notice')
+ if(await page.locator('.notice').count())throw Error(await page.locator('.notice').textContent())
+ await page.click('#result-36')
+ await page.waitForSelector('#hero[data-frame="36"][aria-busy=false]')
+ const buttons=await page.locator('header button,.import button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()).sort((a,b)=>a.x-b.x))
+ assert.ok(buttons.every((b,i)=>!i||buttons[i-1].right<=b.left))
+ await page.click('[aria-label="Pause video"]')
+ await page.click('[aria-label="Play video"]')
+ await page.click('#format')
+ await page.locator('.sizes button').nth(3).click()
+ await page.waitForSelector('#save:enabled')
+ const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.click('#save')])
+ const name=download.suggestedFilename()
+ console.log(name)
+ assert.match(name,/1080x1080\.(mp4|webm)$/)
+ const result=await page.evaluate(async bytes=>{
+  const v=document.createElement('video')
+  v.src=URL.createObjectURL(new Blob([new Uint8Array(bytes)]))
+  await new Promise((ok,fail)=>{v.onloadeddata=ok;v.onerror=fail})
+  const c=document.createElement('canvas'),g=c.getContext('2d')
+  c.width=c.height=1080
+  const values=[]
+  for(const time of [.1,v.duration-.1]){
+   await new Promise(resolve=>{v.onseeked=resolve;v.currentTime=time})
+   g.drawImage(v,0,0)
+   values.push([...g.getImageData(540,540,1,1).data])
+  }
+  return values
+ },[...await readFile(await download.path())])
+ console.log(result)
+ assert.ok(result[0][0]>150&&result[1][2]>150)
+ await page.click('.back')
+ await page.click('#result-42')
+ await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ const [alpha]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.click('#save')])
+ console.log(alpha.suggestedFilename())
+ assert.match(alpha.suggestedFilename(),/\.webm$/)
+ // WebKit can encode alpha but may discard it when playing WebM.
+ const decoder=process.env.BROWSER==='webkit'?await chromium.launch():null
+ const reader=decoder?await decoder.newPage():page
+ const pixels=await reader.evaluate(async data=>{
+  const v=document.createElement('video')
+  v.src=URL.createObjectURL(new Blob([new Uint8Array(data)],{type:'video/webm'}))
+  await new Promise((ok,fail)=>{v.onloadeddata=ok;v.onerror=fail})
+  const c=document.createElement('canvas'),g=c.getContext('2d')
+  await new Promise(resolve=>{v.onseeked=resolve;v.currentTime=.15})
+  c.width=v.videoWidth;c.height=v.videoHeight
+  g.drawImage(v,0,0)
+  return [g.getImageData(0,0,1,1).data[3],g.getImageData(c.width/2,c.height/2,1,1).data[3]]
+ },[...await readFile(await alpha.path())])
+ console.log('alpha',pixels)
+ await decoder?.close()
+ assert.ok(pixels[0]<=2&&pixels[1]>=253)
+ await page.click('#format')
+ await page.click('.video-formats button:last-child')
+ await page.waitForSelector('main[data-solid=true]')
+ await page.click('#save')
+ await page.waitForSelector('#save[aria-busy=true]')
+ await page.click('#save')
+ await page.waitForSelector('#save[aria-busy=false]')
+ await page.click('main [aria-label="Remove video"]')
+ await page.waitForSelector('main .playback',{state:'detached'})
+})

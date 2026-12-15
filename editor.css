@@ -55,8 +55,7 @@ header .lighting+#expand{margin-left:8px}
 @media(max-width:540px){.entry .lighting{top:10px;right:10px}}
 main .action:disabled{cursor:wait}
 main .action>svg{display:block}
-main .action.back{gap:4px}
-main .action.back>svg{width:17px;height:17px}
+main .action.back>svg{width:20px;height:20px}
 #format .down{width:15px;height:15px;display:block}
 .screen-actions,.import,.export,.tools,.topline,.adjust>div:first-child,.reset,.close,.rail,.strip{display:flex;align-items:center;gap:8px}
 .screen-actions,.export,.strip{position:relative}
@@ -128,7 +127,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  main:not(.expanded) .screen-actions{display:contents}
  .import{position:absolute;bottom:calc(100cqh - 40px);right:48px;gap:6px}
  main .action:not([data-icon=only]){padding-inline:13px;font-size:13px}
- main .action.back{padding-left:9px}
  main .controls{width:100%}
  @container editor (orientation:portrait) and (min-height:500px){
   /* Group the controls, photo and strip instead of stranding the strip at the bottom. */
@@ -376,9 +374,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  header .lighting{margin-left:8px}
  header .lighting+#expand{margin-left:auto}
 }
-@media(max-width:360px){
- main header:has(.lighting) .action.back{font-size:0;gap:0;padding:0;width:40px}
-}
 /* Noir stays opaque beneath Daylight. Match the editor's outgoing frame. */
 .open-result[data-lighting] [data-scene]{
  position:absolute;inset:0;transition:transform .56s var(--settle),opacity 210ms cubic-bezier(.2,.8,.25,1)
@@ -387,3 +382,15 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .open-result[data-lighting] [data-scene]:last-child{z-index:1}
 .open-result[data-lighting] [data-scene]:last-child:not([data-ready]),
 .open-result[data-base]:has([data-scene]:first-child[data-ready=true]) [data-scene]:last-child{opacity:0}
+header .playback{margin-left:8px}
+header .playback svg{width:16px;height:16px;fill:currentColor}
+header:not(:has(.lighting)) .playback{margin-left:auto}
+header .playback+#expand{margin-left:8px}
+@media(max-width:720px){
+ main:not(.expanded) header .playback{margin-left:6px}
+ main:not(.expanded) header .playback+#expand{margin-left:auto}
+ main:has(.playback) .import #pick{font-size:12px;padding-inline:8px}
+}
+.device .sizes:has(.video-formats){width:224px}
+.video-formats{border-top:1px solid #0002;padding-top:4px;margin-top:4px}
+.device[data-solid] #hero.transparent{background:#f3f3f3}

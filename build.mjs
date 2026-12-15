@@ -51,7 +51,7 @@ const worker=await build({entryPoints:['render-worker.js'],bundle:true,minify:tr
 const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl','.svg':'dataurl'},bundle:true,minify:true,write:false,jsx:'automatic',target:'es2022',legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'}})
 const out=process.env.PREVIEW?'preview.html':'MockFacet.html'
 
-const licenses=['three','react','react-dom','scheduler','lucide-react'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n')
+const licenses='Mediabunny source: https://www.npmjs.com/package/mediabunny/v/'+JSON.parse(read('node_modules/mediabunny/package.json')).version+'\n'+['three','react','react-dom','scheduler','lucide-react','mediabunny'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n')
 function emit(out,records,local){
 const sources=local?modelFiles:modelFiles.map(path=>'data:application/octet-stream;base64,'+fs.readFileSync(path).toString('base64'))
 // Both lighting variants share the same photograph and rendered phone.

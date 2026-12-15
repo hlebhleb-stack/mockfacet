@@ -3,6 +3,7 @@
   "dependencies": {
     "esbuild": "0.28.2",
     "lucide-react": "1.91.0",
+    "mediabunny": "^1.66.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.180.0"
@@ -18,6 +19,7 @@
     "test": "node --test *.test.mjs",
     "test:ui": "node tests/browser.mjs && node tests/lighting.mjs",
     "test:exports": "node tests/exports.mjs",
-    "build:vercel": "node build.mjs --web && node build-static.mjs"
+    "build:vercel": "node build.mjs --web && node build-static.mjs",
+    "test:video": "node tests/video.mjs"
   }
 }

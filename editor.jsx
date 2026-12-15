@@ -7,6 +7,8 @@ import {usePanel,usePreviewMotion,useRail} from './motion'
 import {useRotation} from './rotation'
 import {Library,remember} from './library'
 import {baseId,lightingFor,initialLighting} from './lighting.mjs'
+import {Play,Pause} from 'lucide-react'
+import {openClip,release,encodeClip} from './video'
 import wallpaper from './assets/images.jpeg'
 
 const demo=new Image()
@@ -50,6 +52,12 @@ function Editor(){
  const [format,setFormat]=useState(0),[detail,setDetail]=useState(false)
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
+ const [alpha,setAlpha]=useState(true)
+ const video=input.clip
+ const [playing,play]=useState(true),[percent,progress]=useState(0)
+ const controller=useRef()
+ useEffect(()=>()=>controller.current?.abort(),[catalog,input])
+ useEffect(()=>()=>{if(video)release(video)},[video])
  const [decoding,setDecoding]=useState(false)
  const [saving,save]=useState(false),[message,notify]=useState(''),[ready,setReady]=useState(null)
  const dismiss=useRef(false),hero=useRef(),picker=useRef(),request=useRef(0),timer=useRef(),swipe=useRef(null)
@@ -153,7 +161,7 @@ function Editor(){
     }
     display(c,{sc,input,detail:opts.detail,aspect,direction:direction.current,lightweight},draw)
     setReady(composition)
-    if(!mode&&!lightweight&&!expanded&&w<=2560){
+    if(!video&&!mode&&!lightweight&&!expanded&&w<=2560){
      warm=setTimeout(async()=>{
       for(const delta of [1,-1]){
        if(stale)return
@@ -184,11 +192,54 @@ function Editor(){
   fill().catch(e=>{if(!stale)toast('Try another screenshot')})
   return ()=>{stale=true}
  },[catalog,rail,mode,input,opts,lightweight,aspect,retry])
+ useEffect(()=>{
+  if(!video||catalog||saving||!playing){video?.pause();return}
+  let active=true
+  video.play().catch(()=>{if(active)play(false)})
+  return ()=>{active=false;video.pause()}
+ },[video,catalog,saving,playing])
+ useEffect(()=>{
+  if(!video||catalog||saving||!canExport||lightweight)return
+  let stopped=false,animation,last=-1
+  async function tick(){
+   if(stopped)return
+   if(video.readyState>=2&&video.currentTime!==last){
+    last=video.currentTime
+    try{
+     const frame=await requestFrame('motion',sc,video,mode?720:aspect<=1?540:960,opts,aspect)
+     if(frame&&!stopped){
+      const target=hero.current
+      if(target.width===frame.width&&target.height===frame.height){
+       const g=target.getContext('2d')
+       if(mode)g.clearRect(0,0,target.width,target.height)
+       g.drawImage(frame,0,0)
+      }else draw(target,frame)
+     }
+     frame?.close?.()
+    }catch{if(!stopped){play(false);toast('Video playback failed')}return}
+   }
+   if(!stopped&&playing)animation=requestAnimationFrame(tick)
+  }
+  tick()
+  return ()=>{stopped=true;cancelAnimationFrame(animation)}
+ },[video,composition,catalog,saving,canExport,lightweight,playing])
  function restore(){
   request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
  }
  async function useFile(file){
-  if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return toast('Choose a PNG, JPEG or WebP screenshot')
+  if(file&&/^video\//.test(file.type)){
+   const id=++request.current
+   setDecoding(true)
+   try{
+    const poster=await openClip(file)
+    if(request.current!==id){release(poster.clip);return}
+    setInput(poster);play(true);notify('');adjust(s=>({...s,pos:50}))
+    expand(false);setPanel('')
+   }catch{if(request.current===id)toast('Video unreadable — try MP4 or WebM')}
+   finally{if(request.current===id)setDecoding(false)}
+   return
+  }
+  if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return toast('Choose PNG, JPEG, WebP or video')
   const id=++request.current,im=new Image()
   setDecoding(true)
   try{
@@ -248,17 +299,21 @@ function Editor(){
   return ()=>{for(let name in events)window.removeEventListener(name,events[name])}
  })
  async function download(){
-  if(saving||!canExport)return
+  if(saving){controller.current?.abort();return}
+  if(!canExport)return
+  progress(0)
+  controller.current=video?new AbortController():null
   setPanel('');clearTimeout(savedTimer.current);setDone(null);save(true)
   try{
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-   const c=await requestFrame('export',sc,input,mode?0:width,opts,aspect)
-   if(!c.png)throw Error()
+   const c=video?await encodeClip(composition,controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,input,mode?0:width,opts,aspect)
+   if(!c.png&&!c.blob)throw Error()
+   if(c.silent)toast('Saved without audio — unsupported audio codec')
    const a=document.createElement('a')
-   a.href=URL.createObjectURL(c.png)
-   a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+(opts.detail?'-Detail':'')+'-'+c.width+'x'+c.height+'.png'
+   a.href=URL.createObjectURL(c.blob??c.png)
+   a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+(opts.detail?'-Detail':'')+'-'+c.width+'x'+c.height+'.'+(c.ext??'png')
    document.body.append(a);a.click();a.remove();setDone(composition);savedTimer.current=setTimeout(()=>setDone(null),1150);setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-  }catch(e){console.error(e);toast('Export failed — try another size')}
+  }catch(e){if(!controller.current?.signal.aborted){console.error(e);toast(video?'Video export failed — try Chrome or a smaller size':'Export failed — try another size')}}
   finally{save(false)}
  }
  const toggleFocus=()=>{setPanel('');expand(!expanded)}
@@ -267,8 +322,8 @@ function Editor(){
  return <>
  <Library open={catalog} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
    uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
- <main hidden={catalog} data-panel={panel} data-cropped={cropped} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
-  <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
+ <main data-solid={video&&mode&&!alpha?true:undefined} hidden={catalog} data-panel={panel} data-cropped={cropped} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
+  <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
    <section className="artboard" data-wide={!mode&&aspect>1} aria-label="Preview">
    <div className="stage" aria-live="polite" ref={stage} onTouchStart={e=>swipe.current=!mode&&e.touches.length===1?e.touches[0]:null}
@@ -279,17 +334,18 @@ function Editor(){
    </div>
     <header>
      {!expanded&&<Button aria-label="Catalog" className="back" icon={<ChevronLeft/>}
-       onClick={returnToGrid}>Catalog</Button>}
+       title="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
+    {video&&<Button className="playback" disabled={saving} icon={playing?<Pause/>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
     <footer hidden={expanded}>
      <div className="screen-actions">
    <div className="import">
-    <Button id="pick" onClick={()=>picker.current.click()} title={'Drop a screenshot or paste with '+shortcut}>
-      <span>{input===demo?<><span className="wide">Add screenshot</span><span className="compact">Upload</span></>:"Replace"}</span>
+    <Button id="pick" onClick={()=>picker.current.click()} title={'Drop a screenshot or video, or paste with '+shortcut}>
+      <span>{input===demo?<><span className="wide">Add media</span><span className="compact">Upload</span></>:"Replace"}</span>
     </Button>
-    {input!==demo&&<Button icon={<X/>} aria-label="Remove screenshot" title="Remove screenshot" onClick={restore}/>}
+    {input!==demo&&<Button icon={<X/>} aria-label={video?'Remove video':'Remove screenshot'} title={video?'Remove video':'Remove screenshot'} onClick={restore}/>}
    </div>
    <div className="tools">
     {!expanded&&<Button className="trigger" id="adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}>Adjust</Button>}
@@ -309,9 +365,13 @@ function Editor(){
     {showSize&&<div inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={mode?'Device crop':'Export size'}>
      {sizes.map(([label,px],i)=><button key={i} aria-pressed={i===(mode?+detail:format)} onClick={()=>{mode?setDetail(!!i):setFormat(i);setPanel('');document.getElementById('format').focus()}}>
       <span>{label}</span>{px&&<small>{px}</small>}<Check/></button>)}
+    {video&&!!mode&&<div className="video-formats">
+     {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('')}}>
+      <span>{label}</span><small>{i?'MP4':'WebM'}</small><Check/></button>)}
     </div>}
-    <Button id="save" disabled={!canExport||saving} aria-busy={saving} onClick={download} title="Download PNG">
-      <span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?"Saving":done===composition?"Saved":"Export"}</span>
+    </div>}
+    <Button id="save" aria-label={video?(saving?"Cancel video export":"Export video"):undefined} disabled={saving?!controller.current:!canExport} aria-busy={saving} onClick={download} title={video?saving?'Cancel video export':mode&&alpha?'Export transparent WebM':'Export video':'Download PNG'}>
+      <span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?percent+"% ×":"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>
     </Button>
    </div>
     </footer>
@@ -332,7 +392,7 @@ function Editor(){
    <Button className="next" icon={<ChevronRight/>} title="Next (→)" aria-label="Next mockup" onClick={()=>step(1)}/>
   </nav>}
  </main>
-  {drag&&<div className="drop"><div className="frost">Drop screenshot</div></div>}
+  {drag&&<div className="drop"><div className="frost">Drop screenshot or video</div></div>}
   {message&&<div className="frost notice" role="status">{message}</div>}
  </>
 }
