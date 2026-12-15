@@ -216,7 +216,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  --filter-size:132px;grid-template-columns:var(--filter-size) minmax(0,275px) auto;justify-content:center;gap:8px;pointer-events:none
 }
 .catalog-bar>*{pointer-events:auto}
-.catalog-brand{display:grid;place-items:center;justify-self:start;pointer-events:none}
+.catalog-brand{display:grid;place-items:center;justify-self:start;border-radius:50%}
 .catalog-brand img{display:block;width:32px;height:32px}
 @media(min-width:1000px){
  .catalog-brand{position:absolute;left:16px;top:16px;width:40px;height:40px;border-radius:50%;

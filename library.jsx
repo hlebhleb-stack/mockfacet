@@ -230,7 +230,9 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
  const emptyList=!query.trim()&&(scope==='Recent'||scope==='Saved')
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
   <div className="catalog-bar" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
-   <div className="catalog-brand"><img src={mockfacet} alt="MockFacet" width="32" height="32"/></div>
+   <button type="button" className="catalog-brand" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
+    <img src={mockfacet} alt="" width="32" height="32"/>
+   </button>
    {open&&<CatalogFilter value={scope} onChange={changeFilter}/>}
    <div className="frost searchbox" role="search">
     <Search aria-hidden="true"/>
