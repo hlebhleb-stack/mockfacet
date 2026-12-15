@@ -70,9 +70,9 @@
 }
 
 /* Icon tiles keep their silhouette on hover, keyboard focus and press. */
-:root{--icon-radius:35%}
+:root{--icon-radius:35%;--format-curve:.35}
 @supports (corner-shape:superellipse(1.38)){
- :root{--icon-radius:42%}
+ :root{--icon-radius:42%;--format-curve:.42}
 }
 :is(.action[data-icon=only],.catalog-brand,.entry .heart,.heart button,.close,.searchbox button,.policy button){
  border-radius:var(--icon-radius);corner-shape:superellipse(1.38)
@@ -84,4 +84,9 @@
  main:not(.expanded) :is(#pick,#adjust,#save[aria-busy=false]){
   clip-path:none;border-radius:var(--icon-radius);corner-shape:superellipse(1.38)
  }
+}
+#format{
+ clip-path:none;
+ border-radius:calc(var(--control-size,40px) * var(--format-curve));
+ corner-shape:superellipse(1.38)
 }
