@@ -7,7 +7,9 @@ await run(async(browser,url)=>{
  const footer=page.locator('.catalog-footer')
  await page.goto(url)
  await footer.waitFor()
- assert.equal(await footer.locator('a').count(),3)
+ assert.equal(await footer.locator('a').count(),5)
+ assert.equal(await footer.getByRole('link',{name:'GitHub'}).getAttribute('href'),'https://github.com/hlebhleb-stack/mockfacet')
+ assert.equal(await footer.getByRole('link',{name:'X (Twitter)'}).getAttribute('href'),'https://x.com/mockfacet')
  const motion=async()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
  for(const [width,height] of [[320,480],[375,667],[390,844],[430,932],[667,375],[1024,768],[1440,900]]){
   await page.setViewportSize({width,height})
