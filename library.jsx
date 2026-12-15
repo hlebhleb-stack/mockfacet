@@ -175,7 +175,13 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
  useLayoutEffect(()=>{
   if(!open)return
   grid.current.scrollTop=position.current
-  if(last.current)document.getElementById('result-'+last.current)?.focus({preventScroll:true})
+  const previous=document.getElementById('result-'+last.current)
+  if(previous){
+   previous.focus({preventScroll:true})
+   const rect=previous.getBoundingClientRect()
+   if(rect.bottom<=grid.current.querySelector('.catalog-bar').getBoundingClientRect().bottom||rect.top>=innerHeight)
+    previous.scrollIntoView({block:'center'})
+  }
  },[open])
  function toggle(sc){
   const next=saved.includes(sc.id)?saved.filter(id=>id!==sc.id):[sc.id,...saved]
@@ -183,6 +189,7 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
  }
  function select(card){
   if(!card)return
+  field.current.blur()
   last.current=card.id
   position.current=grid.current.scrollTop
   highlight(-1)
@@ -204,7 +211,7 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
    else field.current.blur()
    return
   }
-  if(e.key==='Enter'){e.preventDefault();select(items[Math.max(0,active)]);return}
+  if(e.key==='Enter'){e.preventDefault();if(!items.length)field.current.blur();else select(items[Math.max(0,active)]);return}
   if(!items.length||!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key))return
   const horizontal=['ArrowLeft','ArrowRight'].includes(e.key)
   if(horizontal&&(active<0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey))return
@@ -232,7 +239,7 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
   <div className="catalog-bar" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
    <button type="button" className="catalog-brand" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
-    <img src={mockfacet} alt="" width="32" height="32"/>
+    <img draggable={false} src={mockfacet} alt="" width="32" height="32"/>
    </button>
    {open&&<CatalogFilter value={scope} onChange={changeFilter}/>}
    <div className="frost searchbox" role="search">
@@ -246,7 +253,7 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
    <div className="upload">
     {uploaded&&<Button aria-label={input.clip?'Remove video':'Remove screenshot'} onClick={remove} icon={<X/>}/>}
     <Button className="primary" onClick={upload} aria-label={uploaded?input.clip?'Replace video':'Replace screenshot':'Add screenshot or video'}>
-     <span className="upload-label">{uploaded?'Replace':<><span className="wide">Add media</span><span className="compact">Upload</span></>}</span>
+     <span className="upload-label">{uploaded?'Replace':'Add media'}</span>
      {uploaded?<RefreshCw aria-hidden="true"/>:<Plus aria-hidden="true"/>}
     </Button>
    </div>

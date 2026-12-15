@@ -1,9 +1,11 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Button,Slider,Finishes,Lighting} from './controls'
-import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play} from 'lucide-react'
+import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {usePanel,usePreviewMotion,useRail} from './motion'
+import {Timeline} from './timeline'
+import {useInspection} from './inspect'
 import {useRotation} from './rotation'
 import {Library,remember} from './library'
 import {baseId,lightingFor,initialLighting} from './lighting.mjs'
@@ -34,6 +36,7 @@ function Adjustment({label,value,onChange,min=0,max=100}){
 const hashFor=s=>'#'+s.name.toLowerCase().replaceAll(' ','-')
 const linkedScene=()=>scenes.find(s=>hashFor(s)===location.hash)
 const start=linkedScene()
+const touchScreen=matchMedia('(pointer:coarse)')
 function Editor(){
  const [catalog,browse]=useState(!start)
  useEffect(()=>{if(start)remember(start.id)},[])
@@ -66,7 +69,7 @@ function Editor(){
  const [done,setDone]=useState(null)
  const focusSearch=useRef(false)
  const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
- const opts=useMemo(()=>({...settings,detail:!!mode&&detail,rotation:mode?rotation:null,finish:mode?finish:null}),[settings,mode,detail,rotation,finish])
+ const opts=useMemo(()=>({...settings,cover:!!mode&&touchScreen.matches,detail:!!mode&&detail,rotation:mode?rotation:null,finish:mode?finish:null}),[settings,mode,detail,rotation,finish])
  // Only offer the exact composition currently visible in the preview.
  const composition=useMemo(()=>({sc,input,opts,width,aspect}),[sc,input,opts,width,aspect])
  const canExport=!decoding&&ready===composition
@@ -88,7 +91,7 @@ function Editor(){
    focusSearch.current=false
    const field=document.getElementById('search')
    field.focus();field.select()
-  }else if(!catalog){
+  }else if(!catalog&&!touchScreen.matches){
    document.querySelector('main .back')?.focus({preventScroll:true})
   }
  },[catalog])
@@ -126,7 +129,9 @@ function Editor(){
  function choose(i){pick(group[(i+group.length)%group.length])}
  function step(dir){choose(position+dir)}
  const turn=useCallback(value=>{rotate(value);quick(true)},[])
- const stage=useRotation(!!mode&&!catalog,turn)
+ const stage=useRotation(!!mode&&!catalog&&!panel,turn)
+ const inspect=touchScreen.matches&&expanded&&!mode&&!catalog&&!renderFailed
+ const [zoomed,zoom]=useInspection(inspect,stage,hero,dismiss)
  function update(key,value){
   adjust(s=>({...s,[key]:value}))
   quick(true)
@@ -146,7 +151,7 @@ function Editor(){
   failRender(false)
   let stale=false,warm
   const w=mode?(lightweight?520:expanded?1920:1360):
-    lightweight?(aspect<=1?540:1120):aspect<=1?1080:Math.min(width,Math.max(1920,Math.round(window.innerWidth*devicePixelRatio/16)*16))
+    lightweight?(aspect<=1?540:1120):aspect<=1?1080:Math.min(width,touchScreen.matches&&!expanded?1440:Math.max(1920,Math.round(window.innerWidth*devicePixelRatio/16)*16))
   async function preview(){
    try{
     const c=await requestFrame('preview',sc,input,w,opts,aspect)
@@ -160,7 +165,7 @@ function Editor(){
     }
     display(c,{sc,input,detail:opts.detail,aspect,direction:direction.current,lightweight},draw)
     setReady(composition)
-    if(!video&&!mode&&!lightweight&&!expanded&&w<=2560){
+    if(!touchScreen.matches&&!video&&!mode&&!lightweight&&!expanded&&w<=2560){
      warm=setTimeout(async()=>{
       for(const delta of [1,-1]){
        if(stale)return
@@ -202,7 +207,7 @@ function Editor(){
   let stopped=false,animation,last=-1
   async function tick(){
    if(stopped)return
-   if(video.readyState>=2&&video.currentTime!==last){
+   if(!video.seeking&&video.readyState>=2&&video.currentTime!==last){
     last=video.currentTime
     try{
      const frame=await requestFrame('motion',sc,video,mode?720:aspect<=1?540:960,opts,aspect)
@@ -219,8 +224,13 @@ function Editor(){
    }
    if(!stopped&&playing)animation=requestAnimationFrame(tick)
   }
+  if(!playing)video.addEventListener('seeked',tick)
   tick()
-  return ()=>{stopped=true;cancelAnimationFrame(animation)}
+  return ()=>{
+   stopped=true
+   video.removeEventListener('seeked',tick)
+   cancelAnimationFrame(animation)
+  }
  },[video,composition,catalog,saving,canExport,lightweight,playing])
  function restore(){
   request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
@@ -321,14 +331,17 @@ function Editor(){
  return <>
  <Library open={catalog} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
    uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
- <main data-solid={video&&mode&&!alpha?true:undefined} hidden={catalog} data-panel={panel} data-cropped={cropped} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
+ <main data-zoomed={zoomed} data-solid={video&&mode&&!alpha?true:undefined} hidden={catalog} data-panel={panel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
    <section className="artboard" data-wide={!mode&&aspect>1} aria-label="Preview">
-   <div className="stage" aria-live="polite" ref={stage} onTouchStart={e=>swipe.current=!mode&&e.touches.length===1?e.touches[0]:null}
+   <div className="stage" aria-live="polite" ref={stage}
+    onTouchCancel={()=>{swipe.current=null}}
+    onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
-     if(start && Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
-    <canvas id="hero" data-moving={lightweight} aria-busy={!canExport&&!renderFailed} aria-label={mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current)toggleFocus();dismiss.current=false}}/>
+     if(start&&end&&!e.touches?.length&&Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
+    {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
+    <canvas id="hero" data-moving={lightweight} aria-busy={!canExport&&!renderFailed} aria-label={mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
    </div>
     <header>
@@ -336,18 +349,20 @@ function Editor(){
        title="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
     {video&&<Button className="playback" disabled={saving} icon={playing?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
+    {inspect&&<Button className="inspect" icon={zoomed?<ZoomOut/>:<ZoomIn/>} aria-label={zoomed?'Fit preview':'Zoom preview'} onClick={zoom}/>}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
     <footer hidden={expanded}>
      <div className="screen-actions">
    <div className="import">
-    <Button id="pick" onClick={()=>picker.current.click()} title={'Drop a screenshot or video, or paste with '+shortcut}>
-      <span>{input===demo?<><span className="wide">Add media</span><span className="compact">Upload</span></>:"Replace"}</span>
+    <Button id="pick" aria-label={input===demo?'Add screenshot or video':video?'Replace video':'Replace screenshot'} onClick={()=>picker.current.click()} title={'Drop a screenshot or video, or paste with '+shortcut}>
+      {input===demo?<Plus className="mobile-icon"/>:<RefreshCw className="mobile-icon"/>}
+      <span>{input===demo?'Add media':'Replace'}</span>
     </Button>
     {input!==demo&&<Button icon={<X/>} aria-label={video?'Remove video':'Remove screenshot'} title={video?'Remove video':'Remove screenshot'} onClick={restore}/>}
    </div>
    <div className="tools">
-    {!expanded&&<Button className="trigger" id="adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}>Adjust</Button>}
+    {!expanded&&<Button className="trigger" id="adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/>Adjust</Button>}
     {showAdjust&&<div inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
      <div className="topline"><strong>Adjust</strong>{Object.keys(defaults).some(k=>settings[k]!==defaults[k])&&<button className="reset" onClick={()=>adjust(defaults)}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
@@ -370,12 +385,13 @@ function Editor(){
     </div>}
     </div>}
     <Button id="save" aria-label={video?(saving?"Cancel video export":"Export video"):undefined} disabled={saving?!controller.current:!canExport} aria-busy={saving} onClick={download} title={video?saving?'Cancel video export':mode&&alpha?'Export transparent WebM':'Export video':'Download PNG'}>
-      <span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?percent+"% ×":"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>
+      {!saving&&<Download className="mobile-icon"/>}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?percent+"% ×":"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>
     </Button>
    </div>
     </footer>
    </section>
   </div>
+  {video&&!catalog&&!expanded&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
   {!!mode&&!expanded&&<div className="orbit-tools">
    <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
    <span className="gesture"><Rotate3d/>Drag to rotate · Scroll to tilt</span>
@@ -392,7 +408,7 @@ function Editor(){
   </nav>}
  </main>
   {drag&&<div className="drop"><div className="frost">Drop screenshot or video</div></div>}
-  {message&&<div className="frost notice" role="status">{message}</div>}
+  {(message||decoding)&&<div className="frost notice" role="status">{decoding?"Opening media…":message}</div>}
  </>
 }
 demo.decode().then(()=>createRoot(document.getElementById('root')).render(<Editor/>))

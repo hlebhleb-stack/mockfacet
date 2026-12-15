@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 
 await run(async(browser,url)=>{
- const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'})
+ const page=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  page.on('console',m=>{if(m.type()==='error')console.log(m.text())})
  await page.goto(url)
  const bytes=await page.evaluate(async()=>{
@@ -25,7 +25,7 @@ await run(async(browser,url)=>{
  })
  await page.setInputFiles('#file',{name:'clip.'+bytes.type.split('/')[1],mimeType:bytes.type,buffer:Buffer.from(bytes.data)})
  console.log(bytes.type,bytes.data.length)
- await page.waitForSelector('[aria-label="Replace video"],.notice')
+ await page.waitForSelector('[aria-label="Replace video"],.notice:has-text("unreadable")')
  if(await page.locator('.notice').count())throw Error(await page.locator('.notice').textContent())
  await page.click('#result-36')
  await page.waitForSelector('#hero[data-frame="36"][aria-busy=false]')
@@ -56,6 +56,24 @@ await run(async(browser,url)=>{
  },[...await readFile(await download.path())])
  console.log(result)
  assert.ok(result[0][0]>150&&result[1][2]>150)
+ // MediaRecorder sometimes writes no duration. A finalized export is seekable.
+ await page.setInputFiles('#file',{name,mimeType:'video/'+name.split('.').pop(),buffer:await readFile(await download.path())})
+ const track=page.getByRole('slider',{name:'Video position'})
+ await track.waitFor()
+ await page.waitForSelector('#save:enabled')
+ for(const fraction of [.14,.85]){
+  await page.setViewportSize(fraction<.5?{width:320,height:640}:{width:667,height:375})
+  const bounds=await track.boundingBox()
+  await track.tap({position:{x:bounds.width*fraction,y:22}})
+  await page.waitForSelector('[aria-label="Play video"]')
+  await page.waitForFunction(red=>{
+   const c=document.querySelector('#hero'),g=c.getContext('2d')
+   const [r,,b]=g.getImageData(c.width*.46,c.height*.5,1,1).data
+   return red?r>b+60:b>r+60
+  },fraction<.5)
+ }
+ await page.setViewportSize({width:320,height:640})
+ console.log('✓ touch seek and pause in portrait and landscape')
  await page.click('.back')
  await page.click('#result-42')
  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
@@ -85,6 +103,19 @@ await run(async(browser,url)=>{
  await page.waitForSelector('#save[aria-busy=true]')
  await page.click('#save')
  await page.waitForSelector('#save[aria-busy=false]')
+ const [solid]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.tap('#save')])
+ assert.match(solid.suggestedFilename(),/\.(webm|mp4)$/)
+ const bg=await page.evaluate(async data=>{
+  const v=document.createElement('video')
+  v.src=URL.createObjectURL(new Blob([new Uint8Array(data)]))
+  await new Promise((ok,fail)=>{v.onloadeddata=ok;v.onerror=fail})
+  await new Promise(resolve=>{v.onseeked=resolve;v.currentTime=.1})
+  const g=document.createElement('canvas').getContext('2d')
+  g.drawImage(v,0,0)
+  return [...g.getImageData(0,0,1,1).data]
+ },[...await readFile(await solid.path())])
+ console.log(solid.suggestedFilename(),bg)
+ assert.ok(bg[3]===255&&bg.slice(0,3).every(c=>c>=230))
  await page.click('main [aria-label="Remove video"]')
  await page.waitForSelector('main .playback',{state:'detached'})
 })

@@ -5,8 +5,6 @@ button:focus-visible{outline:2px solid #111;outline-offset:3px}
 svg{width:18px;height:18px;stroke-width:1.75}::selection{background:white;color:black}
 [hidden]{display:none!important}
 
-.compact{display:none}
-@media(max-width:980px){.compact{display:inline}.wide{display:none}}
 /* The same translucent material for all controls. The backdrop is sampled
    only under the control, never across the whole toolbar or the artwork. */
 .frost{
@@ -106,71 +104,6 @@ main.expanded .artboard .stage{inset:0}
 main.expanded .artboard header{inset:var(--space) var(--space) auto}
 /* Evaluate the layout against the editor box on rotation and window resize. */
 #root:has(>main:not([hidden])){height:100dvh;container:editor / size}
-@container editor (max-width:740px) or (max-aspect-ratio:1/1){
- main:not(.expanded){--pad:14px;gap:16px}
- main:not(.expanded) .artboard{width:100%;height:100%;max-width:840px}
- main:not(.expanded) .stage{inset:54px 0}
- main:not(.expanded) header,main:not(.expanded) footer{inset-inline:0}
- main:not(.expanded) header{top:0}
- main:not(.expanded) footer{bottom:0}
- .rail{gap:11px}
- .strip{gap:8px}
- .scene .thumb{width:min(90px,calc((100vw - 150px)/var(--count)));aspect-ratio:1.4}
- main[data-panel=adjust] .artboard .stage{bottom:264px}
- main[data-panel=adjust][data-cropped=true] .artboard .stage{bottom:326px}
- .controls{width:min(330px,calc(100vw - 28px))}
-}
-@media(max-width:575px){
- .rail .prev,.rail .next{display:none}
- .expanded .rail .action{display:flex}
- .scene .thumb{width:min(108px,calc((100vw - 72px)/var(--count)));aspect-ratio:1.55}
- main:not(.expanded) .screen-actions{display:contents}
- .import{position:absolute;bottom:calc(100cqh - 40px);right:48px;gap:6px}
- main .action:not([data-icon=only]){padding-inline:13px;font-size:13px}
- main .controls{width:100%}
- @container editor (orientation:portrait) and (min-height:500px){
-  /* Group the controls, photo and strip instead of stranding the strip at the bottom. */
-  main.scene:not(.expanded):not([data-panel=adjust]):has(.artboard[data-wide=true]){
-   grid-template-rows:max(300px,calc(56.25cqw + 96px)) auto;align-content:center
-  }
- }
- .export{gap:6px}
- main[data-panel=adjust]{grid-template-rows:minmax(0,1fr);gap:0}
- main[data-panel=adjust] .rail{display:none}
- .thumb{border-radius:8px}
- main .strip .marker{border-radius:12px}
-}
-@media(max-height:700px){
- .topline{margin-bottom:6px}
- .adjust+.adjust{margin-top:3px}
- .controls{padding:10px 14px}
-}
-@container editor (max-height:550px) and (orientation:landscape){
- main:not(.expanded){--pad:8px;gap:8px}
- main:not(.expanded) .artboard{width:100%;height:100%}
- main:not(.expanded) .artboard .stage{inset:0}
- main:not(.expanded)[data-panel=adjust] .artboard .stage{inset:54px 0 52px min(258px,46vw)}
- main[data-panel=adjust] .controls{width:min(240px,43vw)}
- main:not(.expanded) .artboard :is(header,footer){inset-inline:6px}
- main:not(.expanded) .artboard header{top:6px}
- main:not(.expanded) .artboard footer{bottom:6px}
- main .action{--control-size:34px;font-size:13px}
- main:not(.expanded) .screen-actions{display:flex}
- .import{position:static}
- .thumb{width:58px}
- main:is([data-panel=adjust],[data-panel=format]){grid-template-rows:minmax(0,1fr);gap:0}
- main:is([data-panel=adjust],[data-panel=format]) .rail{display:none}
- main .popup{max-height:calc(100dvh - 128px);overflow-y:auto}
- .adjust>div:first-child{margin-bottom:0}
- .adjust+.adjust{margin-top:0}
- .controls{padding-block:7px}
- .controls .slider{margin-block:-5px}
- .topline{margin-bottom:2px}
-}
-@media(max-width:360px){
- main:not(.expanded){--pad:10px}
- main .action:not([data-icon=only]){padding-inline:10px;font-size:12px}
-}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Motion is scoped to the editor. Export always uses the unanimated render. */
 :root{--settle:cubic-bezier(.2,.8,.25,1)}
@@ -219,10 +152,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 @media(min-width:1000px){
  .catalog-brand{position:absolute;left:16px;top:16px;width:40px;height:40px;border-radius:50%;
   background:rgb(241 241 243 / .84)}
-}
-@media(max-width:999px){
- .catalog-brand{grid-column:1 / -1;margin-bottom:3px}
- .catalog{scroll-padding-top:115px}
 }
 
 .searchbox{width:100%;min-width:0;height:40px;display:flex;align-items:center;gap:9px;padding-inline:16px;border-radius:999px}
@@ -295,51 +224,10 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  .catalog-bar[data-over=true]+.sr-only+.shelf{margin-top:-72px}
  .catalog-bar[data-over=false]{padding-bottom:20px}
 }
-@media(max-width:999px){
- .catalog-bar{padding:14px 0}
- .catalog-bar .upload .primary{padding-inline:16px}
-}
-@media(max-width:650px){
- .catalog{--space:12px;--gap:11px}
- .catalog-bar{padding:12px 0;gap:6px;--filter-size:114px}
- .catalog-bar .searchbox input{font-size:16px}
- .shelf{grid-template-columns:minmax(0,1fr)}
- .model-tag{left:10px;padding:7px 11px;font-size:12px}
- .photo .model-tag{bottom:15px}
- .cutout .model-tag{top:10px}
- .catalog .entry .heart{bottom:10px;right:10px}
- .heart button{height:40px;width:40px}
- .filter-menu button{min-height:44px}
-}
-@media(max-width:450px){
- .catalog-bar{--filter-size:104px}
- .filter-menu button{padding-inline:7px;gap:4px}
- .catalog-bar .upload .primary{padding:0;width:40px}
- .upload-label{display:none}
- .catalog-bar .primary svg{display:block;width:19px;height:19px}
- .catalog-bar .categories>.action{padding-inline:13px 10px}
- .catalog-bar .upload{gap:5px}
-}
-@media(max-width:360px){
- .catalog-bar .searchbox>svg{display:none}
- .catalog-bar .searchbox{padding-inline:12px;gap:4px}
-}
-@media(max-height:550px) and (orientation:landscape){
- .catalog-bar{padding:10px 0}
- .filter-menu button{min-height:40px}
-}
 #hero:not([data-frame]),.stage:has(.render-error) #hero{visibility:hidden}
 .render-error{position:absolute;display:flex;align-items:center;gap:12px}
 .rail[data-portrait=true] .thumb canvas{object-fit:contain;background:#f6f6f6}
 .open-result:has([data-ready=error])::after{content:"Preview unavailable";position:absolute;inset:0;display:grid;place-items:center}
-@media (max-width:650px){
- .catalog{padding-top:env(safe-area-inset-top)}
- .catalog-bar{top:env(safe-area-inset-top)}
-}
-@media (orientation:landscape){
- .catalog{padding-inline:max(var(--space),env(safe-area-inset-left)) max(var(--space),env(safe-area-inset-right))}
-}
-
 .device .stage{touch-action:none;cursor:grab;user-select:none}
 .device .stage:active{cursor:grabbing}
 .device #hero{width:100%;height:100%;object-fit:contain;cursor:inherit;background-size:24px 24px}
@@ -364,17 +252,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  .gesture{display:none}
  .orbit-tools{gap:16px}
 }
-@media(max-width:475px){
- main .finishes label{width:42px}
-}
-@media(max-width:575px),(max-height:550px){
- main:is([data-panel=adjust],[data-panel=format]) .orbit-tools{display:none}
-}
-@media(max-width:575px){
- header .lighting{margin-left:8px}
- header .lighting+#expand{margin-left:auto}
-}
-/* Noir stays opaque beneath Daylight. Match the editor's outgoing frame. */
+/* Keep the base image visible until the second lighting layer is ready. */
 .open-result[data-lighting] [data-scene]{
  position:absolute;inset:0;transition:transform .56s var(--settle),opacity 210ms cubic-bezier(.2,.8,.25,1)
 }
@@ -386,11 +264,6 @@ header .playback{margin-left:8px}
 header .playback svg{width:16px;height:16px;stroke-width:2}
 header:not(:has(.lighting)) .playback{margin-left:auto}
 header .playback+#expand{margin-left:8px}
-@media(max-width:720px){
- main:not(.expanded) header .playback{margin-left:6px}
- main:not(.expanded) header .playback+#expand{margin-left:auto}
- main:has(.playback) .import #pick{font-size:12px;padding-inline:8px}
-}
 .device .sizes:has(.video-formats){width:224px}
 .video-formats{border-top:1px solid #0002;padding-top:4px;margin-top:4px}
 .device[data-solid] #hero.transparent{background:#f3f3f3}
