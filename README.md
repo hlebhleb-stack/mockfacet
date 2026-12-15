@@ -1,50 +1,75 @@
 # MockFacet
 
-Студия мокапов с фотореалистичными сценами, 3D-ракурсами и экспортом PNG. Обработка экранов выполняется в браузере.
+MockFacet is a browser-based studio for creating device mockups from screenshots and videos. Place your media in a scene or find your own angle with an interactive 3D device.
 
-`npm ci && npm run build && npm start` запускает локальную версию. `npm run build:vercel` собирает статический сайт в `dist`.
+[Open MockFacet](https://mockfacet.com) · [Follow @mockfacet on X](https://x.com/mockfacet)
 
-Откройте MockFacet.html в браузере или запустите node serve.mjs на порту 4178. Для замены экрана используйте PNG, JPEG или WebP без рамки телефона. В Figma используйте Copy as PNG. Пропорции исходного дисплея 1206 × 2622. Для других пропорций регулируйте обрезку.
+## Make a mockup
 
-## Управление
-На главной странице открывается светлый каталог. Фильтр, поиск и загрузка скриншота находятся по центру. Кнопки и панели используют полупрозрачный фон с размытием через CSS. Glisse остался в зависимостях для старых экспериментов, в сборку редактора он не входит. Клик по карточке открывает редактор. Catalog возвращает к прежней позиции и фильтрам. Вставьте скрин в каталог или редактор через ⌘V, перетащите файл или выберите Add screenshot. В Scenes стрелки и свайп переключают сцены. Нажмите на фото для увеличения. В Adjust доступны яркость, отражение и позиция обрезки. Экспорт сохраняет PNG без элементов интерфейса.
+1. Open a scene or the 360° device card in the catalog.
+2. Select **Add media**, drag a file onto the page, or paste a screenshot. Use PNG, JPEG, or WebP for images and MP4 or WebM for video. For Figma designs, use **Copy as PNG**. Start with a screen-only image without a device frame.
+3. Use **Adjust** to change brightness, reflections, or crop position. A source size of 1206 × 2622 matches the current device display.
+4. Choose an export size or video background, then select **Export**. Editor controls are excluded from the output.
 
-## Поиск
-Нажмите ⌘K, Ctrl+K или / и введите «айфон 18 про на металле», «в правой руке», «без фона» или «крупный план спереди». Поиск по локальным тегам учитывает синонимы, некоторые опечатки и раскладку. Номера моделей должны совпадать точно. Стрелка вниз переводит фокус на результаты, Enter выбирает мокап. Старые запросы «крупный план» открывают целую модель. Saved и Recent хранят в браузере только номера мокапов.
+Screenshots and videos are processed in the browser. Refreshing the page clears the imported media and restores the default wallpaper. Saved and recently opened mockup IDs stay in local browser storage.
 
-## Варианты
-* Scenes — Backlight, Frosted glass, Silver lines и Noir / Daylight. Экспорт 3840 × 2160, 1920 × 1080, 1080 × 1350 или 1080 × 1080. У Backlight основа из локального набора Colbee images, Colbee-03.jpg. Для Frosted glass и Noir фон и руки созданы через ImageGen в 1672 × 941 и увеличиваются при экспорте в 4K. В Silver lines телефон и окружение рендерятся вместе в 3840 × 2160.
-* Devices — одна интерактивная модель без фона. На карточке 360° телефон всегда виден целиком, под углом. В редакторе потяните за центр, чтобы изменить ракурс. Для наклона в плоскости экрана проведите по дуге у края холста, поверните два пальца или прокрутите трекпад над телефоном. Стрелки меняют ракурс, клавиши [ и ] меняют наклон. Шаг 5°, с Shift 1°. Reset rotation возвращает вид спереди. Старые ссылки и поиск по ракурсу задают начальное положение. В редакторе масштаб при вращении фиксирован. PNG сохраняет весь телефон с небольшими прозрачными полями. Размеры файла зависят от ракурса. Для видео доступны прозрачный фон WebM и светло-серый фон MP4. Шахматная подложка видна только в редакторе.
-* Выберите один из четырёх [цветов iPhone 18 Pro](https://www.apple.com/iphone-18-pro/specs/) прямо на карточке или под холстом в редакторе. По умолчанию выбран Silver. Доступны также Black, Glacier и Burgundy. Выбор сохраняется при возврате в каталог до перезагрузки страницы. Название цвета входит в имя экспортированного PNG. В Silver lines используется Silver, в сценах с рукой используется Black.
-* Из [модели Apple](https://www.apple.com/105/media/us/iphone-18-pro/2026/591df885-5ee2-4173-86e6-401021249f7c/ar/iphone-18-pro-e-sim.usdz) выбран 18 Pro с дисплеем 66,50 × 144,68 мм. Скрипт model/web_model.py собирает варианты Color из USDZ через четыре слоя USDA в один GLB с расширением KHR_materials_variants. Общие геометрия и текстуры записываются один раз. В WebGL 2 за свет отвечают HDR, четыре прямоугольных источника и шейдеры materials.js. Они задают отражения, зерно и затенение у камер. Вспышка использует текстуру рассеивателя Apple. Освещение настроено визуально по крупным планам Apple. Без WebGL загружается та же геометрия с упрощённым освещением и цветами на основе материала корпуса. Сравнение цветов снято в WebKit при повороте −135° и наклоне −8,5°.
-* В Silver lines рельеф, анодированный металл, тень и отражения рассчитаны в Cycles. Скрипт model/silver.py строит окружение. Браузер изменяет только пиксели дисплея в photo36.png. Прямая ссылка на локальном сервере — `/#silver-lines`.
-* В Noir слева видны две мягкие полосы света. Модуль noir.js рассчитывает отражённый свет от скриншота на руке и добавляет слабое монохромное зерно. Положение телефона рассчитывает model/noir.py. В Blender настроены отдельные источники света для блика от окна и отражения от ладони. Исходная сцена сохранена в assets/photo38.png, описание сцены для ImageGen в model/noir-prompt.txt. Локальная ссылка — `/#noir`.
-* [Карта освещения Blocky Photo Studio](https://polyhaven.com/a/blocky_photo_studio) от Sergej Majboroda, Poly Haven. Свет подобран визуально.
-* Обои по умолчанию в каталоге, редакторе и экспорте — assets/images.jpeg (376 × 816). Сброс загруженного скрина возвращает эти обои. Скрин пользователя обрабатывается в памяти браузера. Обновление страницы сбрасывает скрин.
-* Публичного размещения нет. Права на коммерческую публикацию исходных материалов отдельно не проверялись.
+## Scenes and devices
 
-## Сборка
-Перед первой сборкой выполните npm ci. Команда `node build.mjs` обновляет автономный MockFacet.html и локальный web.html. Для сервера оставьте рядом web-assets.json и все перечисленные в нём файлы, включая assets/iphone.glb и model/studio.hdr. В каталоге для демонстрационных экранов используются assets/preview*.webp. После загрузки скрина браузер рендерит превью по мере просмотра. При замене исходников уберите соответствующее старое превью или пересоберите его. Сборка с NO_THUMBS=1 отключает все готовые превью. Поиск можно проверить командой `node --test search.test.mjs collections.test.mjs`. Маска дисплея и 3D-проекция передают перспективу. Контуры пальцев размечены в build.mjs. Стекло и яркость настраиваются в редакторе.
+- **Scenes** include Backlight, Frosted glass, Silver lines, and Noir / Daylight. Silver lines and Noir / Daylight have lighting switches. Scene exports support 3840 × 2160, 1920 × 1080, 1080 × 1350, and 1080 × 1080. Video exports use MP4 when the browser supports the required encoder and fall back to WebM.
+- **Devices** includes an interactive iPhone 18 Pro render with Silver, Black, Glacier, and Burgundy finishes. Select a color on the catalog card or in the editor. PNG exports have a transparent background and are cropped around the whole device with a small margin. Video exports offer transparent WebM or a light gray background with MP4 where supported.
+- **Rotation** works by dragging across the device. Drag in an arc near the canvas edge, twist with two fingers, or scroll over the device to rotate it in the plane of the screen. On a keyboard, use the arrow keys to change the angle and `[` or `]` to roll the device. Hold Shift for 1° steps instead of 5°. **Reset rotation** returns to the front view.
 
-Cycles использует адаптивный рендер до 256 сэмплов и OpenImageDenoise для корпуса. В файлах pose сохранены контуры корпуса, экрана и Dynamic Island из проекции сетки. В браузере прозрачность вдоль границ вычисляется с 16 подпиксельными отсчётами по вертикали. Загруженный экран накладывается после шумоподавления.
+Press **⌘K**, **Ctrl+K**, or **/** to focus search. Try “iPhone 18 Pro on metal,” “in hand,” or “transparent background.” Search matches local tags, synonyms, common typos, and keyboard layout mismatches. Model numbers require an exact match. Use the Down Arrow to focus a result and Enter to open it.
 
-Для повторного рендера в корне проекта на Mac с Python 3.11, bpy 4.5.3, numpy 1.26.4, scipy 1.17.1 и shapely 2.2.0 выполните следующие команды. Для рендера на CPU уберите METAL=1.
+## Run locally
+
+```sh
+npm ci
+npm run build
+npm start
 ```
+
+Open [localhost:4178](http://localhost:4178). The build also creates a standalone `MockFacet.html` that can be opened directly in a browser. The served build uses `web.html` and the files listed in `web-assets.json`.
+
+`npm run build:vercel` builds the static site into `dist/`.
+
+## Rendering and assets
+
+- [`model/web_model.py`](model/web_model.py) converts the Apple USDZ model into a GLB with shared geometry and textures and four `KHR_materials_variants` finishes. The WebGL renderer uses HDR lighting, four area lights, and materials defined in [`materials.js`](materials.js). A software renderer uses the same geometry with simpler lighting when WebGL is unavailable.
+- The Silver lines environment is generated by [`model/silver.py`](model/silver.py) and rendered in Blender Cycles at 3840 × 2160. The browser replaces the screen content using a projected mask. Handheld scenes use occlusion masks to keep fingers in front of the screen. The Frosted glass and Noir source images were generated at 1672 × 941 and are upscaled for 4K exports.
+- The studio environment map is [Blocky Photo Studio](https://polyhaven.com/a/blocky_photo_studio) by Sergej Majboroda, via Poly Haven. The default screen image is [`assets/images.jpeg`](assets/images.jpeg).
+- The catalog uses pre-rendered `assets/preview*.webp` files for the default screen and renders custom previews as needed. Regenerate the matching preview when changing a scene asset. Build with `NO_THUMBS=1 npm run build` to skip pre-rendered previews.
+
+### Regenerate the 3D assets and previews
+
+The render commands below were written for macOS with Python 3.11, bpy 4.5.3, NumPy 1.26.4, SciPy 1.17.1, and Shapely 2.2.0. Omit `METAL=1` for CPU rendering.
+
+```sh
 python model/web_model.py
-for finish in Silver Black Glacier Burgundy; do APPLE_FINISH=$finish python model/verify.py || exit 1; done
+for finish in Silver Black Glacier Burgundy; do
+  APPLE_FINISH="$finish" python model/verify.py || exit 1
+done
 METAL=1 python model/render.py 33 34 36
 METAL=1 SIZE=6 python model/render.py 38
-node build.mjs
+npm run build
 node tests/covers.mjs
-node build.mjs
+npm run build
 ```
 
-## Проверки сайта
-После изменений выполните `npm run build`. Для браузерных тестов установите движки командой `npx playwright install chromium webkit`. Каждый прогон поднимает свой локальный сервер на свободном порту. Тестовые PNG удаляются после проверки.
+## Tests
 
-- `npm test` проверяет поиск и группировку.
-- `npm run test:ui` проверяет каталог, редактор, адаптивность и автономный HTML в Chromium.
-- `npm run test:exports` проверяет матрицу экспорта PNG в Chromium.
-- Для второго движка выполните `BROWSER=webkit npm run test:ui` и `BROWSER=webkit npm run test:exports`.
+Run `npm run build` before browser tests. Install Playwright's browser engines with `npx playwright install chromium webkit`. Each browser suite starts its own local server.
 
-Описание сценариев, результатов и ограничений см. в [ревью](REVIEW.md).
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Catalog search and scene grouping |
+| `npm run test:ui` | Catalog, editor, responsive layouts, lighting, policy pages, and standalone HTML |
+| `npm run test:mobile` | Mobile layouts, touch controls, transitions, and reduced motion |
+| `npm run test:exports` | PNG export sizes and device renders |
+| `npm run test:video` | Video playback, export, transparency, and cancellation |
+
+Browser suites use Chromium by default. To run a suite in WebKit, prefix the command with `BROWSER=webkit`, for example `BROWSER=webkit npm run test:mobile`.
+
+## Contributors
+
+- [OpenAI Codex](https://openai.com/codex/) helped implement features, fix bugs, test the editor, and maintain the documentation.
