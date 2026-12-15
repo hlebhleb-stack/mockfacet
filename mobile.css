@@ -15,12 +15,7 @@
  .entry .lighting{right:9px;top:9px}
  .model-tag{left:10px;padding:7px 11px;font-size:12px}
  .photo .model-tag{bottom:15px}
- .finishes label{width:44px;height:44px}
- /* Tighten the four dots without shrinking their touch targets. */
- .finishes label:first-child span{translate:9px}
- .finishes label:nth-child(2) span{translate:3px}
- .finishes label:nth-child(3) span{translate:-3px}
- .finishes label:last-child span{translate:-9px}
+ .finishes label,.cutout .finishes label{width:32px;height:44px}
  .slider{height:40px;touch-action:pan-y}
  .slider::-webkit-slider-thumb{height:23px;width:23px}
  .close,.reset{min-height:44px;min-width:44px;justify-content:center}
@@ -58,8 +53,7 @@
  .cutout.entry{aspect-ratio:auto}
  .cutout.entry::before{content:"";display:block;padding-top:calc(56.25% + 50px)}
  .cutout .open-result{padding-bottom:50px}
- .cutout .finishes{left:7px;bottom:9px}
- .cutout .finishes label{width:44px;height:44px}
+ .cutout .finishes{left:13px;bottom:9px}
  .cutout .finishes label span{width:21px}
  .cutout .model-tag{top:10px;left:10px}
 }

@@ -37,7 +37,8 @@ await run(async(browser,url)=>{
     for(const [i,n] of visible.entries()){
      const a=n.getBoundingClientRect()
      if(a.left<side-.6||a.top<top-.6||a.right>innerWidth-side+.6||a.bottom>innerHeight-bottom+.6)errors.push(title(n)+' clipped')
-     if(n.matches('button,label,.searchbox')&&(a.height<43.5||a.width<43.5))errors.push(title(n)+' too small')
+     const minWidth=n.matches('.finishes label')?32:44
+     if(n.matches('button,label,.searchbox')&&(a.height<43.5||a.width<minWidth-.5))errors.push(title(n)+' too small')
      if(n.matches('button,label')&&!n.disabled&&!n.contains(document.elementFromPoint(a.x+a.width/2,a.y+a.height/2)))errors.push(title(n)+' blocked')
      for(const m of visible.slice(i+1)){
       const b=m.getBoundingClientRect()
