@@ -1,13 +1,12 @@
 import {useEffect, useRef, useState} from 'react'
-import {UserRound, X} from 'lucide-react'
+import {X} from 'lucide-react'
 import {createClient} from '@supabase/supabase-js'
 import {Button} from './controls'
 
 const providers = [
  ['github', 'GitHub'],
  ['x', 'X'],
- ['google', 'Google'],
- ['apple', 'Apple']
+ ['google', 'Google']
 ]
 const config = accountConfig
 const enabledProviders = providers.filter(([id]) => config?.methods.includes(id))
@@ -18,7 +17,7 @@ const auth = config && location.protocol !== 'file:' ? createClient(config.url, 
 export function AccountButton(){
  const [open, setOpen] = useState(false)
  const [session, setSession] = useState(null)
- const [mode, setMode] = useState('login')
+ const [mode, setMode] = useState('signup')
  const [email, setEmail] = useState('')
  const [code, setCode] = useState('')
  const [sent, setSent] = useState(false)
@@ -49,7 +48,7 @@ export function AccountButton(){
 
  function close(){
   setOpen(false)
-  switchMode('login')
+  switchMode('signup')
   setEmail('')
   trigger.current?.focus({preventScroll:true})
  }
@@ -94,9 +93,9 @@ export function AccountButton(){
  }
 
  return <>
-  <Button ref={trigger} className="account-trigger" icon={<UserRound/>}
-   aria-label={session ? 'Account' : 'Sign in'} aria-haspopup="dialog"
-   title={session ? 'Account' : 'Sign in'} onClick={() => setOpen(true)}/>
+  <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+   {session ? 'Account' : 'Sign up'}
+  </Button>
   {open && <dialog ref={dialog} className="account-dialog" aria-labelledby="account-title" onClose={close}
    onCancel={event => {if(pending) event.preventDefault()}}>
    <div className="account-heading">
@@ -108,7 +107,7 @@ export function AccountButton(){
     <p>{session.user.email || 'Signed in with a connected provider'}</p>
     <button type="button" className="account-submit" disabled={pending}
      onClick={() => run(() => auth.signOut({scope:'local'}), 'Could not sign out. Try again.', () => {
-      switchMode('login')
+      switchMode('signup')
       dialog.current.close()
      })}>Sign out</button>
    </> : <>
@@ -129,10 +128,10 @@ export function AccountButton(){
      </>}
      <button className="account-submit" disabled={pending}>{sent ? 'Verify code' : 'Send email code'}</button>
     </form>}
-    {config.methods.includes('email') && <button className="account-switch" type="button" disabled={pending}
+    <button className="account-switch" type="button" disabled={pending}
      onClick={() => switchMode(sent ? mode : mode === 'login' ? 'signup' : 'login')}>
      {sent ? 'Request a new code' : mode === 'login' ? 'Create an account' : 'Already have an account? Sign in'}
-    </button>}
+    </button>
    </>}
    {error && <p className="account-error" role="alert">{error}</p>}
   </dialog>}

@@ -35,7 +35,7 @@ Open [localhost:4178](http://localhost:4178). The build also creates a standalon
 
 ## Optional accounts
 
-Anyone can browse, edit, and export mockups without signing in. The website displays the account button only when a Supabase project and at least one sign-in method are configured. The standalone HTML remains offline.
+Anyone can browse, edit, and export mockups without signing in. The website displays the Sign up button only when a Supabase project and at least one sign-in method are configured. Existing users can select **Already have an account? Sign in** in the registration dialog. The standalone HTML remains offline.
 
 Set these build environment variables on Vercel, or export them before running the build locally:
 
@@ -43,11 +43,11 @@ Set these build environment variables on Vercel, or export them before running t
 | --- | --- |
 | `SUPABASE_URL` | Supabase project origin, such as `https://<project-ref>.supabase.co` |
 | `SUPABASE_PUBLISHABLE_KEY` | The browser-safe `sb_publishable_…` key |
-| `MOCKFACET_AUTH_METHODS` | Comma-separated list of configured methods, for example `email,github,x,google,apple` |
+| `MOCKFACET_AUTH_METHODS` | Comma-separated list of configured methods, for example `email,github,x,google` |
 
 1. In Supabase Auth URL Configuration, set the Site URL to `https://mockfacet.com` and allow `http://localhost:4178/` for local testing.
 2. For email login and registration, enable email confirmations and use the six-digit `{{ .Token }}` in both the **Confirm signup** and **Magic Link** email templates. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before opening registration to the public.
-3. Enable each provider in Supabase Auth. Use the callback URL shown by Supabase when creating the [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [X](https://supabase.com/docs/guides/auth/social-sign-in/auth-twitter), [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), and [Apple](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple) applications. Store provider credentials in Supabase. Apple requires a developer membership and a Services ID.
+3. Enable each provider in Supabase Auth. Use the callback URL shown by Supabase when creating the [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [X](https://supabase.com/docs/guides/auth/social-sign-in/auth-twitter), and [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) applications. Store provider credentials in Supabase.
 4. Rebuild and verify each configured provider against the public domain before publishing the sign-in options.
 
 Supabase Auth stores account identities. Screenshots, videos, favorites, and recent mockups continue to use local browser storage or memory. Contact the address on the Privacy page to request account deletion.

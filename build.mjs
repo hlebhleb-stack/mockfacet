@@ -63,7 +63,7 @@ if(MOCKFACET_AUTH_METHODS){
   throw new Error('Use a Supabase project origin and a publishable key for browser authentication.')
  }
  const methods = MOCKFACET_AUTH_METHODS.split(',').map(value => value.trim())
- if(methods.some(method => !['email','github','x','google','apple'].includes(method))){
+ if(methods.some(method => !['email','github','x','google'].includes(method))){
   throw new Error('Unknown MockFacet authentication method.')
  }
  accounts = {url:url.origin, key:SUPABASE_PUBLISHABLE_KEY, methods}
