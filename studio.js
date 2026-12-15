@@ -234,6 +234,21 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
  }
  return g.canvas
 }
+// Grade the integrated metal plate before compositing the emissive display.
+// Keep the specular peaks on the rails while pushing diffuse silver into graphite.
+const graphite=Uint8ClampedArray.from({length:256},(_,i)=>{
+ const t=i/255
+ return 2+30*t+65*t**3+138*t**9
+})
+function darkMetal(g,w,h){
+ const frame=g.getImageData(0,0,w,h),d=frame.data
+ for(let i=0;i<d.length;i+=4){
+  d[i]=graphite[d[i]]
+  d[i+1]=graphite[d[i+1]]
+  d[i+2]=graphite[d[i+2]]*1.05
+ }
+ g.putImageData(frame,0,0)
+}
 export async function render(sc,width,tex,settings,ratio=16/9){
  if(!sc.photo)return orbit(sc.mesh,tex,width,settings,canvas)
  const [photo,im]=await Promise.all([load(sc.photo),sc.phone&&load(sc.phone)])
@@ -247,6 +262,7 @@ export async function render(sc,width,tex,settings,ratio=16/9){
  g.filter='saturate('+sc.sat+') brightness('+sc.light+')'
  const background=sc.id===33?backlight(photo,sc,canvas):sc.id===39?daylight(photo,canvas):photo
  g.drawImage(background,-left*k,-top*k,850*k,Math.max(h,ph*k))
+ if(sc.id===37)darkMetal(g,width,h)
  if(sc.grip){
   // Lower the ambient exposure independently of the emissive screen.
   if(sc.id===38){

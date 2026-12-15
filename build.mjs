@@ -1,3 +1,4 @@
+import {baseId} from './lighting.mjs'
 import {describe} from './catalog.mjs'
 import fs from 'node:fs'
 const read=f=>fs.readFileSync(f,'utf8')
@@ -22,12 +23,13 @@ const data=[
  [33,'Backlight',.805,backlightHand],
  [34,'Frosted glass',.864,trace('M1422 320 L1368 323 C1349 322 1342 340 1332 362 C1316 396 1311 427 1319 451 C1309 466 1305 511 1290 540 C1273 579 1256 578 1236 643 C1222 685 1215 704 1194 749 L1183 790 L1440 788 Z')],
  [36,'Silver lines',.85],
+ [37,'Silver lines dark',.85],
  [38,'Noir',.75,gripPath('Q350 428 365 425 C384 421 400 441 412 463')],
  [39,'Daylight',.918,gripPath('Q350 430 367 428 C386 426 401 444 412 463')],
  [41,'Left edge',.985],[42,'Front',.985],[43,'Right edge',.985],
  [44,'Lean left',.985],[45,'Lean right',.985],[46,'Low angle',.985]
 ]
-const scenes=data.filter(([id])=>id>=40||!process.env.PREVIEW||fs.existsSync('assets/'+(id===36?'photo':'device')+(id===39?38:id)+'.png')).map(([id,name,white,cut])=>{
+const scenes=data.filter(([id])=>id>=40||!process.env.PREVIEW||fs.existsSync('assets/'+(baseId(id)===36?'photo':'device')+baseId(id)+'.png')).map(([id,name,white,cut])=>{
  if(id>=40){
   const covers={}
   if(id===42&&!process.env.NO_THUMBS)for(const finish of ['Silver','Black','Glacier','Burgundy']){
@@ -36,7 +38,7 @@ const scenes=data.filter(([id])=>id>=40||!process.env.PREVIEW||fs.existsSync('as
   }
   return {id,name,...describe(id),photo:null,covers}
  }
- const source=id===39?38:id
+ const source=baseId(id)
  const pose=JSON.parse(read('assets/pose'+source+'.json'))
  if(pose.outline?.length!==2||!pose.contour?.length)throw Error("Missing geometry for pose "+id+". Run model/render.py first.")
  const photo=id===33?url('assets/photo33.jpg','jpeg'):id<40?url('assets/photo'+source+'.png'):null
@@ -53,8 +55,8 @@ const licenses=['three','react','react-dom','scheduler','lucide-react'].map(p=>p
 function emit(out,records,local){
 const sources=local?modelFiles:modelFiles.map(path=>'data:application/octet-stream;base64,'+fs.readFileSync(path).toString('base64'))
 // Both lighting variants share the same photograph and rendered phone.
-const compact=records.map(sc=>sc.id===39?{id:sc.id,name:sc.name,white:sc.white,cut:sc.cut,preview:sc.preview,tags:sc.tags}:sc)
-const js='const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.id===39?{...all.find(a=>a.id===38),...s}:s);\n'+bundle.outputFiles[0].text
+const compact=records.map(sc=>baseId(sc.id)!==sc.id?{source:baseId(sc.id),id:sc.id,name:sc.name,white:sc.white,cut:sc.cut,preview:sc.preview,tags:sc.tags}:sc)
+const js='const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
 const favicon=local?'favicon.svg':'data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg').toString('base64')
 const template=read('layout.html').replace('/*FAVICON*/',favicon)
 const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')).replace('/*STUDIO*/',()=>js)

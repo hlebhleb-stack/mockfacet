@@ -6,18 +6,14 @@ import {requestFrame} from './renderer'
 import {usePanel,usePreviewMotion,useRail} from './motion'
 import {useRotation} from './rotation'
 import {Library,remember} from './library'
+import {baseId,lightingFor,initialLighting} from './lighting.mjs'
 import wallpaper from './assets/images.jpeg'
 
 const demo=new Image()
 demo.src=wallpaper
 const devices=scenes.filter(s=>!s.photo)
-const photos=scenes.filter(s=>s.photo&&s.id!==39)
-const photoIndex=s=>photos.findIndex(p=>p.id===(s?.id===39?38:s?.id))
-function initialLighting(){
- if(start?.grip)return start.id
- try{if(localStorage.getItem('mockups/lighting')==='39')return 39}catch{}
- return 38
-}
+const photos=scenes.filter(s=>s.photo&&s.id===baseId(s.id))
+const photoIndex=s=>photos.findIndex(p=>p.id===baseId(s?.id))
 const formats=[
  ['16:9','3840 × 2160',3840,16/9],['16:9','1920 × 1080',1920,16/9],
  ['4:5','1080 × 1350',1080,4/5],['1:1','1080 × 1080',1080,1]]
@@ -41,9 +37,13 @@ function Editor(){
  const [catalog,browse]=useState(!start)
  useEffect(()=>{if(start)remember(start.id)},[])
  const [mode,setMode]=useState(Number(!!start&&!start.photo))
- const [lighting,setLighting]=useState(initialLighting)
- useEffect(()=>{try{localStorage.setItem('mockups/lighting',String(lighting))}catch{}},[lighting])
- const litPhotos=useMemo(()=>photos.map(p=>p.grip?scenes.find(s=>s.id===lighting):p),[lighting])
+ const [lighting,chooseLighting]=useState(()=>initialLighting(start))
+ function setLighting(id){
+  const {cover,key}=lightingFor(id)
+  chooseLighting(old=>old[cover]===id?old:{...old,[cover]:id})
+  try{localStorage.setItem(key,String(id))}catch{}
+ }
+ const litPhotos=useMemo(()=>photos.map(p=>scenes.find(s=>s.id===lighting[p.id])??p),[lighting])
  const [selected,select]=useState(()=>[Math.max(0,photoIndex(start)),Math.max(0,devices.indexOf(start))])
  const [rotation,rotate]=useState(()=>orientation(start?.id))
  const [finish,setFinish]=useState('Silver')
@@ -101,7 +101,7 @@ function Editor(){
   if(catalog)setReady(null)
   browse(false);if(catalog)expand(false);dismiss.current=false
   const next=Number(!sc.photo),i=next?devices.indexOf(sc):photoIndex(sc)
-  if(sc.grip)setLighting(sc.id)
+  if(lightingFor(sc.id))setLighting(sc.id)
   direction.current=next===mode?Math.sign(i-position):next-mode
   if(next){
    if(sc!==group[position]||!mode)rotate(orientation(sc.id))
@@ -280,7 +280,7 @@ function Editor(){
     <header>
      {!expanded&&<Button aria-label="Catalog" className="back" icon={<ChevronLeft/>}
        onClick={returnToGrid}>Catalog</Button>}
-    {!expanded&&sc.grip&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
+    {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
     <footer hidden={expanded}>

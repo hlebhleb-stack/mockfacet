@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Button,Finishes,Lighting} from './controls'
 import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-react'
+import {baseId,lightingFor} from './lighting.mjs'
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
 import {requestFrame} from './renderer'
@@ -164,9 +165,9 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
  // An explicit lighting search starts on the matching variant until the user switches it.
  const [override,setOverride]=useState(null)
  const items=useMemo(()=>matchesByCard.map(card=>{
-  if(!card.selected.grip)return card
-  const exact=result.items.filter(s=>s.grip)
-  const id=override===result||exact.length!==1?lighting:exact[0].id
+  if(!lightingFor(card.id))return card
+  const exact=result.items.filter(s=>baseId(s.id)===card.id)
+  const id=override?.[card.id]===result||exact.length!==1?lighting[card.id]:exact[0].id
   return {...card,selected:sceneById.get(id)}
  }),[matchesByCard,result,lighting,override])
  const demo=!uploaded&&settings.bright===100&&settings.glass===30&&settings.pos===50
@@ -257,9 +258,10 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
     const name=photo?selected.name:selected.device
     const label=photo?name+', '+selected.device:name+', rotate 360°'
     // Keep both lighting layers mounted so reversing a fade never clears the card.
-    const layers=selected.grip?[sceneById.get(38),sceneById.get(39)]:[selected]
+    const pair=lightingFor(id)
+    const layers=pair?[sceneById.get(id),sceneById.get(pair.dark===id?pair.light:pair.dark)]:[selected]
     return <article data-id={id} className={'entry '+(photo?'photo':'cutout')} key={id} data-active={active===i}>
-     <button id={'result-'+id} className="open-result" data-lighting={selected.grip?selected.id:undefined}
+     <button id={'result-'+id} className="open-result" data-base={pair&&selected.id===id?true:undefined} data-lighting={pair?selected.id:undefined}
       aria-label={label} onPointerDown={e=>{press.current=[e.clientX,e.clientY]}}
       onClick={e=>{
        const start=press.current
@@ -278,7 +280,7 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
       <span>{selected.device}</span>
       {!photo&&<span className="angle-count"><Rotate3d/>360°</span>}
      </div>
-     {selected.grip&&<Lighting scene={selected} onChange={id=>{setOverride(result);setLighting(id)}}/>}
+     {pair&&<Lighting scene={selected} onChange={id=>{setOverride(old=>({...old,[pair.cover]:result}));setLighting(id)}}/>}
      {!photo&&<Finishes group={'catalog-finish-'+id} value={finish} onChange={setFinish}/>}
      <div className="frost heart" data-saved={saved.includes(id)}>
       <button aria-pressed={saved.includes(id)} title={saved.includes(id)?'Remove from saved':'Save mockup'} aria-label={(saved.includes(id)?'Remove from saved: ':'Save ')+name} onClick={()=>toggle(card)}><Heart/></button>

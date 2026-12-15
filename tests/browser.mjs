@@ -301,7 +301,7 @@ await run(async (browser,url)=>{
  await mobile.tap('#expand');await mobile.waitForSelector('main:not(.expanded)')
  await mobile.tap('.back');await mobile.waitForSelector('.catalog:visible')
  assert.equal(await visibleTags(mobile),5)
- const light=mobile.locator('.entry .lighting')
+ const light=mobile.locator('.entry[data-id="38"] .lighting')
  await light.tap()
  await mobile.waitForSelector('#result-38[data-lighting="39"] img[data-scene="39"]')
  await mobile.tap('#result-38')

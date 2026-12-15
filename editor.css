@@ -384,6 +384,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  position:absolute;inset:0;transition:transform .56s var(--settle),opacity 210ms cubic-bezier(.2,.8,.25,1)
 }
 .open-result[data-lighting]{isolation:isolate}
-.open-result[data-lighting] [data-scene="39"]{z-index:1}
-.open-result[data-lighting] [data-scene="39"]:not([data-ready]),
-.open-result[data-lighting="38"]:has([data-scene="38"][data-ready=true]) [data-scene="39"]{opacity:0}
+.open-result[data-lighting] [data-scene]:last-child{z-index:1}
+.open-result[data-lighting] [data-scene]:last-child:not([data-ready]),
+.open-result[data-base]:has([data-scene]:first-child[data-ready=true]) [data-scene]:last-child{opacity:0}

@@ -1,9 +1,10 @@
 // Scene IDs remain stable for links and exports. A device has one catalog ID
 // (its front view) and any number of individual, searchable render angles.
+import {baseId} from './lighting.mjs'
 export function indexCollections(scenes){
  const groups=new Map(),byId=new Map()
  for(const scene of scenes){
-  const key=scene.photo?(scene.id===39?38:scene.id):scene.device
+  const key=scene.photo?baseId(scene.id):scene.device
   if(!groups.has(key))groups.set(key,{cover:scene,angles:[]})
   const group=groups.get(key)
   if(scene.tags.includes('front'))group.cover=scene

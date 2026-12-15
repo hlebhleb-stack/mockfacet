@@ -3,6 +3,7 @@ const descriptors={
  33:'backlight silhouette shoulder dark left onehand minimal soft contrast blur indoor',
  34:'frosted glass window right onehand soft cool shoulder bright blur indoor',
  36:'silver metal lines shadow sun diagonal flat cool minimal contrast',
+ 37:'silver metal lines graphite dark shadow diagonal flat cool minimal contrast',
  38:'noir blackbg dark warm shadow soft contrast onehand left shoulder indoor minimal blur',
  39:'daylight bright gradient soft shadow onehand left shoulder indoor minimal blur',
  41:'left edge side angle',42:'front straight',43:'right edge side angle',
@@ -10,5 +11,5 @@ const descriptors={
 }
 export function describe(id){
  if(!descriptors[id])throw Error('Missing library metadata for '+id)
- return {device:'iPhone 18 Pro',tags:[...descriptors[id].split(' '),...(id>=40?['silver','metal']:[]),id>=40||id===36?'nohands':'hand']}
+ return {device:'iPhone 18 Pro',tags:[...descriptors[id].split(' '),...(id>=40?['silver','metal']:[]),id>=40||id===36||id===37?'nohands':'hand']}
 }

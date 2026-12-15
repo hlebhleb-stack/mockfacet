@@ -1,10 +1,12 @@
+import {lightingFor} from './lighting.mjs'
 import {DarkSide} from './dark-side'
 
 export function Lighting({scene,onChange}){
- const dark=scene.id===38
+ const pair=lightingFor(scene.id)
+ const dark=scene.id===pair.dark
  return <DarkSide className="frost action lighting" data-icon="only" toggled={dark}
-  aria-label="Night lighting" title={dark?'Switch to Daylight':'Switch to Noir'}
-  onClick={()=>onChange(dark?39:38)}/>
+  aria-label="Night lighting" title={dark?'Switch to light':'Switch to dark'}
+  onClick={()=>onChange(dark?pair.light:pair.dark)}/>
 }
 
 export function Button({icon,className='',children,...props}){
