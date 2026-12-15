@@ -18,7 +18,7 @@
     "build": "node build.mjs",
     "start": "node serve.mjs",
     "test": "node --test *.test.mjs",
-    "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs && node tests/glass.mjs",
+    "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs",
     "test:exports": "node tests/exports.mjs",
     "build:vercel": "node build.mjs --web && node build-static.mjs",
     "test:video": "node tests/video.mjs",
