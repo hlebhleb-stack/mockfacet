@@ -325,23 +325,51 @@ header .playback+#expand{margin-left:8px}
 }
 
 .account-dialog{
- width:min(400px,calc(100% - 32px));max-height:calc(100dvh - 32px);
- padding:24px;border:0;border-radius:26px;color:#161616;background:#fff
+ width:min(364px,calc(100% - 32px));max-height:calc(100dvh - 32px);
+ padding:24px clamp(16px,5vw,24px);border:0;border-radius:28px;corner-shape:superellipse(1.38);
+ color:#161616;text-align:center;overscroll-behavior:contain;
+ box-shadow:0 12px 48px #0002;animation:reveal .22s var(--settle)
 }
-.account-dialog::backdrop{background:#0007}
-.account-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.account-heading h2{margin:0;font-size:23px;letter-spacing:-.04em}
-.account-heading .close{flex:none;min-width:44px;min-height:44px;display:grid;place-items:center}
-.account-providers,.account-form{display:grid;gap:8px}
+.account-dialog::backdrop{background:rgb(12 12 16 / .28)}
+/* WebKit can skip backdrop blur on native dialogs. The modal stays in the top layer. */
+.catalog:has(.account-dialog[open]){filter:blur(7px)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .account-dialog{background:#f1f1f3}
+}
+.account-heading{display:grid;justify-items:center;gap:8px;margin-bottom:24px}
+.account-heading h2{margin:0;font-size:21px;line-height:1.25;font-weight:500;letter-spacing:-.015em;outline:none}
+.account-heading .close{position:absolute;top:10px;right:10px;width:44px;height:44px;display:grid;place-items:center}
+.account-providers,.account-form{display:grid;gap:10px}
 .account-providers + .account-form{margin-top:20px}
 .account-providers button,.account-submit,.account-form input{
- min-height:44px;padding:8px 14px;border:0;border-radius:15px;background:#f1f1f3;color:inherit;font:inherit
+ min-height:46px;padding:10px 16px;border:0;border-radius:calc(44px * var(--button-curve));
+ corner-shape:superellipse(1.38);background:#fff;color:inherit;font:inherit;letter-spacing:-.015em
 }
-.account-form input{width:100%;font-size:16px}
-.account-form label{font-weight:550}
+.account-providers button,.account-submit{
+ display:flex;align-items:center;justify-content:center;gap:12px;
+ transition:background-color .15s,scale .18s var(--settle)
+}
+.account-providers svg,.account-providers img{width:20px;height:20px;flex:none}
+.account-form input{width:100%;min-width:0;font-size:16px}
+.account-form label{text-align:left;font-weight:500}
 .account-dialog .account-submit{background:#181818;color:white;width:100%;margin-top:4px}
 .account-dialog>p+.account-submit{margin-top:16px}
 .account-form p,.account-dialog>p{overflow-wrap:anywhere}
-.account-switch{display:block;min-height:44px;margin:6px auto 0;color:#46464a;text-decoration:underline;text-underline-offset:3px}
-.account-error{margin-top:8px;color:#9e2929}
+.account-switch{
+ display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:5px;
+ margin:10px 0 -12px;font-size:13px;color:#303034
+}
+.account-switch button{min-height:44px;color:#101012;font-weight:550;text-underline-offset:3px}
+.account-switch button:focus-visible{text-decoration:underline}
+@media(hover:hover){
+ .account-providers button:hover:not(:disabled){background:#f5f5f7}
+ .account-switch button:hover{text-decoration:underline}
+}
+.account-dialog :is(.account-providers button,.account-submit):active:not(:disabled){scale:.98}
+.account-error{margin-top:12px;color:#761313}
 .account-dialog button:disabled{opacity:.6;cursor:default}
+@media(max-height:400px){
+ .account-dialog{padding-block:16px}
+ .account-heading{margin-bottom:16px;padding-inline:30px}
+ .account-heading img{display:none}
+}

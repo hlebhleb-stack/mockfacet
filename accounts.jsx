@@ -2,11 +2,13 @@ import {useEffect, useRef, useState} from 'react'
 import {X} from 'lucide-react'
 import {createClient} from '@supabase/supabase-js'
 import {Button} from './controls'
+import {GoogleLogo, GitHubLogo, XLogo} from './provider-logos'
+import mockfacet from './mockfacet.svg'
 
 const providers = [
- ['github', 'GitHub'],
- ['x', 'X'],
- ['google', 'Google']
+ ['google', 'Google', GoogleLogo],
+ ['github', 'GitHub', GitHubLogo],
+ ['x', 'X', XLogo]
 ]
 const config = accountConfig
 const enabledProviders = providers.filter(([id]) => config?.methods.includes(id))
@@ -24,6 +26,7 @@ export function AccountButton(){
  const [pending, setPending] = useState(false)
  const [error, setError] = useState('')
  const dialog = useRef(null)
+ const title = useRef(null)
  const trigger = useRef(null)
  const busy = useRef(false)
 
@@ -34,7 +37,10 @@ export function AccountButton(){
  }, [])
 
  useEffect(() => {
-  if(open && !dialog.current.open) dialog.current.showModal()
+  if(open && !dialog.current.open){
+   dialog.current.showModal()
+   title.current.focus({preventScroll:true})
+  }
  }, [open])
 
  if(!auth) return null
@@ -96,10 +102,12 @@ export function AccountButton(){
   <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
    {session ? 'Account' : 'Sign up'}
   </Button>
-  {open && <dialog ref={dialog} className="account-dialog" aria-labelledby="account-title" onClose={close}
+  {open && <dialog ref={dialog} className="account-dialog frost" aria-labelledby="account-title" onClose={close}
+   closedby="any"
    onCancel={event => {if(pending) event.preventDefault()}}>
    <div className="account-heading">
-    <h2 id="account-title">{session ? 'Your account' : mode === 'signup' ? 'Create an account' : 'Sign in'}</h2>
+    <img src={mockfacet} width="40" height="40" alt="" draggable={false}/>
+    <h2 ref={title} tabIndex={-1} id="account-title">{session ? 'Your account' : mode === 'signup' ? 'Create an account' : 'Sign in'}</h2>
     <button className="close" type="button" aria-label="Close account" disabled={pending}
      onClick={() => dialog.current.close()}><X aria-hidden="true"/></button>
    </div>
@@ -112,8 +120,8 @@ export function AccountButton(){
      })}>Sign out</button>
    </> : <>
     {!sent && enabledProviders.length > 0 && <div className="account-providers">
-     {enabledProviders.map(([id, name]) => <button key={id} type="button" disabled={pending}
-      onClick={() => oauth(id)}>Continue with {name}</button>)}
+     {enabledProviders.map(([id, name, Logo]) => <button key={id} type="button" disabled={pending}
+      onClick={() => oauth(id)}><Logo/>Continue with {name}</button>)}
     </div>}
     {config.methods.includes('email') && <form className="account-form" onSubmit={submit}>
      {sent ? <>
@@ -128,10 +136,13 @@ export function AccountButton(){
      </>}
      <button className="account-submit" disabled={pending}>{sent ? 'Verify code' : 'Send email code'}</button>
     </form>}
-    <button className="account-switch" type="button" disabled={pending}
-     onClick={() => switchMode(sent ? mode : mode === 'login' ? 'signup' : 'login')}>
-     {sent ? 'Request a new code' : mode === 'login' ? 'Create an account' : 'Already have an account? Sign in'}
-    </button>
+    <div className="account-switch">
+     {!sent && (mode === 'login' ? 'New to MockFacet?' : 'Already have an account?')}
+     <button type="button" disabled={pending}
+      onClick={() => switchMode(sent ? mode : mode === 'login' ? 'signup' : 'login')}>
+      {sent ? 'Request a new code' : mode === 'login' ? 'Sign up' : 'Sign in'}
+     </button>
+    </div>
    </>}
    {error && <p className="account-error" role="alert">{error}</p>}
   </dialog>}
