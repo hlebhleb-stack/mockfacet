@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // Check both sides of layout breakpoints, short web views and rotated phones.
 const sizes=[[320,480],[320,568],[360,640],[374,740],[375,667],[390,844],[393,852],[412,915],[430,932],[480,800],[540,720],[650,860],[651,880],[768,1024],[820,1180],[1024,1366],[568,320],[640,360],[667,375],[740,360],[844,390],[932,430],[960,540],[900,600],[999,590],[1024,768],
  [393,759,59,34,0],[430,840,59,34,0],[812,320,0,21,44],[852,360,0,21,59],[932,390,0,21,59],
- [360,480],[375,540],[600,540],[720,540],[720,560]]
+ [1024,768],[390,844],[844,390],[375,667],[360,480],[375,540],[600,540],[720,540],[720,560]]
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'})
  const issues=[]
@@ -19,6 +19,7 @@ await run(async(browser,url)=>{
  async function inspect(name){
   for(const [w,h,top=0,bottom=0,side=0] of sizes){
    await resize(w,h)
+   await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[w,h],{timeout:3000})
    const errors=await page.evaluate(async({top,bottom,side})=>{
     for(const [key,n] of Object.entries({top,bottom,left:side,right:side}))
      document.documentElement.style.setProperty('--safe-area-inset-'+key,n+'px')
@@ -30,6 +31,7 @@ await run(async(browser,url)=>{
      'main .action,main .thumb,main .finishes label,main .popup:not([inert])'+(portrait&&!document.querySelector('main.expanded')?',#hero':'')
     const visible=[...document.querySelectorAll(targets)].filter(n=>n.offsetWidth)
     const title=n=>n.id||n.getAttribute('aria-label')||n.className||n.tagName
+    if(!catalog&&innerWidth<=650&&document.querySelector('main:not(.expanded) .rail>.action')?.offsetWidth)errors.push('compact strip shows arrows')
     if(document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1)errors.push('page scroll')
     if(innerWidth>window.visualViewport.width+1)errors.push('viewport enlarged')
     for(const [i,n] of visible.entries()){

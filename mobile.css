@@ -132,8 +132,12 @@
  main:not(.expanded) .sizes small{color:#5d5d61}
  main:not(.expanded) .sizes button{gap:14px}
 }
-@media(max-width:650px){
+/* Keep the arrow hit areas in sync with the strip during rotation. */
+.rail>.action{flex-shrink:0}
+@container editor (max-width:650px){
  main:not(.expanded) .rail>.action{display:none}
+}
+@media(max-width:650px){
  main:not(.expanded) .action:not([data-icon=only]){padding-inline:14px;gap:6px}
  .orbit-tools{gap:18px}
 }
