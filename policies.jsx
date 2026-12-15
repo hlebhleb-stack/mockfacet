@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import {ArrowLeft} from 'lucide-react'
 
 const email='glebaaagleb@gmail.com'
@@ -56,14 +56,44 @@ export function currentNotice(){
 }
 
 function Links({active,onOpen}){
- return <nav aria-label="Policies">
+ const nav=useRef(null),line=useRef(null)
+ const [hover,setHover]=useState(null)
+ const selected=hover||active
+ useLayoutEffect(()=>{
+  const bar=nav.current,mark=line.current
+  const label=bar.querySelector('[data-highlight] span')
+  if(!label){
+   mark.removeAttribute('data-visible')
+   return
+  }
+  function align(){
+   const rect=label.getBoundingClientRect()
+   if(!rect.width)return
+   const x=rect.left-bar.getBoundingClientRect().left
+   // Fade in at the first label, then glide across gaps between links.
+   mark.toggleAttribute('data-glide',mark.hasAttribute('data-visible'))
+   mark.style.transform='translateX('+x+'px) scaleX('+rect.width+')'
+   mark.setAttribute('data-visible','')
+  }
+  align()
+  const observer=new ResizeObserver(align)
+  observer.observe(bar)
+  observer.observe(label)
+  return ()=>observer.disconnect()
+ },[selected])
+ return <nav ref={nav} className="policy-links" aria-label="Policies"
+  onPointerLeave={()=>setHover(null)} onPointerCancel={()=>setHover(null)}>
   {Object.entries(notices).map(([id,{label}])=>
-   <a key={id} href={'#'+id} aria-current={active===id?'page':undefined} onClick={e=>{
+   <a key={id} href={'#'+id} aria-current={active===id?'page':undefined}
+    data-highlight={selected===id?'':undefined}
+    onPointerEnter={e=>{if(e.pointerType!=='touch')setHover(id)}}
+    onClick={e=>{
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
     e.preventDefault()
     if(!active)e.currentTarget.focus({preventScroll:true})
     if(active!==id)onOpen(id)
-   }}>{label}</a>)}
+   }}><span>{label}</span></a>)}
+  <span ref={line} className="policy-line" aria-hidden="true"/>
  </nav>
 }
 
@@ -90,7 +120,7 @@ export function PolicyDialog({id,onOpen,onDismiss}){
  return <dialog ref={modal} className="policy" aria-labelledby="policy-title"
   onCancel={e=>{e.preventDefault();onDismiss()}}>
   <header>
-   <button onClick={onDismiss}><ArrowLeft aria-hidden="true"/>MockFacet</button>
+   <button aria-label="Back to catalog" onClick={onDismiss}><ArrowLeft aria-hidden="true"/></button>
    <Links active={id} onOpen={onOpen}/>
   </header>
   <article>

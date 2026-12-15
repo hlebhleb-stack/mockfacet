@@ -17,7 +17,7 @@ await run(async(browser,url)=>{
    const a=node.getBoundingClientRect()
    return a.bottom<=innerHeight+1&&node.scrollWidth<=node.clientWidth&&[...node.querySelectorAll('a')].every(link=>{
     const b=link.getBoundingClientRect()
-    return b.height>=44&&document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===link
+    return b.height>=44&&link.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
    })
   }),'footer fits '+width)
   await footer.getByText('Cookies').tap()
@@ -27,7 +27,7 @@ await run(async(browser,url)=>{
    return a.top>=0&&a.bottom<=innerHeight+1&&body.scrollWidth===body.clientWidth
   }),'dialog fits '+width)
   await panel.locator('a[href^="mailto:"]').last().scrollIntoViewIfNeeded()
-  await panel.getByRole('button',{name:'MockFacet'}).tap()
+  await panel.getByRole('button',{name:'Back to catalog'}).tap()
   await panel.waitFor({state:'detached'})
  }
  await page.setViewportSize({width:390,height:844})
@@ -53,7 +53,7 @@ await run(async(browser,url)=>{
  await panel.waitFor()
  await panel.getByText('Cookies',{exact:true}).tap()
  await panel.getByRole('heading',{name:'Cookies and storage'}).waitFor()
- await panel.getByRole('button',{name:'MockFacet'}).tap()
+ await panel.getByRole('button',{name:'Back to catalog'}).tap()
  await panel.waitFor({state:'detached'})
  await page.click('.catalog-brand')
  await page.click('#result-36')
@@ -69,4 +69,37 @@ await run(async(browser,url)=>{
  await direct.waitForSelector('.catalog:visible')
  assert.equal(direct.url(),url)
  console.log('✓ footer, responsive dialogs, direct links, history, retained media and search')
+})
+
+await run(async(browser,url)=>{
+ const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'})
+ await page.goto(url)
+ const aligned=async selector=>page.waitForFunction(selector=>{
+  const label=document.querySelector(selector+' span')?.getBoundingClientRect()
+  const line=document.querySelector(selector)?.closest('nav').querySelector('.policy-line')
+  if(!label||!line||getComputedStyle(line).opacity!=='1')return false
+  const rect=line.getBoundingClientRect()
+  return Math.abs(label.x-rect.x)<.6&&Math.abs(label.width-rect.width)<.6
+ },selector,{timeout:3500})
+ const privacy='.catalog-footer [href="#privacy"]'
+ await page.hover(privacy)
+ await aligned(privacy)
+ await page.click(privacy)
+ const current='.policy [aria-current="page"]'
+ await aligned(current)
+ await page.hover('.policy [href="#cookies"]')
+ await aligned('.policy [href="#cookies"]')
+ assert.equal(await page.locator(current).textContent(),'Privacy')
+ await page.mouse.move(10,300)
+ await aligned(current)
+ await page.click('.policy [href="#terms"]')
+ await page.mouse.move(10,300)
+ await aligned('.policy [href="#terms"]')
+ await page.setViewportSize({width:370,height:740})
+ await aligned(current)
+ await page.emulateMedia({reducedMotion:'reduce'})
+ assert.equal(await page.locator('.policy .policy-line').evaluate(n=>getComputedStyle(n).transitionDuration),'0s')
+ await page.click('.policy button')
+ await page.waitForSelector('dialog',{state:'detached'})
+ console.log('✓ policy underline tracks hover, selection, resize and reduced motion')
 })
