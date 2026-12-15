@@ -5,6 +5,7 @@ import {baseId,lightingFor} from './lighting.mjs'
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
 import {requestFrame} from './renderer'
+import {CatalogFooter} from './policies'
 import mockfacet from './mockfacet.svg'
 
 const search=indexCatalog(scenes)
@@ -139,7 +140,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
  },[grid,open,items,input,settings,demo,missing,finish])
 }
 
-export function Library({open,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove}){
+export function Library({open,onNotice,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove}){
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
  const [query,type]=useState(''),[scope,filter]=useState('All')
@@ -300,5 +301,6 @@ export function Library({open,lighting,setLighting,input,settings,finish,setFini
    <p>{emptyList?(scope==='Saved'?'Use the heart to keep a mockup here.':'Mockups you open will appear here.'):limited?'Try searching the whole library.':'Try a device, angle or setting.'}</p>
    {limited?<button className="frost" onClick={()=>changeFilter('All')}>Show all</button>:examples.map(item=><button className="frost" key={item} onClick={()=>reset(item)}>{item}</button>)}
   </div>}
+  <CatalogFooter onOpen={onNotice}/>
  </section>
 }

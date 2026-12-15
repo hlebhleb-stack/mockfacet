@@ -139,9 +139,8 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .catalog{
  --space:clamp(16px,2.2vw,40px);--gap:clamp(12px,1.15vw,24px);
  height:100dvh;overflow-y:auto;scroll-padding-top:104px;overscroll-behavior-y:contain;
- padding:0 var(--space) max(var(--space),env(safe-area-inset-bottom));background:#fff
+ padding:0 var(--space) max(12px,env(safe-area-inset-bottom));background:#fff
 }
-.catalog-bar,.shelf{max-width:1840px;margin-inline:auto}
 .catalog-bar{
  position:sticky;z-index:4;top:0;padding:24px 0;display:grid;align-items:center;
  --filter-size:132px;grid-template-columns:var(--filter-size) minmax(0,275px) auto;justify-content:center;gap:8px;pointer-events:none
@@ -267,3 +266,43 @@ header .playback+#expand{margin-left:8px}
 .device .sizes:has(.video-formats){width:224px}
 .video-formats{border-top:1px solid #0002;padding-top:4px;margin-top:4px}
 .device[data-solid] #hero.transparent{background:#f3f3f3}
+
+/* Keep the footer at the foot of short result lists and after the last card. */
+.catalog{display:flex;flex-direction:column}
+.catalog>*{flex:none}
+.catalog-bar,.shelf,.catalog-footer{width:100%;max-width:1840px;margin-inline:auto}
+.catalog-footer{
+ display:flex;align-items:center;gap:24px;color:#68686c;font-size:13px;
+ margin-top:auto;padding-top:max(24px,var(--space));letter-spacing:-.01em
+}
+.catalog-footer nav,.policy nav{display:flex;gap:22px;margin-left:auto}
+.catalog-footer a,.policy nav a{display:grid;place-items:center;min-height:44px;color:#68686c;text-decoration:none}
+.catalog-footer a:hover,.policy nav a:hover,.policy nav [aria-current]{color:#111;text-decoration:underline;text-underline-offset:4px}
+.catalog-footer a:focus-visible,.policy a:focus-visible{outline:2px solid #444;outline-offset:2px}
+.policy{
+ width:100%;height:100dvh;max-width:none;max-height:none;overflow:auto;overscroll-behavior:contain;
+ margin:0;padding:0 max(20px,env(safe-area-inset-right)) max(52px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+ border:0;color:#181818;background:#fff
+}
+.policy header{
+ position:sticky;top:0;background:#fff;display:flex;align-items:center;margin:auto;
+ padding:max(10px,env(safe-area-inset-top)) 0 10px;max-width:760px;font-size:14px
+}
+.policy button{display:flex;align-items:center;gap:7px;min-height:44px;font-weight:550;letter-spacing:-.02em}
+.policy article{max-width:640px;margin:clamp(24px,6vh,74px) auto 0;font-size:16px;line-height:1.55;color:#393939}
+.policy h1{font-size:clamp(29px,6vw,40px);font-weight:550;letter-spacing:-.045em;line-height:1.1;outline:none;color:#141414}
+.policy time{display:block;color:#68686c;font-size:14px;margin:10px 0 32px}
+.policy h2{color:#181818;margin:30px 0 6px;font-size:17px;font-weight:600;letter-spacing:-.015em}
+.policy p+p{margin-top:12px}
+.policy address{font-style:normal;border-top:1px solid #e8e8e8;margin-top:36px;padding:20px 0;font-size:14px}
+.policy article a{color:inherit;text-underline-offset:3px}
+@media(max-width:650px){
+ .catalog-footer{gap:8px;padding-top:12px}
+ .catalog-footer nav,.policy nav{gap:14px}
+ .catalog-footer nav a,.policy nav a{min-width:44px}
+}
+@media(max-width:390px){
+ .catalog-footer .year{display:none}
+ .catalog-footer nav,.policy nav{gap:8px}
+ .policy header{font-size:13px}
+}

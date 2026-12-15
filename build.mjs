@@ -59,7 +59,7 @@ const compact=records.map(sc=>baseId(sc.id)!==sc.id?{source:baseId(sc.id),id:sc.
 const js='const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
 const favicon=local?'favicon.svg':'data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg').toString('base64')
 const template=read('layout.html').replace('/*FAVICON*/',favicon)
-const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')+'\n'+read('mobile.css')).replace('/*STUDIO*/',()=>js)
+const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')+'\n'+read('mobile.css')+'\n'+read('corners.css')).replace('/*STUDIO*/',()=>js)
 fs.writeFileSync(out+'.tmp',page+'\n<!--\n'+licenses.replaceAll('--','—')+'\n-->')
 fs.renameSync(out+'.tmp',out)
 

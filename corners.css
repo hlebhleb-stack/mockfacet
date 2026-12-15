@@ -1,0 +1,71 @@
+/* Each corner joins two straight edges with a pair of cubic curves.
+   Keep curvature near zero at the join and mirror the tangent at 45°. */
+.entry{--curve:clamp(14px,1.4vw,25px)}
+#hero{--curve:var(--radius)}
+.thumb{--curve:10px}
+.filter-menu{--curve:20px}
+.popup{--curve:22px}
+.filter-menu button,.sizes button{--curve:13px}
+.cutout .model-tag{--curve:10px}
+@container (max-width:480px){.cutout .model-tag{--curve:14px}}
+@media(max-width:650px){.catalog .entry{--curve:19px}}
+
+/* Keep circles and capsule ends round. Match the focus and selection rings
+   to the continuous corners in engines with native border support. */
+@supports (corner-shape:superellipse(1.4)){
+ .entry,.strip .marker{corner-shape:superellipse(1.4)}
+ .entry{border-radius:calc(1.24 * var(--curve))}
+ main .strip .marker{border-radius:17px}
+}
+@supports (clip-path:shape(from 0 0, line to 1px 1px, close)){
+ :is(.open-result,main:not(.expanded) #hero,.thumb canvas,.filter-menu,.popup,.filter-menu button,.sizes button,.cutout .model-tag){
+  --p:calc(1.5 * var(--curve));
+  --a:calc(.74 * var(--curve));
+  --b:calc(.57 * var(--curve));
+  --c:calc(.03 * var(--curve));
+  --d:calc(.3 * var(--curve));
+  --right:calc(100% - var(--p));
+  --near:calc(100% - var(--d));
+  --u:calc(100% - var(--a));
+  --v:calc(100% - var(--b));
+  --w:calc(100% - var(--c));
+  clip-path:shape(from var(--p) 0,
+   hline to var(--right),
+   curve to var(--near) var(--d) with var(--u) 0 / var(--v) var(--c),
+   curve to 100% var(--p) with var(--w) var(--b) / 100% var(--a),
+   vline to var(--right),
+   curve to var(--near) var(--near) with 100% var(--u) / var(--w) var(--v),
+   curve to var(--right) 100% with var(--v) var(--w) / var(--u) 100%,
+   hline to var(--p),
+   curve to var(--d) var(--near) with var(--a) 100% / var(--b) var(--w),
+   curve to 0 var(--right) with var(--c) var(--v) / 0 var(--u),
+   vline to var(--p),
+   curve to var(--d) var(--d) with 0 var(--a) / var(--c) var(--b),
+   curve to var(--p) 0 with var(--b) var(--c) / var(--a) 0, close);
+  border-radius:0
+ }
+ /* Clip the composite once, after blending the two lighting variants. */
+ .open-result[data-lighting]{mask-image:linear-gradient(white,white)}
+ .sizes button:focus-visible{outline-offset:-4px}
+ /* Short capsules use a shallower curve so they keep their full height. */
+ :is(.action:not([data-icon=only]),.searchbox,.empty button,.photo .model-tag,.drop>div,.notice,.reset){
+  --end:min(50%,calc(var(--control-size,40px) * .56));
+  --handle:calc(var(--end) * .37);
+  clip-path:shape(from var(--end) 0,
+   hline to calc(100% - var(--end)),
+   curve to 100% 50% with calc(100% - var(--handle)) 0 / 100% 19%,
+   curve to calc(100% - var(--end)) 100% with 100% 81% / calc(100% - var(--handle)) 100%,
+   hline to var(--end),
+   curve to 0 50% with var(--handle) 100% / 0 81%,
+   curve to var(--end) 0 with 0 19% / var(--handle) 0, close);
+  border-radius:0
+ }
+ .photo .model-tag{--end:18px}
+ :is(.action,.empty button,.reset):focus-visible{clip-path:none;border-radius:999px}
+ .close:hover{border-radius:50%}
+}
+/* Once a fade completes the lower image must not leak through antialiasing,
+   including in browsers using the regular border-radius fallback. */
+.open-result[data-lighting]:not([data-base]):has([data-scene]:last-child[data-ready=true]) [data-scene]:first-child{
+ visibility:hidden;transition:visibility 0s 210ms,transform .56s var(--settle)
+}

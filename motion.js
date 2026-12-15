@@ -46,7 +46,7 @@ function snapshot(node,rect){
  copy.getContext('2d').drawImage(node,0,0)
  const style=getComputedStyle(node)
  Object.assign(copy.style,{position:'fixed',left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',
-  height:rect.height+'px',background:style.background,borderRadius:style.borderRadius,pointerEvents:'none'})
+  height:rect.height+'px',background:style.background,borderRadius:style.borderRadius,clipPath:style.clipPath,pointerEvents:'none'})
  copy.setAttribute('aria-hidden','true')
  node.after(copy)
  return copy

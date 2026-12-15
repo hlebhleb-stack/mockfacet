@@ -7,6 +7,7 @@ import {usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
 import {useInspection} from './inspect'
 import {useRotation} from './rotation'
+import {PolicyDialog,currentNotice} from './policies'
 import {Library,remember} from './library'
 import {baseId,lightingFor,initialLighting} from './lighting.mjs'
 import {openClip,release,encodeClip} from './video'
@@ -39,6 +40,19 @@ const start=linkedScene()
 const touchScreen=matchMedia('(pointer:coarse)')
 function Editor(){
  const [catalog,browse]=useState(!start)
+ const [notice,setNotice]=useState(currentNotice)
+ function openNotice(id){
+  if(notice)history.replaceState(history.state,'','#'+id)
+  else history.pushState({fromFooter:true},'','#'+id)
+  setNotice(id)
+ }
+ function dismissNotice(){
+  if(history.state?.fromFooter)history.back()
+  else{
+   history.replaceState(null,'',location.href.split('#')[0])
+   setNotice(null)
+  }
+ }
  useEffect(()=>{if(start)remember(start.id)},[])
  const [mode,setMode]=useState(Number(!!start&&!start.photo))
  const [lighting,chooseLighting]=useState(()=>initialLighting(start))
@@ -122,7 +136,13 @@ function Editor(){
   setMode(next);setPanel('')
  }
  useEffect(()=>{
-  const follow=()=>{const target=linkedScene();if(target)pick(target,null,true);else openCatalog()}
+  const follow=()=>{
+   const id=currentNotice(),target=linkedScene()
+   setNotice(id)
+   if(id)browse(true)
+   else if(target)pick(target,null,true)
+   else openCatalog()
+  }
   window.addEventListener('hashchange',follow)
   return ()=>window.removeEventListener('hashchange',follow)
  })
@@ -268,6 +288,15 @@ function Editor(){
   }
  }
  useEffect(()=>{
+  if(notice){
+   const prevent=e=>e.preventDefault()
+   window.addEventListener('dragover',prevent)
+   window.addEventListener('drop',prevent)
+   return ()=>{
+    window.removeEventListener('dragover',prevent)
+    window.removeEventListener('drop',prevent)
+   }
+  }
   const paste=e=>{const f=e.clipboardData?.files?.[0];if(f){e.preventDefault();useFile(f)}}
   const over=e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();setDrag(true)}}
   const out=e=>{if(!e.relatedTarget)setDrag(false)}
@@ -329,7 +358,8 @@ function Editor(){
  const isAdjust=panel==='adjust',isSize=panel==='format'
  const sizes=mode?[['Full device',''],['Top detail','']]:formats
  return <>
- <Library open={catalog} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
+ {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
+ <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
    uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
  <main data-zoomed={zoomed} data-solid={video&&mode&&!alpha?true:undefined} hidden={catalog} data-panel={panel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>

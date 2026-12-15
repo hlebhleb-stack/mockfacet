@@ -1,3 +1,4 @@
+import {PNG} from 'pngjs'
 import {run} from './setup.mjs'
 import assert from 'node:assert/strict'
 
@@ -32,4 +33,27 @@ await run(async (browser,url)=>{
  await page.tap('#result-36')
  await frame(37)
  console.log('✓ independent lighting, persistence, screen exposure and uploaded previews')
+})
+
+// On a light cover, separately clipped layers used to leave a dark, one-pixel arc.
+await run(async (browser,url)=>{
+ const page=await browser.newPage({viewport:{width:1512,height:960},deviceScaleFactor:2})
+ await page.goto(url)
+ await page.click('[data-id="38"] .lighting')
+ await page.mouse.move(0,0)
+ const card=page.locator('#result-38')
+ for(const src of ['img','canvas']){
+  if(src==='canvas')await page.setInputFiles('#file','assets/images.jpeg')
+  await card.locator(src+'[data-scene="39"][data-ready=true]').waitFor()
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#result-38 [data-scene="38"]')).visibility==='hidden')
+  const box=await card.boundingBox()
+  const clip={x:Math.floor(box.x)-3,y:Math.floor(box.y)-3,width:42,height:42}
+  const {data}=PNG.sync.read(await page.screenshot({clip}))
+  let darkest=255
+  for(let i=0;i<data.length;i+=4)darkest=Math.min(darkest,data[i])
+  assert.ok(darkest>227,src+' dark edge: '+darkest)
+ }
+ await page.click('[data-id="38"] .lighting')
+ await card.locator('canvas[data-scene="38"][data-ready=true]').waitFor()
+ console.log('✓ daylight corners with default and custom screens')
 })
