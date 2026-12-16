@@ -277,9 +277,17 @@ header .playback+#expand{margin-left:8px}
  display:flex;align-items:center;gap:24px;color:#68686c;font-size:13px;
  margin-top:auto;padding-top:max(24px,var(--space));letter-spacing:-.01em
 }
-.social-links{display:flex;flex:none}
-.social-links a{display:grid;place-items:center;width:44px;height:44px;color:inherit;border-radius:var(--icon-radius);corner-shape:superellipse(1.38);transition:color .18s ease,background-color .18s ease}
-.social-links a:is(:hover,:focus-visible){color:#111;background:#0000000c}
+.catalog-footer a,.policy-links a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.social-links{display:flex;flex:none;gap:6px}
+.social-links a{
+ display:grid;place-items:center;width:44px;height:44px;color:#444448;background:#f2f2f4;
+ border-radius:var(--icon-radius);corner-shape:superellipse(1.38);
+ transition:color .18s ease,background-color .18s ease,scale .18s var(--settle)
+}
+@media(hover:hover) and (pointer:fine){
+ .social-links a:hover{color:#111;background:#e6e6e9}
+}
+.social-links a:active{color:#111;background:#d7d7dc;scale:.93;transition-duration:0s}
 .social-links svg{width:17px;height:17px}
 .policy-links{position:relative;display:flex;gap:22px;margin-left:auto}
 .policy-links a{display:grid;place-items:center;min-height:44px;color:#68686c;text-decoration:none;transition:color .18s ease}
@@ -290,7 +298,8 @@ header .playback+#expand{margin-left:8px}
 }
 .policy-line[data-visible]{opacity:1}
 .policy-line[data-glide]{transition:transform .26s var(--settle),opacity .15s ease}
-.catalog-footer a:focus-visible,.policy a:focus-visible{outline:2px solid #444;outline-offset:2px}
+.policy-links a:focus-visible{outline:none;color:#111;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.social-links a:focus-visible,.policy article a:focus-visible{outline:2px solid #444;outline-offset:2px}
 .policy{
  width:100%;height:100dvh;max-width:none;max-height:none;overflow:auto;overscroll-behavior:contain;
  margin:0;padding:0 max(20px,env(safe-area-inset-right)) max(52px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));

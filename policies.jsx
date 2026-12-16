@@ -91,7 +91,10 @@ function Links({active,onOpen}){
     onClick={e=>{
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
     e.preventDefault()
-    if(!active)e.currentTarget.focus({preventScroll:true})
+    if(!active){
+     if(e.detail===0)e.currentTarget.focus({preventScroll:true})
+     else e.currentTarget.blur()
+    }
     if(active!==id)onOpen(id)
    }}><span>{label}</span></a>)}
   <span ref={line} className="policy-line" aria-hidden="true"/>

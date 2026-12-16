@@ -31,6 +31,7 @@ await run(async(browser,url)=>{
   await panel.locator('a[href^="mailto:"]').last().scrollIntoViewIfNeeded()
   await panel.getByRole('button',{name:'Back to catalog'}).tap()
   await panel.waitFor({state:'detached'})
+  assert.equal(await footer.locator('.policy-links a:focus-visible').count(),0,'no sticky focus after tap')
  }
  await page.setViewportSize({width:390,height:844})
  await page.fill('#search','noir')
@@ -84,6 +85,18 @@ await run(async(browser,url)=>{
   return Math.abs(label.x-rect.x)<.6&&Math.abs(label.width-rect.width)<.6
  },selector,{timeout:3500})
  const privacy='.catalog-footer [href="#privacy"]'
+ await page.focus(privacy)
+ await page.keyboard.press('Enter')
+ await page.waitForSelector('dialog[open]')
+ await page.keyboard.press('Escape')
+ await page.waitForSelector('dialog',{state:'detached'})
+ assert.ok(await page.locator(privacy).evaluate(a=>a.matches(':focus-visible')&&getComputedStyle(a).textDecorationLine==='underline'))
+ const github=page.locator('.social-links a').first()
+ await github.hover()
+ await page.mouse.down()
+ assert.ok(await github.evaluate(a=>getComputedStyle(a).backgroundColor==='rgb(215, 215, 220)'))
+ await page.mouse.move(10,300)
+ await page.mouse.up()
  await page.hover(privacy)
  await aligned(privacy)
  await page.click(privacy)
