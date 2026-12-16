@@ -5,7 +5,8 @@ import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRender
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {texture} from './studio'
-import {studioMaterial,opticalWells} from './materials'
+import {studioMaterial,opticalWells,lightFrame,studioTurn} from './materials'
+import {lightTurn} from './lighting.mjs'
 
 // These coplanar faces need the same drawing order in both renderers.
 const glassLayers={KSynYqG:1,xTzzeAL:2,vHOOXzH:3}
@@ -96,6 +97,7 @@ function coverGlass(material,reflection){
  material.toneMapped=false
  material.customProgramCacheKey=()=>'front-glass'
  material.onBeforeCompile=shader=>{
+  lightFrame(shader)
   shader.uniforms.reflection=reflection
   shader.fragmentShader='uniform float reflection;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye = normalize(vViewPosition);
@@ -103,7 +105,9 @@ function coverGlass(material,reflection){
    float viewCos = clamp(dot(eye, normal), 0., 1.);
    float fresnel = pow(1.0 - viewCos, 4.);
    vec3 panel = normalize(ray + (vec3(0.,0.,.47)-vViewPosition)*4.5);
-   float band = dot(panel,normalize(vec3(.48, .85, -.09)));
+   panel.xy = inStudio(panel.xy);
+   ray.xy = inStudio(ray.xy);
+   float band = dot(panel,normalize(vec3(-.70, .70, -.09)));
    float key = smoothstep(-.05, .24, band) * (1.-smoothstep(.26,.65,band));
    float edge = smoothstep(.5,.8, -ray.x) * (1.-smoothstep(.84,.99,-ray.x));
    float weight = reflection * (.089+.36*fresnel);
@@ -114,6 +118,7 @@ function coverGlass(material,reflection){
    // Anti-reflective coating on the full cover, including the clear camera window.
    // Preserve the grazing reflection while keeping the blacks near normal incidence.
    glass *= .052 + .948 * smoothstep(.035,.72,1.-viewCos);
+   glass += vec3(.96,.98,1.) * reflection * .095 * key * viewCos;
    // Above the studio default let the softbox show through the coating.
    float boost = smoothstep(.30,1.,reflection);
    glass += vec3(.94,.97,1.) * boost * (1.-.7*fresnel) * (.009+.105*key+.046*edge);
@@ -152,12 +157,14 @@ async function create(){
  // Short strip lights make the highlights fall off across a flat rail as
  // well as around a curved corner. Dimensions are in metres.
  RectAreaLightUniformsLib.init()
+ const rig=new Group()
+ scene.add(rig)
  function strip(x,y,z,w,h,power,color,roll){
   const light=new RectAreaLight(color,power,w,h)
   light.position.set(x,y,z)
   light.lookAt(0,0,0)
   light.rotateZ(roll)
-  scene.add(light)
+  rig.add(light)
  }
  strip(-.135,.085,.025,.042,.205,3.1,0xfffcf8,-.25)
  strip(.125,-.068,.036,.027,.154,4.2,0xeaf3ff,.5)
@@ -204,6 +211,11 @@ async function create(){
  return (input,width,settings)=>{
   if(context.isContextLost())throw Error('3D context lost')
   const {rotation,pos,bright,glass}=settings
+  const turn=lightTurn(settings.lightAngle)
+  rig.rotation.z=-turn
+  scene.environmentRotation.z=-.14-turn
+  studioTurn.value[0]=Math.cos(turn)
+  studioTurn.value[1]=Math.sin(turn)
   for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options.Silver
   if((!threaded&&(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement))||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
    const g=map.image.getContext('2d')

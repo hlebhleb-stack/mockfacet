@@ -2,6 +2,18 @@
 // The three camera surrounds sit above the aluminium plateau. Approximate
 // local occlusion in object space so the shadows turn with the device.
 const metal = new Set(['vUgmkmb','NTEUvFZ','vmHtEpz','crYYDRb','hGSiEIN','mEyfsug','WElbLmM','IxiedJE'])
+// Transform view-space vectors back into the moving studio frame. Sharing
+// one uniform across finishes avoids recompiling shaders during a drag.
+export const studioTurn={value:[1,0]}
+export function lightFrame(shader){
+ shader.uniforms.studioTurn=studioTurn
+ shader.fragmentShader=`
+  uniform vec2 studioTurn;
+  vec2 inStudio(vec2 v){
+   return mat2(studioTurn,vec2(-studioTurn.y,studioTurn.x))*v;
+  }
+ `+shader.fragmentShader
+}
 const surface = `
 varying vec3 localMM;
 float grain(vec3 p) {
@@ -20,6 +32,7 @@ float contact(vec3 p){
 function satin(mat,body){
  mat.customProgramCacheKey=()=>body?'aluminium':'satin'
  mat.onBeforeCompile=shader=>{
+  lightFrame(shader)
   shader.vertexShader='varying vec3 localMM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nlocalMM=position*1000.;')
   shader.fragmentShader=surface+shader.fragmentShader
@@ -35,6 +48,8 @@ function satin(mat,body){
     // The narrow strip is reflected by the curved edges and lens rims.
     vec3 ray = reflect(-normalize(vViewPosition), normal);
     vec3 world = vec3(0.,0.,.47)-vViewPosition;
+    ray.xy = inStudio(ray.xy);
+    world.xy = inStudio(world.xy);
     vec3 panel = normalize(ray + world*2.);
     float upper = smoothstep(-.018,.072,world.y);
     float key = pow(max(0., dot(ray,normalize(vec3(-.57,.66,-.50)))),40.);
@@ -74,10 +89,11 @@ export function studioMaterial(mat){
  if(metal.has(key))satin(mat,key==='vUgmkmb')
  if(key==='LcWrUUj'){
   mat.onBeforeCompile=shader=>{
+   lightFrame(shader)
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 uv = vMapUv-.5;
+    vec2 uv = inStudio(vMapUv-.5);
     float rim = smoothstep(.34,.50,length(uv));
-    vec2 axis = normalize(vec2(.84,.5)+.28*reflect(-normalize(vViewPosition),normal).xy);
+    vec2 axis = normalize(vec2(.84,.5)+.28*inStudio(reflect(-normalize(vViewPosition),normal).xy));
     float edgeLight = smoothstep(.04,.31,abs(dot(uv,axis)));
     outgoingLight = diffuseColor.rgb * (.58+.60*edgeLight-.32*rim) + .06*reflectedLight.directSpecular;
     #include <opaque_fragment>
@@ -90,13 +106,15 @@ export function studioMaterial(mat){
   mat.depthWrite=false
   mat.forceSinglePass=true
   mat.onBeforeCompile=shader=>{
+   lightFrame(shader)
    shader.vertexShader='varying vec3 lensMM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\nlensMM=position*1000.;')
    shader.fragmentShader='varying vec3 lensMM;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec2 delta = lensMM.xy - vec2(21.54,51.);
     vec2 uv = (delta.x < -9. ? delta+vec2(18.11,0.) : delta-vec2(0.,sign(delta.y)*9.615))/6.43;
     vec3 ray = reflect(-normalize(vViewPosition),normal);
-    vec2 shift = ray.xy*.21;
+    uv = inStudio(uv);
+    vec2 shift = inStudio(ray.xy)*.21;
     float glow = smoothstep(.0,.68,-uv.y+shift.y)*(1.-smoothstep(.56,.82,length(uv)));
     vec2 flare = uv - shift + (delta.y>5. ? vec2(-.04,.10) : vec2(-.045,.30));
     float glint = exp(-122.*pow(length(flare*vec2(.91,1.42)),2.));

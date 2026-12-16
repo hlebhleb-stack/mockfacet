@@ -3,7 +3,7 @@ import {Glass} from './glass'
 import {Backdrop} from './BackdropLayer'
 import {Button,Finishes,Lighting} from './controls'
 import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-react'
-import {baseId,lightingFor} from './lighting.mjs'
+import {baseId,lightingFor,studioAngle} from './lighting.mjs'
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
 import {fadeFinish,fillHeart,showCover} from './motion'
@@ -321,7 +321,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
       {open&&!photo&&background!=='transparent'&&<Backdrop value={background} size={448}/>}
       {layers.map(layer=>{
        if(!open&&!photo&&demo)return null
-       const preview=photo?layer.preview:sceneById.get(id).covers?.[finish]
+       const preview=photo?layer.preview:settings.lightAngle===studioAngle&&sceneById.get(id).covers?.[finish]
        if(!photo&&demo&&preview&&!missing.has(preview))return <DeviceCover key={layer.id} id={layer.id}
         covers={sceneById.get(id).covers} finish={finish} onError={src=>setMissing(old=>new Set(old).add(src))}/>
        return demo&&preview&&!missing.has(preview)?

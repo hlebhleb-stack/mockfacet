@@ -1,3 +1,7 @@
+// Clockwise from the top of the frame. The original studio key is upper left.
+export const studioAngle=315
+export const lightTurn=(angle=studioAngle)=>(angle-studioAngle)*Math.PI/180
+
 const pairs=[
  {cover:34,dark:35,light:34,key:'mockups/window-lighting'},
  {cover:36,dark:37,light:36,key:'mockups/lines-lighting'},

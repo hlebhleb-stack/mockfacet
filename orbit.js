@@ -1,4 +1,5 @@
 import {viewport} from './viewport.mjs'
+import {lightTurn} from './lighting.mjs'
 // The software path receives the same indexed meshes as WebGL.
 let lastTex,screen
 function pixels(tex){
@@ -80,6 +81,9 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
  const tint=colors[settings.finish]??colors.Silver
  const end=offset+height,brightness=settings.bright/100
  const boost=Math.max(0,(settings.glass-30)/70)
+ // Screen coordinates have Y down. Rotate the shading frame, leaving the
+ // projected geometry, screen texture and contact shadows on the phone.
+ const angle=lightTurn(settings.lightAngle),cs=Math.cos(angle),sn=Math.sin(angle)
  for(let t=0;t<indices.length;t+=3){
   const a=indices[t]*7,b=indices[t+1]*7,c=indices[t+2]*7
   const x=p[a],y=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1]
@@ -115,7 +119,8 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      const dot=nx*vx*.375+ny*vy*.375+nz
      const viewCos=Math.min(1,Math.abs(dot)/Math.sqrt(1+.14*(vx*vx+vy*vy)))
      const fresnel=(1-viewCos)**4
-     const band=.48*(vx*1.16-2*dot*nx)-.85*(vy*1.16-2*dot*ny)+.09*(1-2*dot*nz)
+     const rx=vx*1.16-2*dot*nx,ry=vy*1.16-2*dot*ny
+     const band=-.70*((cs-sn)*rx+(sn+cs)*ry)+.09*(1-2*dot*nz)
      const panel=Math.max(0,1-((band-.25)*2.8)**2)
      const glare=settings.glass*.01*(.012+(.17+.37*fresnel)*panel)+boost*boost*(3-2*boost)*(.04+.15*panel)
      const transmission=1-.32*(1-viewCos)-.44*fresnel
@@ -130,8 +135,9 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      const y=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q+51
      const dx=(x-(x<12?3.43:21.54))/6.43,dy=(x<12?y:Math.abs(y)-9.615)/6.43
      const r=dx*dx+dy*dy
-     const highlight=85/(1+fourth((dx+.24*p[a+3])*10)+fourth((dy-.17+.19*p[a+4])*16))
-     const base=r>.62?6:r<.066?9:17+dy*9
+     const lx=cs*dx-sn*dy,ly=sn*dx+cs*dy
+     const highlight=85/(1+fourth((lx+.24*p[a+3])*10)+fourth((ly-.17+.19*p[a+4])*16))
+     const base=r>.62?6:r<.066?9:17+ly*9
      data[i]=base+highlight;data[i+1]=base+highlight;data[i+2]=base+highlight+(r<.6?9:0)
     }else if(kind===12){
      // Sample the original diffuser on the outer cover in the opaque rasterizer.
@@ -142,8 +148,10 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      const k=4*(fy*flash.width+fx),shade=x*x+y*y>8.95?.54:.95
      for(let ch=0;ch<3;ch++)data[i+ch]=flash.data[k+ch]*shade
     }else{
-     const nx=A*p[a+3]+B*p[b+3]+C*p[c+3],ny=A*p[a+4]+B*p[b+4]+C*p[c+4],nz=A*p[a+5]+B*p[b+5]+C*p[c+5]
-     const sx=(col+p.x0)/p.size-.5,sy=(row+p.y0)/p.size-.5
+     const vx=A*p[a+3]+B*p[b+3]+C*p[c+3],vy=A*p[a+4]+B*p[b+4]+C*p[c+4],nz=A*p[a+5]+B*p[b+5]+C*p[c+5]
+     const nx=cs*vx+sn*vy,ny=-sn*vx+cs*vy
+     const dx=(col+p.x0)/p.size-.5,dy=(row+p.y0)/p.size-.5
+     const sx=cs*dx+sn*dy,sy=-sn*dx+cs*dy
      const value=finish(kind,nx,ny,nz,sx*.38,sy*.38)
      if(kind===2||kind===3||kind===4||kind===6||kind===7){
       const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz||1)
@@ -186,7 +194,7 @@ export async function orbit(mesh,tex,width,settings,canvas){
  const aa=size>650&&(exporting||size<1360)?2:1
  const frame=viewport(size,settings.view),n=frame.full*aa
  const slot=settings.view?'detail':'base'
- const key=[width,settings.cover,settings.rotation,settings.bright,settings.glass,settings.pos,
+ const key=[width,settings.cover,settings.rotation,settings.bright,settings.glass,settings.pos,settings.lightAngle,
   frame.width,frame.height,frame.left,frame.top,frame.full].join('/')
  const cache=settings.cacheFinish&&surfaces.get(tex)
  const hit=cache?.[slot]?.key===key?cache[slot]:null

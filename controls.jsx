@@ -1,4 +1,4 @@
-import {ChevronLeft} from 'lucide-react'
+import {ChevronLeft,Sun} from 'lucide-react'
 import {lightingFor} from './lighting.mjs'
 import {Glass} from './glass'
 import {DarkSide} from './dark-side'
@@ -25,6 +25,44 @@ export function Slider({min,max,value,onValueChange,...props}){
  return <input type="range" className="slider" min={min} max={max} value={value}
   style={{'--progress':100*(value-min)/(max-min)+'%'}}
   onChange={event=>onValueChange(event.currentTarget.valueAsNumber)} {...props}/>
+}
+
+const directions=['Top','Top right','Right','Bottom right','Bottom','Bottom left','Left','Top left']
+export function LightDial({value,onChange}){
+ const side=directions[Math.round(value/45)%8]
+ function point(e){
+  const rect=e.currentTarget.getBoundingClientRect()
+  const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2
+  if(Math.hypot(x,y)<5)return
+  const degrees=Math.atan2(x,-y)*180/Math.PI
+  const snap=Math.round(degrees/45)*45
+  onChange(((Math.abs(degrees-snap)<4?snap:Math.round(degrees))+360)%360)
+ }
+ function key(e){
+  const step=e.shiftKey?1:15
+  const change={ArrowUp:step,ArrowRight:step,ArrowDown:-step,ArrowLeft:-step,PageUp:45,PageDown:-45}
+  if(e.key==='Home')onChange(0)
+  else if(e.key==='End')onChange(359)
+  else if(e.key in change)onChange((value+change[e.key]+360)%360)
+  else return
+  e.preventDefault()
+ }
+ return <div className="light-direction">
+  Light direction
+  <span aria-hidden="true">{value}°</span>
+  <div className="light-dial" role="slider" aria-label="Light direction" tabIndex={0}
+   aria-valuemin={0} aria-valuemax={359} aria-valuenow={value} aria-valuetext={side+', '+value+'°'}
+   title="Drag to move the light" onKeyDown={key}
+   style={{'--angle':value+'deg'}}
+   onPointerDown={e=>{
+    if(!e.isPrimary||e.button!==0)return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    point(e)
+   }}
+   onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))point(e)}}>
+   <Sun aria-hidden="true"/>
+  </div>
+ </div>
 }
 
 const finishes={Silver:'#d4d4d2',Black:'#262629',Glacier:'#a8b8ce',Burgundy:'#542a32'}

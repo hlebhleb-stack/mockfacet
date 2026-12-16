@@ -127,6 +127,7 @@
   max-height:calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto;overscroll-behavior:contain;transform-origin:bottom center}
  main:not(.expanded) .controls{padding:6px 18px 10px}
+ main:not(.expanded) .light-direction{margin-bottom:5px}
  /* Release the grid row immediately, keeping the outgoing sheet above the toolbar. */
  main:not(.expanded) .popup[inert]{position:absolute;grid-area:-3/1/-2/-1;bottom:0;pointer-events:none;z-index:2}
  main:not(.expanded) .export:has(.sizes){display:contents}

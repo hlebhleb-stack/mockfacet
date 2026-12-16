@@ -17,7 +17,7 @@ if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&
  const url=URL.createObjectURL(new Blob(['const handsetSources=',JSON.stringify(sources),';',document.getElementById('handset-engine').textContent,'\n;',renderSource],{type:'text/javascript'}))
  try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
 }
-const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
+const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,sc.photo?null:settings.lightAngle,ratio].join('/')
 async function paint(params){
  let {sc,input,width,settings,ratio,output,dynamic}=params
  if(output&&settings.background){

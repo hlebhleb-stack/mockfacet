@@ -2,7 +2,7 @@ import {Glass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
-import {Button,BackButton,Finishes,Lighting} from './controls'
+import {Button,BackButton,Finishes,Lighting,LightDial} from './controls'
 import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {fadeFinish,fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
@@ -11,7 +11,7 @@ import {useInspection,maxZoom} from './inspect'
 import {useRotation} from './rotation'
 import {PolicyDialog,currentNotice} from './policies'
 import {Library,remember} from './library'
-import {baseId,lightingFor,initialLighting} from './lighting.mjs'
+import {baseId,lightingFor,initialLighting,studioAngle} from './lighting.mjs'
 import {openClip,release,encodeClip} from './video'
 import {Backdrop,backgrounds,Swatch} from './BackdropLayer'
 import {loopSeconds} from './backdrop'
@@ -76,6 +76,9 @@ function Editor(){
  const [format,setFormat]=useState(0)
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
+ const [lightAngle,setLightAngle]=useState(studioAngle)
+ const litSettings=useMemo(()=>({...settings,lightAngle}),[settings,lightAngle])
+ const adjusted=Object.keys(defaults).some(k=>settings[k]!==defaults[k])||(!!mode&&lightAngle!==studioAngle)
  const [background,setBackground]=useState('transparent')
  const backdropTime=useRef(0)
  const alpha=background==='transparent'
@@ -96,7 +99,7 @@ function Editor(){
  const focusSearch=useRef(false),wasCatalog=useRef(catalog)
  const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
  // Keep a fixed camera frame while rotating. Only covers and downloads trim transparent margins.
- const setup=useMemo(()=>({...settings,finish:mode?finish:null}),[settings,mode,finish])
+ const setup=useMemo(()=>mode?{...litSettings,finish}:settings,[settings,litSettings,mode,finish])
  const opts=useMemo(()=>({...setup,rotation:mode?rotation:null}),[setup,mode,rotation])
  const [lightweight,quick]=useState(false)
  // A fast gesture frame is not the final render of the same pose.
@@ -180,7 +183,7 @@ function Editor(){
   if(!layer)return
   layer.hidden=true
   layer.parentElement.querySelector('.finish-fade')?.remove()
- },[frame,sc,rotation,settings,input,lightweight,catalog,mode])
+ },[frame,sc,rotation,settings,lightAngle,input,lightweight,catalog,mode])
  useLayoutEffect(()=>{
   if(!frame||video||lightweight||catalog||!mode)return
   const layer=detail.current
@@ -219,7 +222,7 @@ function Editor(){
   if(!lightweight)return
   const t=setTimeout(()=>quick(false),170)
   return ()=>clearTimeout(t)
- },[settings,lightweight,rotation])
+ },[settings,lightweight,rotation,lightAngle])
  // Do not reveal pixels from the previous session when reopening a card or removing a screenshot.
  useLayoutEffect(()=>{
   hero.current.parentElement.querySelector('.finish-fade')?.remove()
@@ -446,7 +449,7 @@ function Editor(){
  const formatLabel=mode?'Background':'Export size'
  return <>
  {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
- <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
+ <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={litSettings} finish={finish} setFinish={setFinish} pick={pick}
    background={background} uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
  <main data-zoomed={zoomed} data-solid={gradient?true:undefined} hidden={catalog} data-panel={layoutPanel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
@@ -492,9 +495,10 @@ function Editor(){
     {input!==demo&&<Button icon={<X/>} aria-label={video?'Remove video':'Remove screenshot'} title={video?'Remove video':'Remove screenshot'} onClick={restore}/>}
    </div>
    <div className="tools">
-    {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
-    {adjustPanel&&<div ref={adjustPanel} inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
-     <div className="topline"><strong>Adjust</strong>{Object.keys(defaults).some(k=>settings[k]!==defaults[k])&&<button className="reset" onClick={()=>adjust(defaults)}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
+    {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title={mode?'Adjust device':'Adjust screen'} onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
+    {adjustPanel&&<div ref={adjustPanel} inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label={mode?'Adjust device':'Adjust screen'}>
+     <div className="topline"><strong>Adjust</strong>{adjusted&&<button className="reset" onClick={()=>{adjust(defaults);if(mode)setLightAngle(studioAngle)}}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
+     {!!mode&&<LightDial value={lightAngle} onChange={v=>{if(v!==lightAngle){setLightAngle(v);quick(true)}}}/>}
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
      <Adjustment label="Reflection" value={settings.glass} onChange={v=>update('glass',v)}/>
      {cropped&&<Adjustment label={input.width/input.height>1206/2622?'Horizontal crop':'Vertical crop'} value={settings.pos} onChange={v=>update('pos',v)}/>}
