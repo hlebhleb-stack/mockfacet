@@ -1,4 +1,5 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
+import {Glass,PanelGlass,previewChanged,resampleGlass} from './glass'
 import {Button,Finishes,Lighting} from './controls'
 import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-react'
 import {baseId,lightingFor} from './lighting.mjs'
@@ -14,12 +15,18 @@ const {cardId,cards}=indexCollections(scenes)
 const sceneById=new Map(scenes.map(s=>[s.id,s]))
 const coverRotation=[36,-6,0]
 const filters=['All','Scenes','Devices','Saved','Recent']
+const mobileCatalog=matchMedia('(max-width:999px)')
+function subscribeLayout(change){
+ mobileCatalog.addEventListener('change',change)
+ return ()=>mobileCatalog.removeEventListener('change',change)
+}
 const examples=['In hand','Transparent','Front view']
 function CatalogFilter({value,onChange}){
  const [expanded,show]=useState(false)
  const root=useRef(),trigger=useRef(),menu=useRef()
  useLayoutEffect(()=>{
   if(!expanded)return
+  resampleGlass(menu.current)
   menu.current.querySelector('[aria-checked=true]').focus({preventScroll:true})
   const dismiss=e=>{if(!root.current?.contains(e.target))show(false)}
   document.addEventListener('pointerdown',dismiss,true)
@@ -38,7 +45,7 @@ function CatalogFilter({value,onChange}){
   if(e.key==='Tab'){close();return}
   if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key!==' '){
    const match=filters.findIndex(name=>name.toLowerCase().startsWith(e.key.toLowerCase()))
-   if(match!==-1)menu.current.children[match].focus()
+   if(match!==-1)menu.current.querySelector('[data-index="'+match+'"]').focus()
    return
   }
   const index=Number(e.target.dataset.index)
@@ -56,6 +63,7 @@ function CatalogFilter({value,onChange}){
   </Button>
   <div ref={menu} className="frost filter-menu" inert={!expanded} role="menu" id="catalog-filters"
    aria-label="Filter mockups" onKeyDown={key}>
+   <PanelGlass/>
    {filters.map((name,i)=><button key={name} data-index={i} tabIndex={-1} role="menuitemradio"
     aria-checked={name===value} onClick={()=>{onChange(name);close()}}>
     {name}{name===value&&<Check aria-hidden="true"/>}
@@ -117,7 +125,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
      target.getContext('2d').drawImage(c,0,0)
      painted.current.set(target,{settings,color})
      if(color)target.dataset.finish=color
-     target.dataset.ready='true'
+     target.dataset.ready='true';previewChanged(target)
     }catch{if(!stopped&&visible.has(target))target.dataset.ready='error'}
    }
    painting=false
@@ -141,6 +149,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
 }
 
 export function Library({open,onNotice,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove}){
+ const mobile=useSyncExternalStore(subscribeLayout,()=>mobileCatalog.matches)
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
  const [query,type]=useState(''),[scope,filter]=useState('All')
@@ -171,6 +180,12 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   const id=override?.[card.id]===result||exact.length!==1?lighting[card.id]:exact[0].id
   return {...card,selected:sceneById.get(id)}
  }),[matchesByCard,result,lighting,override])
+ // A filter can remove every preview without resizing the sticky toolbar.
+ // Invalidate its sampled pixels even when no new image will fire onLoad.
+ const backdropKey=items.map(({selected})=>selected.id).join(',')
+ useLayoutEffect(()=>{
+  if(open)resampleGlass(grid.current.querySelector('.catalog-bar'))
+ },[open,backdropKey,input])
  const demo=!uploaded&&settings.bright===100&&settings.glass===30&&settings.pos===50
  usePreviews(grid,open,items,input,settings,demo,missing,finish)
  useLayoutEffect(()=>{
@@ -239,14 +254,15 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
  const emptyList=!query.trim()&&(scope==='Recent'||scope==='Saved')
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
   <div className="catalog-bar" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
-   <button type="button" className="catalog-brand" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
+   <button type="button" data-glass-host="" className="catalog-brand frost" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
+    <Glass/>
     <img draggable={false} src={mockfacet} alt="" width="32" height="32"/>
    </button>
    {open&&<CatalogFilter value={scope} onChange={changeFilter}/>}
-   <div className="frost searchbox" role="search">
+   <div data-glass-host="" className="frost searchbox" role="search"><Glass fixedContent/>
     <Search aria-hidden="true"/>
     <input type="search" id="search" autoComplete="off" spellCheck={false} enterKeyHint="search" ref={field}
-    aria-label="Search mockups" aria-controls="results" placeholder={shortSearch?'Search':'Search mockups'} value={query}
+    aria-label="Search mockups" aria-controls="results" placeholder={mobile||shortSearch?'Search':'Search mockups'} value={query}
     aria-activedescendant={items[active]?'result-'+items[active].id:undefined}
     onChange={event=>change(event.currentTarget.value)} onKeyDown={key} onClick={()=>highlight(-1)} onBlur={()=>highlight(-1)}/>
     {query&&<button aria-label="Clear search" onClick={()=>{change('');field.current.focus()}}><X/></button>}
@@ -261,7 +277,9 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>
-  <div className="shelf" id="results">
+  <div className="shelf" id="results" onTransitionEnd={event=>{
+   if(event.propertyName==='opacity'&&event.target.hasAttribute('data-scene'))previewChanged(event.target)
+  }}>
    {items.map((card,i)=>{
     const {id,selected,photo}=card
     const name=photo?selected.name:selected.device
@@ -281,17 +299,17 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
       {layers.map(layer=>{
        const preview=photo?layer.preview:sceneById.get(id).covers?.[finish]
        return demo&&preview&&!missing.has(preview)?
-       <img key={layer.id} data-scene={layer.id} draggable={false} src={preview} onLoad={e=>{e.currentTarget.dataset.ready="true"}} onError={()=>setMissing(old=>new Set(old).add(preview))} loading="lazy" decoding="async" alt=""/>:
+       <img key={layer.id} data-scene={layer.id} draggable={false} src={preview} onLoad={e=>{e.currentTarget.dataset.ready="true";previewChanged(e.currentTarget)}} onError={()=>setMissing(old=>new Set(old).add(preview))} loading={i<2?"eager":"lazy"} decoding="async" alt=""/>:
        <canvas key={layer.id} data-scene={layer.id} width="1" height="1" aria-hidden="true"/>
       })}
      </button>
-     <div className="frost model-tag" aria-hidden="true">
-      <span>{selected.device}</span>
+     {(!mobile||!photo)&&<div data-glass-host="" className="frost model-tag" aria-hidden="true"><Glass still/>
+      {!mobile&&<span>{selected.device}</span>}
       {!photo&&<span className="angle-count"><Rotate3d/>360°</span>}
-     </div>
+     </div>}
      {pair&&<Lighting scene={selected} onChange={id=>{setOverride(old=>({...old,[pair.cover]:result}));setLighting(id)}}/>}
      {!photo&&<Finishes group={'catalog-finish-'+id} value={finish} onChange={setFinish}/>}
-     <div className="frost heart" data-saved={saved.includes(id)}>
+     <div data-glass-host="" className="frost heart" data-saved={saved.includes(id)}><Glass/>
       <button aria-pressed={saved.includes(id)} title={saved.includes(id)?'Remove from saved':'Save mockup'} aria-label={(saved.includes(id)?'Remove from saved: ':'Save ')+name} onClick={()=>toggle(card)}><Heart/></button>
      </div>
     </article>
@@ -299,8 +317,8 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   </div>
   {!items.length&&<div className="empty">
    <strong>{emptyList?(scope==='Saved'?'No saved mockups':'No recent mockups'):'No matching mockups'}</strong>
-   <p>{emptyList?(scope==='Saved'?'Use the heart to keep a mockup here.':'Mockups you open will appear here.'):limited?'Try searching the whole library.':'Try a device, angle or setting.'}</p>
-   {limited?<button className="frost" onClick={()=>changeFilter('All')}>Show all</button>:examples.map(item=><button className="frost" key={item} onClick={()=>reset(item)}>{item}</button>)}
+   {(!mobile||emptyList)&&<p>{emptyList?(scope==='Saved'?'Use the heart to keep a mockup here.':'Mockups you open will appear here.'):limited?'Try searching the whole library.':'Try a device, angle or setting.'}</p>}
+   {limited?<button data-glass-host="" className="frost" onClick={()=>changeFilter('All')}><Glass/>Show all</button>:examples.map(item=><button data-glass-host="" className="frost" key={item} onClick={()=>reset(item)}><Glass/>{item}</button>)}
   </div>}
   <CatalogFooter onOpen={onNotice}/>
  </section>

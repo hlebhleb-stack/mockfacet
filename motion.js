@@ -1,3 +1,4 @@
+import {resampleGlass} from './glass'
 import {baseId} from './lighting.mjs'
 import {useLayoutEffect,useRef,useState} from 'react'
 
@@ -126,6 +127,13 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
    const cross=before&&sc.photo&&before.sc.photo&&aspect===before.aspect
    if(!lighting)play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
     {opacity:1,transform:'none'}],235)
+  }
+  if(!lightweight&&(!before||changed||before.lightweight||!el.dataset.frame)){
+   const stage=el.closest('.artboard')
+   const update=()=>{if(el.isConnected&&el.offsetWidth)resampleGlass(stage)}
+   update()
+   const fade=outgoing.current?.getAnimations()[0]||el.getAnimations()[0]
+   if(fade)fade.finished.then(update,()=>{})
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'
   el.dataset.frame=sc.id

@@ -1,10 +1,11 @@
 // https://toggles.dev/r/dark-side.json — rotation styles in editor.css
-import { type ButtonHTMLAttributes, type CSSProperties } from "react";
+import { type ButtonHTMLAttributes, type ReactNode, type CSSProperties } from "react";
 
 export interface DarkSideProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "children"
 > {
+  layer?: ReactNode;
   duration?: number;
   /** Whether the toggle should render in its dark-theme state. */
   toggled?: boolean;
@@ -12,6 +13,7 @@ export interface DarkSideProps extends Omit<
 }
 
 export function DarkSide({
+  layer,
   duration = 500,
   toggled,
   className,
@@ -35,6 +37,7 @@ export function DarkSide({
         .filter(Boolean)
         .join(" ")}
     >
+      {layer}
       <svg
         width="1em"
         height="1em"

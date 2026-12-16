@@ -1,3 +1,4 @@
+import {PanelGlass} from './glass'
 import {useEffect, useRef, useState} from 'react'
 import {X} from 'lucide-react'
 import {createClient} from '@supabase/supabase-js'
@@ -119,6 +120,7 @@ export function AccountButton(){
     if(x < left || x > right || y < top || y > bottom) dismiss()
    }}
    onCancel={event => {event.preventDefault(); if(!pending) dismiss()}}>
+   <PanelGlass/>
    <div className="account-heading">
     <img src={mockfacet} width="40" height="40" alt="" draggable={false}/>
     <h2 ref={title} tabIndex={-1} id="account-title" aria-live="polite">

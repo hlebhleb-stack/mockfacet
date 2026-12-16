@@ -64,7 +64,13 @@ await run(async (browser,url)=>{
  await page.waitForSelector('[role=menuitemradio]:focus')
  const checkFrost=()=>page.evaluate(()=>[...document.querySelectorAll('.frost')].every(node=>{
   const style=getComputedStyle(node)
-  return /^blur\(/.test(style.backdropFilter||style.webkitBackdropFilter)&&style.backgroundImage==='none'&&style.boxShadow==='none'
+  const host=node.matches('[data-glass-host]')?node:node.querySelector(':scope > .panel-glass')
+  if(!host)return false
+  if(host.matches('[data-glass-ready],[data-glass-starting]')){
+   if(node!==host&&(style.boxShadow!=='none'||style.backgroundImage!=='none'||style.backgroundColor!=='rgba(0, 0, 0, 0)'))return false
+   return !!host.querySelector(':scope > canvas[aria-hidden=true]')&&style.backdropFilter==='none'
+  }
+  return /^blur\(/.test(style.backdropFilter||style.webkitBackdropFilter)
  }))
  assert.ok(await checkFrost())
  assert.equal(await page.textContent('.categories [aria-checked=true]'),'All')
@@ -73,6 +79,16 @@ await run(async (browser,url)=>{
  assert.equal(await page.textContent('[role=menuitemradio]:focus'),'Recent')
  await page.keyboard.press('Escape')
  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+ assert.ok(await page.locator('.model-tag').evaluateAll(tags=>tags.every(tag=>getComputedStyle(tag).borderTopLeftRadius==='11px')))
+ // Glass must drop the old photo even if there are no new images to load.
+ await page.waitForSelector('#result-33 [data-ready=true]')
+ await search.fill('pppp')
+ await page.waitForSelector('.empty')
+ await page.waitForFunction(()=>[...document.querySelectorAll('.catalog-bar :is(.action,.searchbox)[data-glass-ready] > canvas')].every(c=>{
+  const ctx=c.getContext('2d')
+  return [.3,.5,.7].every(x=>ctx.getImageData(c.width*x,c.height/2,1,1).data[0]>225)
+ }),null,{timeout:3500})
+ await search.fill('')
  await trigger.click();await search.click()
  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
  await tab('Saved');await page.waitForSelector('.empty')
@@ -298,7 +314,7 @@ await run(async (browser,url)=>{
  await mobile.tap('#expand');await mobile.waitForSelector('main.expanded')
  await mobile.tap('#expand');await mobile.waitForSelector('main:not(.expanded)')
  await mobile.tap('.back');await mobile.waitForSelector('.catalog:visible')
- assert.equal(await visibleTags(mobile),5)
+ assert.equal(await visibleTags(mobile),1,'only the rotation badge')
  const light=mobile.locator('.entry[data-id="38"] .lighting')
  await light.tap()
  await mobile.waitForSelector('#result-38[data-lighting="39"] img[data-scene="39"]')

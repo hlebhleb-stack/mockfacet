@@ -1,3 +1,4 @@
+import {Glass} from './glass'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {ArrowLeft} from 'lucide-react'
 import {GitHubLogo,XLogo} from './provider-logos'
@@ -106,11 +107,11 @@ export function CatalogFooter({onOpen}){
   <span>© <span className="year">{new Date().getFullYear()} </span>MockFacet</span>
   <Links onOpen={onOpen}/>
   <nav className="social-links" aria-label="MockFacet links">
-   <a href="https://github.com/hlebhleb-stack/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
-    <GitHubLogo/>
+   <a data-glass-host="" href="https://github.com/hlebhleb-stack/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+    <Glass/><GitHubLogo/>
    </a>
-   <a href="https://x.com/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" title="X (Twitter)">
-    <XLogo/>
+   <a data-glass-host="" href="https://x.com/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" title="X (Twitter)">
+    <Glass/><XLogo/>
    </a>
   </nav>
  </footer>

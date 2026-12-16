@@ -5,10 +5,11 @@ button:focus-visible{outline:2px solid #111;outline-offset:3px}
 svg{width:18px;height:18px;stroke-width:1.75}::selection{background:white;color:black}
 [hidden]{display:none!important}
 
-/* The same translucent material for all controls. The backdrop is sampled
-   only under the control, never across the whole toolbar or the artwork. */
+/* Native fallback and scrollable panels. The WebGL layer clears this
+   background once it has a frame to show. */
 .frost{
- background-color:rgb(241 241 243 / .68);
+ background-color:rgb(244 244 248 / .64);
+ box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 1px #fff5,0 3px 14px #1515240d;
  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)
 }
 .action{
@@ -21,7 +22,7 @@ svg{width:18px;height:18px;stroke-width:1.75}::selection{background:white;color:
 @media(hover:hover){
  .action:hover:not(:disabled),.empty button:hover,.heart:has(button:hover){background-color:rgb(229 229 232 / .78)}
 }
-.action:active:not(:disabled){scale:.97}
+.action:active:not(:disabled,[data-glass-ready]){scale:.97}
 .action:disabled{opacity:.6}
 .slider{
  display:block;-webkit-appearance:none;appearance:none;border:0;box-shadow:none;width:100%;height:28px;margin:0;cursor:pointer;
@@ -146,14 +147,13 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 }
 .catalog-bar{
  position:sticky;z-index:4;top:0;padding:24px 0;display:grid;align-items:center;
- --filter-size:132px;grid-template-columns:var(--filter-size) minmax(0,275px) auto;justify-content:center;gap:8px;pointer-events:none
+ --glass-gap:5px;--filter-size:132px;grid-template-columns:var(--filter-size) minmax(0,275px) auto;justify-content:center;gap:var(--glass-gap);pointer-events:none
 }
 .catalog-bar>*{pointer-events:auto}
 .catalog-brand{display:grid;place-items:center;justify-self:start;border-radius:50%}
-.catalog-brand img{display:block;width:32px;height:32px}
+.catalog-brand img{display:block;width:28px;height:28px}
 @media(min-width:1000px){
- .catalog-brand{position:absolute;left:16px;top:16px;width:40px;height:40px;border-radius:50%;
-  background:rgb(241 241 243 / .84)}
+ .catalog-brand{position:absolute;left:16px;top:16px;width:40px;height:40px;border-radius:50%}
 }
 
 .searchbox{width:100%;min-width:0;height:40px;display:flex;align-items:center;gap:9px;padding-inline:16px;border-radius:999px}
@@ -164,8 +164,8 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .searchbox input::-webkit-search-cancel-button{display:none}
 .searchbox button{width:30px;height:32px;display:grid;place-items:center;flex:none;margin-inline-end:-10px}
 .empty button{white-space:nowrap;font-size:14px;font-weight:500;letter-spacing:-.02em;border-radius:100px;padding:0 17px;height:36px;margin:3px}
-.heart:active{scale:.96}
-.upload{position:relative;display:flex;align-items:center;justify-self:end;gap:7px}
+.heart:active:not([data-glass-ready]){scale:.96}
+.upload{position:relative;display:flex;align-items:center;justify-self:end;gap:var(--glass-gap)}
 .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
 .entry{position:relative;aspect-ratio:16/9;min-width:0;animation:reveal .36s var(--settle);border-radius:clamp(14px,1.4vw,25px)}
 .entry[data-active=true],.entry:has(.open-result:focus-visible){outline:2px solid #181818;outline-offset:3px}
@@ -176,7 +176,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .cutout .open-result :is(canvas,img){width:86%;height:88%;object-fit:contain;min-height:0;min-width:0}
 .model-tag{
  position:absolute;left:15px;display:flex;align-items:center;gap:12px;padding:8px 13px;
- border-radius:999px;pointer-events:none;user-select:none;white-space:nowrap;
+ border-radius:var(--curve);pointer-events:none;user-select:none;white-space:nowrap;
  font-size:13px;font-weight:500;letter-spacing:-.02em;color:#202020
 }
 .photo .model-tag{bottom:16px}
@@ -278,7 +278,7 @@ header .playback+#expand{margin-left:8px}
  margin-top:auto;padding-top:max(24px,var(--space));letter-spacing:-.01em
 }
 .catalog-footer a,.policy-links a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.social-links{display:flex;flex:none;gap:6px}
+.social-links{display:flex;flex:none;gap:6px;overflow:clip;overflow-clip-margin:8px}
 .social-links a{
  display:grid;place-items:center;width:44px;height:44px;color:#444448;background:#f2f2f4;
  border-radius:var(--icon-radius);corner-shape:superellipse(1.38);
@@ -287,7 +287,12 @@ header .playback+#expand{margin-left:8px}
 @media(hover:hover) and (pointer:fine){
  .social-links a:hover{color:#111;background:#e6e6e9}
 }
-.social-links a:active{color:#111;background:#d7d7dc;scale:.93;transition-duration:0s}
+.social-links a:active{color:#111}
+.social-links a::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;corner-shape:inherit;
+ background:#161624;opacity:0;pointer-events:none;transition:opacity .2s ease
+}
+.social-links a:active::before{opacity:.12;transition-duration:0s}
 .social-links svg{width:17px;height:17px}
 .policy-links{position:relative;display:flex;gap:22px;margin-left:auto}
 .policy-links a{display:grid;place-items:center;min-height:44px;color:#68686c;text-decoration:none;transition:color .18s ease}
@@ -396,4 +401,27 @@ header .playback+#expand{margin-left:8px}
  .account-dialog{padding-block:16px}
  .account-heading{margin-bottom:16px;padding-inline:30px}
  .account-heading img{display:none}
+}
+
+[data-glass-host][data-glass-tone=dark]{color:white}
+.searchbox[data-glass-tone=dark] input::placeholder{color:#fffd}
+.searchbox:focus-within{box-shadow:none}
+.frost:is(.filter-menu,.popup,.account-dialog,.notice){
+ background:linear-gradient(145deg,#fff5,transparent 58%),rgb(240 240 245 / .72);
+ -webkit-backdrop-filter:blur(22px) saturate(1.35);backdrop-filter:blur(22px) saturate(1.35);
+ box-shadow:inset 0 1px 1px #fffd,inset 0 -1px 1px #fff6,0 8px 32px #14141e19
+}
+
+.panel-glass{position:absolute;inset:0;pointer-events:none;overflow:clip;z-index:-1;border-radius:inherit;corner-shape:inherit}
+/* The canvas owns the complete edge. Never stack a CSS frame under it. */
+.frost:has(>.panel-glass:is([data-glass-starting],[data-glass-ready])){
+ background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+[data-glass-host][data-glass-starting]{
+ background:linear-gradient(155deg,#ffffff98,#f5f5fa70 55%,#ffffff90);
+ box-shadow:inset 0 1px 2px #fff9,inset 0 -1px 2px #ffffff80;
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}
+[data-glass-host]:is([data-glass-starting],[data-glass-ready]){
+ transition-property:color,scale,opacity
 }

@@ -11,7 +11,7 @@ await run(async(browser,url)=>{
  await page.goto(url)
  // Simulate notches and the home indicator in engines without a device shell.
  await page.evaluate(()=>{
-  const style=document.querySelector('style')
+  const style=document.querySelector('#studio-theme')
   style.textContent=style.textContent.replaceAll('env(safe-area-inset-','var(--safe-area-inset-')
  })
  const frame=id=>page.waitForSelector('#hero[data-frame="'+id+'"][aria-busy=false]:not([data-moving=true])')

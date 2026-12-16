@@ -6,8 +6,7 @@
 .filter-menu{--curve:20px}
 .popup{--curve:22px}
 .filter-menu button,.sizes button{--curve:13px}
-.cutout .model-tag{--curve:10px}
-@container (max-width:480px){.cutout .model-tag{--curve:14px}}
+.model-tag{--curve:11px}
 @media(max-width:650px){.catalog .entry{--curve:19px}}
 
 /* Match the focus and selection rings
@@ -18,7 +17,7 @@
  main .strip .marker{border-radius:17px}
 }
 @supports (clip-path:shape(from 0 0, line to 1px 1px, close)){
- :is(.open-result,main:not(.expanded) #hero,.thumb canvas,.filter-menu,.popup,.filter-menu button,.sizes button,.cutout .model-tag){
+ :is(.open-result,main:not(.expanded) #hero,.thumb canvas,.filter-menu button,.sizes button){
   --p:calc(1.5 * var(--curve));
   --a:calc(.74 * var(--curve));
   --b:calc(.57 * var(--curve));
@@ -48,7 +47,7 @@
  .open-result[data-lighting]{mask-image:linear-gradient(white,white)}
  .sizes button:focus-visible{outline-offset:-4px}
  /* Short capsules use a shallower curve so they keep their full height. */
- :is(.action:not([data-icon=only]),.empty button,.photo .model-tag,.drop>div,.notice,.reset){
+ :is(.action:not([data-icon=only]),.empty button,.drop>div,.notice,.reset){
   --end:min(50%,calc(var(--control-size,40px) * .56));
   --handle:calc(var(--end) * .37);
   clip-path:shape(from var(--end) 0,
@@ -60,7 +59,6 @@
    curve to var(--end) 0 with 0 19% / var(--handle) 0, close);
   border-radius:0
  }
- .photo .model-tag{--end:18px}
  :is(.action,.empty button,.reset):focus-visible{clip-path:none;border-radius:999px}
 }
 /* Once a fade completes the lower image must not leak through antialiasing,
@@ -82,3 +80,13 @@
  border-radius:calc(var(--control-size,40px) * var(--button-curve));
  corner-shape:superellipse(1.38)
 }
+
+/* The glass shader reads the computed radius. Give it the same curve as
+   the panel instead of the zero radius used by the clip-path fallback. */
+.frost:is(.model-tag,.notice,.empty button,.drop>div){
+ clip-path:none;border-radius:var(--curve,14px);corner-shape:superellipse(1.38)
+}
+.frost:is(.popup,.filter-menu){
+ clip-path:none;border-radius:var(--curve);corner-shape:superellipse(1.38)
+}
+.frost:has(>.panel-glass){isolation:isolate}

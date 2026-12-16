@@ -1,3 +1,4 @@
+import {Glass,PanelGlass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Button,Slider,Finishes,Lighting} from './controls'
@@ -405,6 +406,7 @@ function Editor(){
    <div className="tools">
     {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
     {showAdjust&&<div inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
+     <PanelGlass/>
      <div className="topline"><strong>Adjust</strong>{Object.keys(defaults).some(k=>settings[k]!==defaults[k])&&<button className="reset" onClick={()=>adjust(defaults)}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
      <Adjustment label="Reflection" value={settings.glass} onChange={v=>update('glass',v)}/>
@@ -418,6 +420,7 @@ function Editor(){
      {mode?(alpha?'Transparent':'Light gray'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
     </Button>}
     {showSize&&(!mode||video)&&<div inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
+     <PanelGlass/>
      {mode?<div className="video-formats">
       {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('');document.getElementById('format').focus()}}>
        <span>{label}</span><small>{i?'MP4':'WebM'}</small><Check/></button>)}
@@ -447,8 +450,8 @@ function Editor(){
    <Button className="next" icon={<ChevronRight/>} title="Next (→)" aria-label="Next mockup" onClick={()=>step(1)}/>
   </nav>}
  </main>
-  {drag&&<div className="drop"><div className="frost">Drop screenshot or video</div></div>}
-  {(message||decoding)&&<div className="frost notice" role="status">{decoding?"Opening media…":message}</div>}
+  {drag&&<div className="drop"><div data-glass-host="" className="frost"><Glass still/>Drop screenshot or video</div></div>}
+  {(message||decoding)&&<div data-glass-host="" className="frost notice" role="status"><Glass still/>{decoding?"Opening media…":message}</div>}
  </>
 }
 demo.decode().then(()=>createRoot(document.getElementById('root')).render(<Editor/>))

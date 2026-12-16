@@ -9,7 +9,7 @@
  .searchbox button,.heart button,.catalog-brand{width:44px;height:44px}
  .searchbox button{margin-right:-15px}
  .filter-menu button,.empty button{min-height:44px}
- .filter-menu{background:rgb(245 245 247/.95);min-width:146px}
+ .filter-menu{min-width:146px}
  .catalog{padding-inline:max(var(--space),env(safe-area-inset-left)) max(var(--space),env(safe-area-inset-right))}
  .catalog .entry .heart{bottom:9px;right:9px}
  .entry .lighting{right:9px;top:9px}
@@ -30,17 +30,18 @@
   --filter-size:112px;grid-template-columns:var(--filter-size) minmax(0,245px) auto;
   padding:calc(10px + env(safe-area-inset-top)) 52px 12px;background:#fff;pointer-events:auto
  }
+ .catalog-bar :is(.action,.searchbox,.catalog-brand){--glass-fixed-backdrop:1}
  .catalog-brand{position:absolute;left:0;top:calc(10px + env(safe-area-inset-top));margin:0}
  .upload-label{display:none}
- .catalog-bar .primary{width:44px;padding:0;color:white;background:#181818}
+ .catalog-bar .primary{width:44px;padding:0}
  .catalog-bar .primary svg{display:block;width:17px;height:17px;order:-1}
  .empty{margin-top:clamp(16px,10dvh,80px)}
  .empty strong{font-size:21px}
 }
 @media(max-width:650px){
  .catalog{--space:12px;scroll-padding-top:calc(128px + env(safe-area-inset-top))}
- .catalog-bar{grid-template-columns:108px minmax(0,1fr);padding-inline:0;gap:10px}
- .catalog-brand{position:static;grid-column:1;grid-row:1;justify-self:start}
+ .catalog-bar{grid-template-columns:108px minmax(0,1fr);padding-inline:0;gap:10px var(--glass-gap)}
+ .catalog-brand{position:relative;inset:auto;grid-column:1;grid-row:1;justify-self:start}
  .catalog-bar .upload{grid-area:1/2}
  .catalog-bar .categories{grid-area:2/1}
  .catalog-bar .searchbox{grid-area:2/2;gap:7px;padding-left:13px}
@@ -68,9 +69,8 @@
 }
 @media(max-width:999px),(max-aspect-ratio:1/1){
  main:not(.expanded){--pad:14px}
- main:not(.expanded) #save{background:#181818;color:white;font-weight:550;min-width:90px}
+ main:not(.expanded) #save{font-weight:550;min-width:90px}
  main:not(.expanded) :is(#format,#adjust)[aria-expanded=true]{background:#e2e2e5}
- main:not(.expanded) .popup{background-color:rgb(245 245 247/.96)}
  main:not(.expanded) .topline{margin:0 0 2px}
  main:not(.expanded) .close{margin-right:-10px}
  main:not(.expanded) .adjust+.adjust{margin-top:4px}
@@ -115,7 +115,7 @@
  main:not(.expanded)[data-panel]:not([data-panel=""]) :is(.rail,.orbit-tools){display:none}
  main:not(.expanded) #adjust{grid-area:-2/1}
  main:not(.expanded) .export{display:flex;position:static;grid-area:-2/2;gap:8px;justify-content:flex-end}
- main:not(.expanded) .popup{position:static;grid-area:3/1/4/-1;width:min(100%,520px);justify-self:center;align-self:end;
+ main:not(.expanded) .popup{position:relative;inset:auto;grid-area:3/1/4/-1;width:min(100%,520px);justify-self:center;align-self:end;
   max-height:calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto;overscroll-behavior:contain;transform-origin:bottom center}
  main:not(.expanded) .controls{padding:6px 18px 10px}
