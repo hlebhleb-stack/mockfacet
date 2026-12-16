@@ -198,7 +198,9 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .heart .heart-fill{fill:currentColor;stroke:none;clip-path:inset(100% 0 0)}
 .heart button[aria-pressed=true] .heart-fill{clip-path:inset(0% 0 0)}
 @media(hover:hover) and (pointer:fine){
- .entry:not(:hover):not(:has(:focus-visible)) .model-tag,
+ /* Fade the 360° badge in place. Scaling around its centre shifts the icon. */
+ .cutout:not(:hover):not(:has(:focus-visible)) .model-tag{opacity:0}
+ .photo:not(:hover):not(:has(:focus-visible)) .model-tag,
  .entry:not(:hover) .heart[data-saved=false]:not(:has(button:focus-visible)){opacity:0;scale:.94}
  .entry:hover .open-result :is(canvas,img){transform:scale(1.025)}
 }

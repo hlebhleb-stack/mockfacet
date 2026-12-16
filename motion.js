@@ -63,7 +63,8 @@ function copyPixels(node){
  copy.getContext('2d').drawImage(node,0,0)
  return copy
 }
-const finishTiming={duration:170,easing:ease}
+// Follow the swatch's easing, allowing for the frame rendered after selection.
+const finishTiming={duration:260,easing:'cubic-bezier(.25,.55,.25,1)'}
 // All four tiny product shots stay decoded. Start from the visible blend
 // even on a fast reversal, and never wait for an <img> src replacement.
 export function showCover(node){
