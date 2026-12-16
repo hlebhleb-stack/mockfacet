@@ -1,7 +1,8 @@
 import {Glass,PanelGlass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Button,Slider,Finishes,Lighting} from './controls'
+import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
+import {Button,Finishes,Lighting} from './controls'
 import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
@@ -33,7 +34,7 @@ function draw(target,c){
 }
 function Adjustment({label,value,onChange,min=0,max=100}){
  return <div className="adjust"><div>{label}<output>{value}%</output></div>
-  <Slider aria-label={label} min={min} max={max} value={value} onValueChange={onChange}/></div>
+  <RangeSlider label={label} min={min} max={max} value={value} onChange={onChange}/></div>
 }
 const hashFor=s=>'#'+s.name.toLowerCase().replaceAll(' ','-')
 const linkedScene=()=>scenes.find(s=>hashFor(s)===location.hash)
@@ -153,11 +154,14 @@ function Editor(){
  function choose(i){pick(group[(i+group.length)%group.length])}
  function step(dir){choose(position+dir)}
  const turn=useCallback(value=>{rotate(value);quick(true)},[])
- const stage=useRotation(!!mode&&!catalog&&!panel,turn)
- const inspect=touchScreen.matches&&expanded&&!mode&&!catalog&&!renderFailed
- const [zoomed,zoom]=useInspection(inspect,stage,hero,dismiss)
+ const stage=useRef(null)
+ const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
+ const [zoomed,zoom]=useInspection(inspect,stage,hero,dismiss,!!mode)
+ useRotation(stage,!!mode&&!catalog&&!panel&&!zoomed,turn)
+ const magnifier=inspect&&<Button className="inspect" icon={zoomed?<ZoomOut/>:<ZoomIn/>}
+  title={zoomed?'Fit preview':'Zoom preview'} aria-label={zoomed?'Fit preview':'Zoom preview'} onClick={zoom}/>
  function update(key,value){
-  adjust(s=>({...s,[key]:value}))
+  adjust(s=>s[key]===value?s:{...s,[key]:value})
   quick(true)
  }
  useEffect(()=>{
@@ -174,7 +178,7 @@ function Editor(){
   if(catalog)return
   failRender(false)
   let stale=false,warm
-  const w=mode?(lightweight?520:expanded?1920:1360):
+  const w=mode?(lightweight?520:zoomed?2880:expanded?1920:1360):
     lightweight?(aspect<=1?540:1120):aspect<=1?1080:Math.min(width,touchScreen.matches&&!expanded?1440:Math.max(1920,Math.round(window.innerWidth*devicePixelRatio/16)*16))
   async function preview(){
    try{
@@ -208,7 +212,7 @@ function Editor(){
   }
   preview()
   return ()=>{stale=true;clearTimeout(warm)}
- },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry])
+ },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry,mode&&zoomed])
  useEffect(()=>{
   if(catalog||mode||lightweight)return
   let stale=false
@@ -241,7 +245,7 @@ function Editor(){
    if(!video.seeking&&video.readyState>=2&&video.currentTime!==last){
     last=video.currentTime
     try{
-     const frame=await requestFrame('motion',sc,video,mode?720:aspect<=1?540:960,opts,aspect)
+     const frame=await requestFrame('motion',sc,video,mode?(zoomed?1440:720):aspect<=1?540:960,opts,aspect)
      if(frame&&!stopped){
       const target=hero.current
       if(target.width===frame.width&&target.height===frame.height){
@@ -262,7 +266,7 @@ function Editor(){
    video.removeEventListener('seeked',tick)
    cancelAnimationFrame(animation)
   }
- },[video,composition,catalog,saving,previewReady,lightweight,playing])
+ },[video,composition,catalog,saving,previewReady,lightweight,playing,zoomed])
  function restore(){
   request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
  }
@@ -325,6 +329,7 @@ function Editor(){
    if(catalog)return
    if(e.key==='Escape'){
     if(panel){document.getElementById(panel)?.focus();setPanel('')}
+    else if(mode&&zoomed)zoom()
     else if(expanded)expand(false)
     else returnToGrid()
     return
@@ -383,7 +388,7 @@ function Editor(){
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
      if(start&&end&&!e.touches?.length&&Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
     {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
-    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
+    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&zoomed?'Drag to pan. Scroll or pinch to zoom.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
    </div>
     <header>
@@ -391,7 +396,7 @@ function Editor(){
        title="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
     {video&&<Button className="playback" disabled={saving} icon={playing?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
-    {inspect&&<Button className="inspect" icon={zoomed?<ZoomOut/>:<ZoomIn/>} aria-label={zoomed?'Fit preview':'Zoom preview'} onClick={zoom}/>}
+    {expanded&&magnifier}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
     <footer hidden={expanded}>
@@ -437,8 +442,9 @@ function Editor(){
   {video&&!catalog&&!expanded&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
   {!!mode&&!expanded&&<div className="orbit-tools">
    <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
-   <span className="gesture"><Rotate3d/>Drag to rotate · Scroll to tilt</span>
-   <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{quick(false);rotate(front)}}/>
+   <span className="gesture">{zoomed?'Drag to pan · Scroll to zoom':<><Rotate3d/>Drag to rotate · Scroll to tilt</>}</span>
+   {magnifier}
+   <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{if(zoomed)zoom();quick(false);rotate(front)}}/>
   </div>}
   {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">
    <Button className="prev" icon={<ChevronLeft/>} title="Previous (←)" aria-label="Previous mockup" onClick={()=>step(-1)}/>

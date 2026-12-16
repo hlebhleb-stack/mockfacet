@@ -8,6 +8,7 @@ const sizes=[[320,480],[320,568],[360,640],[374,740],[375,667],[390,844],[393,85
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'})
  const issues=[]
+ let checked=0
  await page.goto(url)
  // Simulate notches and the home indicator in engines without a device shell.
  await page.evaluate(()=>{
@@ -18,6 +19,7 @@ await run(async(browser,url)=>{
  const resize=(width=390,height=844)=>page.setViewportSize({width,height})
  async function inspect(name){
   for(const [w,h,top=0,bottom=0,side=0] of sizes){
+   checked++
    await resize(w,h)
    await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[w,h],{timeout:3000})
    const errors=await page.evaluate(async({top,bottom,side})=>{
@@ -27,7 +29,7 @@ await run(async(browser,url)=>{
     const errors=[]
     const catalog=!document.querySelector('.catalog').hidden
     const portrait=innerWidth<=innerHeight||innerHeight>550&&innerWidth<=999
-    const targets=catalog?'.catalog-brand,.categories>.action,.filter-menu:not([inert]),.searchbox,.upload button':
+    const targets=catalog?'.catalog-brand,.categories>.action,.filter-menu:not([inert]),.searchbox,.upload button,.empty-actions button':
      'main .action,main .thumb,main .finishes label,main .popup:not([inert])'+(portrait&&!document.querySelector('main.expanded')?',#hero':'')
     const visible=[...document.querySelectorAll(targets)].filter(n=>n.offsetWidth)
     const title=n=>n.id||n.getAttribute('aria-label')||n.className||n.tagName
@@ -53,6 +55,9 @@ await run(async(browser,url)=>{
   console.log(name,issues.filter(a=>a[0]===name))
   await resize()
  }
+ await page.fill('#search','no-such-mockup')
+ await inspect('empty search')
+ await page.tap('[aria-label="Clear search"]')
  await page.tap('.categories>button')
  await inspect('filters')
  await page.getByRole('menuitemradio',{name:'Scenes'}).tap()
@@ -90,5 +95,5 @@ await run(async(browser,url)=>{
  await page.tap('.back')
  await page.waitForSelector('.catalog:visible')
  assert.deepEqual(issues,[])
- console.log('✓',10*sizes.length,'mobile layouts')
+ console.log('✓',checked,'mobile layouts')
 })

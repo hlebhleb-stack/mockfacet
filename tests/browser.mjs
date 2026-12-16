@@ -260,6 +260,14 @@ await run(async (browser,url)=>{
  await page.keyboard.press('BracketLeft')
  await frame(42)
  assert.ok(await snapshot()===before)
+ await page.click('.inspect')
+ await page.waitForFunction(()=>document.querySelector('#hero').width===2880)
+ await page.hover('.stage')
+ await page.mouse.wheel(0,-800)
+ await page.waitForFunction(()=>Number(document.querySelector('#hero').style.scale)===8)
+ await page.keyboard.press('Escape')
+ await page.waitForFunction(()=>document.querySelector('#hero').width===1360)
+ assert.equal(await snapshot(),before)
  console.log('✓ 3D drag, tilt, reset and keyboard',await hero.getAttribute('data-engine'))
  // Use a tall PNG with solid colour bands to verify that crop actually affects display pixels.
  const inject=type=>page.evaluate(async type=>{

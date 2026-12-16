@@ -10,16 +10,23 @@ self.onmessage=async({data})=>{
    input=source
    tex=null
   }
-  if(!tex||lastPos!==settings.pos){
+  const sc=library.get(id)
+  let canvas
+  if(!sc.photo){
+   canvas=await handset.renderHandset(input,width,settings,false)
+   if(!canvas)sc.mesh??=await handset.softwareMesh()
+  }
+  const gpu=!!canvas
+  if(!gpu&&(!tex||lastPos!==settings.pos)){
    tex=texture(input,settings.pos)
    lastPos=settings.pos
   }
-  const canvas=await render(library.get(id),width,tex,settings,ratio)
+  canvas??=await render(sc,width,tex,settings,ratio)
   if(output){
    self.postMessage({result:{png:await canvas.convertToBlob({type:'image/png'}),width:canvas.width,height:canvas.height}})
   }else{
    const result=canvas.transferToImageBitmap()
-   self.postMessage({result},[result])
+   self.postMessage({result,gpu},[result])
   }
  }catch(err){self.postMessage({error:err.message})}
 }

@@ -1,11 +1,10 @@
-import {useEffect,useRef} from 'react'
+import {useEffect} from 'react'
 
 const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI
 const wrap=degrees=>degrees-360*Math.floor((degrees+180)/360)
 
 // Everything lives on the stage so scrolling in the catalog and panels stays native.
-export function useRotation(enabled,turn){
- const stage=useRef(null)
+export function useRotation(stage,enabled,turn){
  useEffect(()=>{
   if(!enabled)return
   const node=stage.current,points=new Map()
@@ -75,6 +74,5 @@ export function useRotation(enabled,turn){
    lostpointercapture:up,wheel,gesturestart:nativeTwist,gesturechange:nativeTwist,gestureend:nativeTwist}
   for(const [name,fn] of Object.entries(events))node.addEventListener(name,fn,{passive:false})
   return ()=>{for(const [name,fn] of Object.entries(events))node.removeEventListener(name,fn)}
- },[enabled,turn])
- return stage
+ },[stage,enabled,turn])
 }

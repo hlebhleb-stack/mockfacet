@@ -2502,7 +2502,7 @@ function createEngine(): GlassEngine | null {
    * shaders take them) changed, and those whose `near` changed, which must paint what lies behind again.
    */
   const cohere = (lensOf: Map<GlassView, GlassLens | null>) => {
-    const pool: Melt[] = []
+    const groups = new Map<Element | null, Melt[]>()
     const showing = new Set<GlassView>()
     for (const v of views) {
       if (v.button !== true || !v.visible) continue
@@ -2510,18 +2510,21 @@ function createEngine(): GlassEngine | null {
       let m = lensOf.get(v)
       if (m === undefined) lensOf.set(v, (m = v.lens(false)))
       const at = measure(v, m)
-      if (at) pool.push(at)
+      if (!at) continue
+      const group = groups.get(at.group)
+      if (group) group.push(at)
+      else groups.set(at.group, [at])
     }
     shownButtons = showing
     const changed = new Set<GlassView>()
     const regrouped = new Set<GlassView>()
     const melted = new Set<GlassView>()
-    for (const a of pool) {
+    for (const pool of groups.values()) for (const a of pool) {
       const found: { b: Melt; gap: number; k: number; join: number }[] = []
       for (const b of pool) {
         // Sticky controls can overlap scrolling cards. Only join neighbours
         // in the same group and, for wrapping toolbars, on the same row.
-        if (b === a || a.group !== b.group) continue
+        if (b === a) continue
         if (a.group?.getAttribute('data-glass-group') === 'row' && Math.abs(a.sy - b.sy) >= Math.min(a.hy, b.hy)) continue
         if (a.host.contains(b.host) || b.host.contains(a.host)) continue
         const soft = cohesionSoftness(Math.min(a.rest, b.rest))
@@ -3151,7 +3154,7 @@ function createEngine(): GlassEngine | null {
       const lit = stepLight(v, dt, still)
       const flashing = stepFlash(v, dt, still)
       const glowing = lit || flashing
-      if (moving || glowing) running = busy = true
+      if (v.visible && (moving || glowing)) running = busy = true
       const melts = melting && v.button === true
       if (melts && v.visible !== shownButtons.has(v)) regroup = true
       // Its picture of the surroundings is on its way to the next (MIRROR.fade): it is drawn on

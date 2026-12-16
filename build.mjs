@@ -47,6 +47,8 @@ const scenes=data.filter(([id])=>id>=40||!process.env.PREVIEW||fs.existsSync('as
  return {id,name,preview,...describe(id),white,cut,sat:1,light:1,grip:source===38,y:source===38?.411:.5,...pose,phone:pose.integrated?null:url('assets/device'+source+'.png'),photo}
 })
 import {build} from 'esbuild'
+// One bundle for the render worker and the main-thread fallback, including offline HTML.
+const handset=await build({entryPoints:['handset.js'],bundle:true,format:'iife',globalName:'handset',minify:true,write:false,target:'es2022'})
 const worker=await build({entryPoints:['render-worker.js'],bundle:true,minify:true,write:false,target:'es2022'})
 const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl','.svg':'dataurl'},bundle:true,minify:true,write:false,jsx:'automatic',target:'es2022',legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'}})
 const out=process.env.PREVIEW?'preview.html':'MockFacet.html'
@@ -75,7 +77,7 @@ const sources=local?modelFiles:modelFiles.map(path=>'data:application/octet-stre
 const compact=records.map(sc=>baseId(sc.id)!==sc.id?{source:baseId(sc.id),id:sc.id,name:sc.name,white:sc.white,cut:sc.cut,preview:sc.preview,tags:sc.tags}:sc)
 const js='const accountConfig='+JSON.stringify(local?accounts:null)+';const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
 const favicon=local?'favicon.svg':'data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg').toString('base64')
-const template=read('layout.html').replace('/*FAVICON*/',favicon)
+const template=read('layout.html').replace('/*HANDSET*/',()=>handset.outputFiles[0].text).replace('/*FAVICON*/',favicon)
  .replace('connect-src blob:', 'connect-src blob:'+(local&&accounts?' '+accounts.url:''))
 const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')+'\n'+read('mobile.css')+'\n'+read('corners.css')).replace('/*STUDIO*/',()=>js)
 fs.writeFileSync(out+'.tmp',page+'\n<!--\n'+licenses.replaceAll('--','—')+'\n-->')

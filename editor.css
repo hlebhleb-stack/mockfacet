@@ -32,7 +32,14 @@ svg{width:18px;height:18px;stroke-width:1.75}::selection{background:white;color:
 .slider::-moz-range-track{background:transparent;border:0;box-shadow:none}
 .slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-shadow:none;border:0;width:19px;height:19px;background:#222;border-radius:50%}
 .slider::-moz-range-thumb{box-shadow:none;width:19px;height:19px;background:#222;border:none;border-radius:50%}
-.slider:focus-visible{outline:2px solid #222;outline-offset:2px}
+.adjust-range{position:relative;min-width:0;--glass-surface:#fafafa}
+.adjust-range canvas{position:absolute;pointer-events:none}
+.adjust-range .slider{background-size:100% 8px;clip-path:inset(0 round 4px)}
+.adjust-range .slider::-webkit-slider-thumb{width:33px;height:17px;border-radius:10px;background:#fff;border:1px solid #e8e8ec}
+.adjust-range .slider::-moz-range-thumb{width:33px;height:17px;border-radius:10px;background:#fff;border:1px solid #e8e8ec}
+.adjust-range canvas[data-painted]+input{opacity:0;cursor:grab}
+.adjust-range canvas[data-painted]+input:active{cursor:grabbing}
+.adjust-range:has(input:focus-visible),.slider:focus-visible{outline:2px solid #222;outline-offset:2px}
 main{
  --pad:clamp(14px,2.4vh,28px);--space:clamp(12px,1.45vw,22px);--radius:clamp(16px,1.6vw,26px);
  display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100dvh;
@@ -163,7 +170,9 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .searchbox input::placeholder{color:rgb(0 0 0/.76)}
 .searchbox input::-webkit-search-cancel-button{display:none}
 .searchbox button{width:30px;height:32px;display:grid;place-items:center;flex:none;margin-inline-end:-10px}
-.empty button{white-space:nowrap;font-size:14px;font-weight:500;letter-spacing:-.02em;border-radius:100px;padding:0 17px;height:36px;margin:3px}
+.empty button{white-space:nowrap;font-size:14px;font-weight:500;letter-spacing:-.02em;border-radius:100px;padding:0 17px;height:36px}
+.social-links a,.empty-actions button{--glass-fixed-backdrop:1}
+.empty-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
 .heart:active:not([data-glass-ready]){scale:.96}
 .upload{position:relative;display:flex;align-items:center;justify-self:end;gap:var(--glass-gap)}
 .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
@@ -194,7 +203,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  .entry:hover .open-result :is(canvas,img){transform:scale(1.025)}
 }
 .empty{margin:18vh auto 0;text-align:center;padding:0 15px}
-.empty strong{font-size:24px;font-weight:550;letter-spacing:-.04em}
+.empty strong{display:block;font-size:24px;font-weight:550;letter-spacing:-.04em}
 .empty p{margin:8px 0 18px;font-size:15px;color:#666}
 .drop,.notice{position:fixed;z-index:10}
 .categories{position:relative}
@@ -230,6 +239,10 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .render-error{position:absolute;display:flex;align-items:center;gap:12px}
 .rail[data-portrait=true] .thumb canvas{object-fit:contain;background:#f6f6f6}
 .open-result:has([data-ready=error])::after{content:"Preview unavailable";position:absolute;inset:0;display:grid;place-items:center}
+.device[data-zoomed=true] .stage{overflow:clip;border-radius:var(--radius)}
+.device.expanded .stage{border-radius:0}
+.device header .inspect{margin-left:auto}
+.device header .inspect+#expand{margin-left:8px}
 .device .stage{touch-action:none;cursor:grab;user-select:none}
 .device .stage:active{cursor:grabbing}
 .device #hero{width:100%;height:100%;object-fit:contain;cursor:inherit;background-size:24px 24px}

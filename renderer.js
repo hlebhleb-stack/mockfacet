@@ -1,4 +1,4 @@
-import {renderHandset,softwareMesh} from './handset'
+const {renderHandset,softwareMesh}=handset
 import {render,texture} from './studio'
 
 // Run one job at a time. A busy slider only needs its latest pending frame.
@@ -11,12 +11,13 @@ function workerScene(sc){
 const sent=new Set(),queue=new Map(),cache=new Map()
 const budget=12_000_000 // 48 MB of RGBA preview pixels, never cache full exports
 if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&typeof Worker!=='undefined'){
- const url=URL.createObjectURL(new Blob([renderSource],{type:'text/javascript'}))
+ const sources=handsetSources.map(src=>new URL(src,location.href).href)
+ const url=URL.createObjectURL(new Blob(['const handsetSources=',JSON.stringify(sources),';',document.getElementById('handset-engine').textContent,'\n;',renderSource],{type:'text/javascript'}))
  try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
 }
 const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
 async function paint({sc,input,width,settings,ratio,output,dynamic}){
- if(!sc.photo){
+ if(!sc.photo&&!worker){
   const result=await renderHandset(input,width,settings,output)
   if(result){result.gpu=true;return result}
   sc={...sc,mesh:await softwareMesh()}
@@ -25,7 +26,11 @@ async function paint({sc,input,width,settings,ratio,output,dynamic}){
   try{
    const source=!dynamic&&lastInput===input?null:await createImageBitmap(input)
    const result=await new Promise((resolve,reject)=>{
-    worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result)
+    worker.onmessage=({data})=>{
+     if(data.error)return reject(Error(data.error))
+     if(data.gpu)data.result.gpu=true
+     resolve(data.result)
+    }
     worker.onerror=reject
     worker.onmessageerror=reject
     worker.postMessage({id:sc.id,scene:sent.has(sc.id)?null:workerScene(sc),source,width,settings,ratio,output},source?[source]:[])
@@ -37,6 +42,7 @@ async function paint({sc,input,width,settings,ratio,output,dynamic}){
    worker.terminate()
    worker=null
    lastInput=null
+   return paint({sc,input,width,settings,ratio,output,dynamic})
   }
  }
  const c=await render(sc,width,texture(input,settings.pos),settings,ratio)

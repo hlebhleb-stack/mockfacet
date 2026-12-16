@@ -218,7 +218,9 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   filter(value);highlight(-1);grid.current.scrollTop=0
  }
  function reset(value=''){
-  filter('All');change(value);field.current.focus()
+  filter('All');change(value)
+  if(mobile)field.current.blur()
+  else field.current.focus()
  }
  function key(e){
   if(e.isComposing||e.nativeEvent.isComposing)return
@@ -318,7 +320,9 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   {!items.length&&<div className="empty">
    <strong>{emptyList?(scope==='Saved'?'No saved mockups':'No recent mockups'):'No matching mockups'}</strong>
    {(!mobile||emptyList)&&<p>{emptyList?(scope==='Saved'?'Use the heart to keep a mockup here.':'Mockups you open will appear here.'):limited?'Try searching the whole library.':'Try a device, angle or setting.'}</p>}
-   {limited?<button data-glass-host="" className="frost" onClick={()=>changeFilter('All')}><Glass/>Show all</button>:examples.map(item=><button data-glass-host="" className="frost" key={item} onClick={()=>reset(item)}><Glass/>{item}</button>)}
+   <div className="empty-actions" data-glass-group="row">
+    {limited?<button data-glass-host="" className="frost" onClick={()=>changeFilter('All')}><Glass/>Show all</button>:examples.map(item=><button data-glass-host="" className="frost" key={item} onClick={()=>reset(item)}><Glass/>{item}</button>)}
+   </div>
   </div>}
   <CatalogFooter onOpen={onNotice}/>
  </section>

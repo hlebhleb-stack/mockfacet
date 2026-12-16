@@ -8,7 +8,8 @@ import {studioMaterial,opticalWells} from './materials'
 
 // These coplanar faces need the same drawing order in both renderers.
 const glassLayers={KSynYqG:1,xTzzeAL:2,vHOOXzH:3}
-const makeCanvas=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
+const threaded=typeof document==='undefined'
+const makeCanvas=(width,height)=>threaded?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height})
 async function bytes(url){
  if(url.startsWith('data:'))return Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0)).buffer
  const response=await fetch(url)
@@ -200,7 +201,7 @@ async function create(){
   if(context.isContextLost())throw Error('3D context lost')
   const {rotation,pos,bright,glass}=settings
   for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options.Silver
-  if(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
+  if((!threaded&&(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement))||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
    const g=map.image.getContext('2d')
    g.drawImage(texture(input,pos),0,0)
    display.material.emissiveIntensity=(bright*.00955)**2.2

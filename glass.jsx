@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef} from 'react'
+import {memo,useLayoutEffect,useRef} from 'react'
 import {GlassLayer} from './vendor/liquid-glass/glass-layer'
 
 // The engine batches these invalidations into its next frame. Only visit
@@ -35,12 +35,12 @@ const skip='[data-glass-host],.filter-menu,.popup,.account-dialog'
 // Local controls move together with their backdrop. They don't need to
 // capture the sticky navigation, other cards or an entire editor on scroll.
 const backdrop='.entry,.artboard,.social-links,.empty'
-export function Glass({still=false,fixedContent=false}){
+export const Glass=memo(function Glass({still=false,fixedContent=false}){
  return <GlassLayer optics={optics} backdrop={backdrop} fixedContent={fixedContent} except={skip} blur={7} tint={.53} swell={!still} pull={false}/>
-}
+})
 
 // Keep the shader's overscan out of the scrollable area on short screens.
-export function PanelGlass(){
+export const PanelGlass=memo(function PanelGlass(){
  const surface=useRef(null)
  useLayoutEffect(()=>{
   const node=surface.current,panel=node.parentElement
@@ -52,4 +52,4 @@ export function PanelGlass(){
  return <div ref={surface} className="panel-glass" data-glass-host="" aria-hidden="true">
   <GlassLayer optics={optics} blur={17} tint={.72} swell={false} pull={false} except={skip}/>
  </div>
-}
+})
