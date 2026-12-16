@@ -75,7 +75,7 @@ export async function encodeClip({input,sc,opts,width,aspect},signal,progress,tr
     }
     const g=target.getContext('2d')
     if(transparent)g.clearRect(0,0,target.width,target.height)
-    else if(!sc.photo)paintBackdrop(g,Number(opts.background==='light'),(still?opts.time:0)+i/fps)
+    else if(!sc.photo)paintBackdrop(g,(still?opts.time:0)+i/fps,opts.background)
     g.drawImage(frame,0,0,target.width,target.height)
    }finally{if(!still)frame.close?.()}
    await encoder.add(i/fps,Math.min(1/fps,duration-i/fps))

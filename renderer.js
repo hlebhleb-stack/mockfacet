@@ -26,7 +26,7 @@ async function paint(params){
    const {width,height}=frame
    const canvas=Object.assign(document.createElement('canvas'),{width,height})
    const g=canvas.getContext('2d')
-   paintBackdrop(g,Number(settings.background==='light'),settings.time)
+   paintBackdrop(g,settings.time,settings.background)
    g.drawImage(frame,0,0)
    return {width,height,png:await new Promise(resolve=>canvas.toBlob(resolve))}
   }finally{frame.close?.()}

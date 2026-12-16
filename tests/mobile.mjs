@@ -86,7 +86,7 @@ await run(async(browser,url)=>{
  assert.equal(await page.locator('#format').count(),0)
  await page.tap('#background')
  await inspect('3D backgrounds')
- await page.tap('.background-options [data-swatch=dark]')
+ await page.tap('.background-options [data-swatch=horizon]')
  await page.tap('#save')
  await inspect('3D export menu')
  await page.tap('#save')
