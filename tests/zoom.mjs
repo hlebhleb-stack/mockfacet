@@ -1,0 +1,64 @@
+import {run} from './setup.mjs'
+import assert from 'node:assert/strict'
+import {PNG} from 'pngjs'
+import {readFile} from 'node:fs/promises'
+
+await run(async(browser,url)=>{
+ for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+  const page=await browser.newPage({viewport,reducedMotion:'reduce'})
+  await page.goto(url+'#front')
+  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+  assert.equal(await page.locator('.inspect').count(),0)
+  const slider=page.getByRole('slider',{name:'Zoom'})
+  const stage=await page.locator('.stage').boundingBox()
+  const x=stage.x+stage.width/2,y=stage.y+stage.height/2
+  await slider.click()
+  assert.ok(await slider.evaluate(input=>[input,input.parentElement].every(n=>getComputedStyle(n).outlineStyle==='none')))
+  for(const value of ['100','115','402']){
+   await slider.fill(value)
+   await page.click('.move-device')
+   await page.mouse.move(x,y)
+   await page.mouse.down()
+   await page.mouse.move(x+42,y-55)
+   await page.mouse.up()
+   const translation=()=>page.locator('#hero').evaluate(c=>c.style.translate.split(' ').map(parseFloat))
+   assert.deepEqual(await translation(),[42,-55])
+   await page.mouse.move(x,y)
+   await page.mouse.down()
+   await page.mouse.move(x-84,y+110)
+   await page.mouse.up()
+   assert.deepEqual(await translation(),[-42,55])
+   await page.click('[aria-label="Reset rotation"]')
+   assert.equal(await slider.inputValue(),value)
+   assert.equal(await page.locator('.move-device').getAttribute('aria-pressed'),'false')
+  }
+  await slider.press('End')
+  await page.waitForFunction(()=>document.querySelector('#hero').style.scale==='16')
+  // Pan the left edge of the phone into the middle of the visible frame.
+  const side=Math.min(stage.width,stage.height)
+  await page.keyboard.down('Shift')
+  for(let i=0;i<8;i++){
+   await page.mouse.move(x-side*.20,y)
+   await page.mouse.down()
+   await page.mouse.move(x+side*.20,y)
+   await page.mouse.up()
+  }
+  await page.keyboard.up('Shift')
+  await page.waitForSelector('.detail:visible')
+  const [file]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
+  const {width,height,data}=PNG.sync.read(await readFile(await file.path()))
+  assert.equal(Math.max(width,height),2880)
+  assert.ok(Math.abs(width-height*stage.width/stage.height)<5)
+  const alpha=t=>data[4*(width*(height/2)+Math.floor(width*t))+3]
+  assert.equal(alpha(.15),0)
+  assert.equal(alpha(.85),255)
+  await slider.press('Home')
+  await page.waitForSelector('main[data-zoomed=false]')
+  const [full]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
+  const png=PNG.sync.read(await readFile(await full.path()))
+  assert.equal(png.data[3],0)
+  assert.ok(png.height>png.width*1.8)
+  console.log('✓ 16×, pan, PNG and fit',width,height)
+  await page.close()
+ }
+})

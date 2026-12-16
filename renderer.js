@@ -57,7 +57,7 @@ function discard(key){
 let cachedInput
 async function pump(){
  if(active)return
- for(const kind of ['export','encode','preview','library','thumb','motion','warm']){
+ for(const kind of ['export','encode','preview','detail','library','thumb','motion','warm']){
   const job=queue.get(kind)
   if(!job)continue
   active=true
@@ -83,7 +83,7 @@ export function requestFrame(kind,sc,input,width,settings,ratio=16/9){
   cachedInput=input
  }
  const params={sc,input,width,settings,ratio,dynamic,output:kind==='export'}
- const key=dynamic||params.output?null:keyOf(params)
+ const key=dynamic||params.output||settings.view?null:keyOf(params)
  const old=queue.get(kind)
  if(old){old.resolve(null);queue.delete(kind)}
  if(cache.has(key)){

@@ -3,11 +3,11 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'rea
 import {createRoot} from 'react-dom/client'
 import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
 import {Button,BackButton,Finishes,Lighting} from './controls'
-import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
+import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
-import {useInspection} from './inspect'
+import {useInspection,maxZoom} from './inspect'
 import {useRotation} from './rotation'
 import {PolicyDialog,currentNotice} from './policies'
 import {Library,remember} from './library'
@@ -155,10 +155,30 @@ function Editor(){
  function step(dir){choose(position+dir)}
  const turn=useCallback(value=>{rotate(value);quick(true)},[])
  const stage=useRef(null)
+ const [moving,setMoving]=useState(false)
+ useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
- const [zoomed,zoom]=useInspection(inspect,stage,hero,dismiss,!!mode)
- useRotation(stage,!!mode&&!catalog&&!panel&&!zoomed,turn)
- const magnifier=inspect&&<Button className="inspect" icon={zoomed?<ZoomOut/>:<ZoomIn/>}
+ const detail=useRef(null)
+ const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode)
+ // Keep gestures immediate, then replace the scaled bitmap with a sharp render.
+ useLayoutEffect(()=>{
+  if(!frame||!previewReady||video||lightweight||catalog||!mode)return
+  const layer=detail.current
+  let stale=false
+  const timer=setTimeout(async()=>{
+   try{
+    const size=Math.min(2400,Math.ceil(Math.max(stage.current.clientWidth,stage.current.clientHeight)*devicePixelRatio))
+    const result=await requestFrame('detail',sc,input,size,{...opts,view:frame})
+    if(!stale&&result){draw(layer,result);layer.hidden=false}
+    result?.close?.()
+   }catch(error){console.warn('Detail unavailable',error)}
+  },140)
+  return ()=>{stale=true;clearTimeout(timer);layer.hidden=true}
+ },[frame,previewReady,video,lightweight,catalog,mode,sc,input,opts])
+ useRotation(stage,!!mode&&!catalog&&!panel,turn,view,pan,moving)
+ const moveButton=<Button className="move-device" icon={<Move/>} aria-label="Move device" aria-pressed={moving}
+  title={moving?'Switch to rotation':'Move device'} onClick={()=>setMoving(v=>!v)}/>
+ const magnifier=!mode&&inspect&&<Button className="inspect" icon={zoomed?<ZoomOut/>:<ZoomIn/>}
   title={zoomed?'Fit preview':'Zoom preview'} aria-label={zoomed?'Fit preview':'Zoom preview'} onClick={zoom}/>
  function update(key,value){
   adjust(s=>s[key]===value?s:{...s,[key]:value})
@@ -330,7 +350,6 @@ function Editor(){
    if(catalog)return
    if(e.key==='Escape'){
     if(panel){document.getElementById(panel)?.focus();setPanel('')}
-    else if(mode&&zoomed)zoom()
     else if(expanded)expand(false)
     else returnToGrid()
     return
@@ -357,12 +376,13 @@ function Editor(){
  async function download(){
   if(saving){controller.current?.abort();return}
   if(!canExport)return
+  const exportOpts=mode&&view.current?{...opts,view:view.current}:opts
   progress(0)
   controller.current=video?new AbortController():null
   setPanel('');clearTimeout(savedTimer.current);setDone(null);save(true)
   try{
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-   const c=video?await encodeClip(composition,controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,input,mode?0:width,opts,aspect)
+   const c=video?await encodeClip({...composition,opts:exportOpts},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,input,mode?0:width,exportOpts,aspect)
    if(!c.png&&!c.blob)throw Error()
    if(c.silent)toast('Saved without audio — unsupported audio codec')
    const a=document.createElement('a')
@@ -389,13 +409,22 @@ function Editor(){
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
      if(start&&end&&!e.touches?.length&&Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
     {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
-    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&zoomed?'Drag to pan. Scroll or pinch to zoom.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
+    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&moving?'Drag to move the phone.':mode&&zoomed?'Drag to rotate. Shift-drag or use two fingers to pan.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
+    {!!mode&&zoomed&&<canvas className="detail" hidden ref={detail} aria-hidden="true"/>}
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
    </div>
     <header>
      {!expanded&&<BackButton label="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
+    {!!mode&&!catalog&&<div className="zoom-control"
+     onPointerDownCapture={e=>e.currentTarget.dataset.pointer='true'}
+     onKeyDownCapture={e=>delete e.currentTarget.dataset.pointer}
+     onBlur={e=>delete e.currentTarget.dataset.pointer}>
+     <RangeSlider label="Zoom" min={100} max={maxZoom*100} value={Math.round((frame?.scale??1)*100)} onChange={v=>zoom(v/100)}/>
+     <output>{Number((frame?.scale??1).toFixed(2))}×</output>
+    </div>}
     {video&&<Button className="playback" disabled={saving} icon={playing?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
+    {expanded&&!!mode&&moveButton}
     {expanded&&magnifier}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
@@ -441,10 +470,10 @@ function Editor(){
   {video&&!catalog&&!expanded&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
   {!!mode&&!expanded&&<div className="orbit-tools">
    <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
-   <span className="gesture">{zoomed?'Drag to pan · Scroll to zoom':<><Rotate3d/>Drag to rotate · Scroll to tilt</>}</span>
+   <span className="gesture">{moving?'Drag to move · Click Move again to rotate':zoomed?'Drag to rotate · Shift-drag to pan':<><Rotate3d/>Drag to rotate · Scroll to tilt</>}</span>
    <div className="orbit-actions" data-glass-group="row">
-    {magnifier}
-    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{if(zoomed)zoom();quick(false);rotate(front)}}/>
+    {moveButton}
+    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);pan.current?.();quick(false);rotate(front)}}/>
    </div>
   </div>}
   {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">

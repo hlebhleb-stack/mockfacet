@@ -98,6 +98,11 @@
  main:not(.expanded) header{position:static;grid-area:1/1/2/-1;justify-content:start;gap:6px}
  main:not(.expanded) header :is(.lighting,.playback){margin:0}
  main:not(.expanded) header #expand{margin-left:auto}
+ main:not(.expanded) header .zoom-control{
+  position:absolute;grid-area:2/1/3/-1;inset:0 0 auto;margin:0;z-index:1
+ }
+ main:not(.expanded).device[data-panel=""] .artboard .stage{margin-top:calc(44px + var(--gap))}
+ main:not(.expanded)[data-panel]:not([data-panel=""]) .zoom-control{display:none}
  main:not(.expanded) .import{grid-area:1/1/2/-1;justify-self:end;margin-right:50px;gap:6px;z-index:1}
  main:not(.expanded) .artboard .stage{position:relative;inset:auto;grid-area:2/1/3/-1;min-height:0;min-width:0}
  main:not(.expanded) #hero{min-width:0;min-height:0}
@@ -160,6 +165,9 @@
   right:calc(max(8px,env(safe-area-inset-right)) + 162px)
  }
  main:not(.expanded)[data-panel=""]:has(.timeline) .artboard .stage{top:48px}
+ main:not(.expanded)[data-panel=""]:has(.timeline) .zoom-control{
+  position:absolute;top:50px;left:50%;translate:-50% 0;margin:0;width:min(246px,65%)
+ }
  main:not(.expanded)[data-panel]:not([data-panel=""]) .artboard .stage{top:48px;bottom:48px}
  main:not(.expanded) .screen-actions{gap:6px}
  main:not(.expanded) .thumb{width:70px;min-height:44px}

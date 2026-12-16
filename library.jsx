@@ -22,11 +22,12 @@ function subscribeLayout(change){
  return ()=>mobileCatalog.removeEventListener('change',change)
 }
 const examples=['In hand','Transparent','Front view']
-function CatalogFilter({value,onChange}){
+function CatalogFilter({value,onChange,open}){
  const [expanded,show]=useState(false)
  const root=useRef(),trigger=useRef(),menu=useRef()
  useLayoutEffect(()=>{
   if(!expanded)return
+  if(!open){show(false);return}
   resampleGlass(menu.current)
   menu.current.querySelector('[aria-checked=true]').focus({preventScroll:true})
   const dismiss=e=>{if(!root.current?.contains(e.target))show(false)}
@@ -36,7 +37,7 @@ function CatalogFilter({value,onChange}){
    document.removeEventListener('pointerdown',dismiss,true)
    document.removeEventListener('focusin',dismiss)
   }
- },[expanded])
+ },[expanded,open])
  function close(){
   show(false)
   trigger.current.focus({preventScroll:true})
@@ -92,7 +93,7 @@ export function remember(id){
  store('recent',[id,...readList('recent').filter(n=>cardId(n)!==cardId(id))].slice(0,24))
 }
 
-// Rasterize uploaded screens near the viewport. Release large backing stores on exit.
+// Rasterize uploaded screens near the viewport. Keep visible covers across editor visits to give the glass its backdrop immediately.
 function usePreviews(grid,open,items,input,settings,demo,missing,finish){
  const painted=useRef(new WeakMap())
  useLayoutEffect(()=>{
@@ -101,7 +102,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
    delete target.dataset.ready
    painted.current.delete(target)
   }
- },[grid,input,open])
+ },[grid,input])
  useEffect(()=>{
   if(!open)return
   let stopped=false,painting=false
@@ -186,9 +187,6 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
  // A filter can remove every preview without resizing the sticky toolbar.
  // Invalidate its sampled pixels even when no new image will fire onLoad.
  const backdropKey=items.map(({selected})=>selected.id).join(',')
- useLayoutEffect(()=>{
-  if(open)resampleGlass(grid.current.querySelector('.catalog-bar'))
- },[open,backdropKey,input])
  const demo=!uploaded&&settings.bright===100&&settings.glass===30&&settings.pos===50
  usePreviews(grid,open,items,input,settings,demo,missing,finish)
  useLayoutEffect(()=>{
@@ -202,6 +200,15 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
     previous.scrollIntoView({block:'center'})
   }
  },[open])
+ // Sample after restoring the scroll position. A hidden layer may not have
+ // re-entered the glass engine's visible set until the next paint.
+ useLayoutEffect(()=>{
+  if(!open)return
+  const bar=grid.current.querySelector('.catalog-bar')
+  resampleGlass(bar)
+  const frame=requestAnimationFrame(()=>resampleGlass(bar))
+  return ()=>cancelAnimationFrame(frame)
+ },[open,backdropKey,input])
  function toggle(sc,button){
   const saving=!saved.includes(sc.id)
   const next=saving?[sc.id,...saved]:saved.filter(id=>id!==sc.id)
@@ -272,7 +279,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
     <Glass/>
     <img draggable={false} src={mockfacet} alt="" width="32" height="32"/>
    </button>
-   {open&&<CatalogFilter value={scope} onChange={changeFilter}/>}
+   <CatalogFilter value={scope} onChange={changeFilter} open={open}/>
    <div data-glass-host="" className="frost searchbox" role="search"><Glass fixedContent/>
     <Search aria-hidden="true"/>
     <input type="search" id="search" autoComplete="off" spellCheck={false} enterKeyHint="search" ref={field}

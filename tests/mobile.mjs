@@ -30,7 +30,7 @@ await run(async(browser,url)=>{
     const catalog=!document.querySelector('.catalog').hidden
     const portrait=innerWidth<=innerHeight||innerHeight>550&&innerWidth<=999
     const targets=catalog?'.catalog-brand,.categories>.action,.filter-menu:not([inert]),.searchbox,.upload button,.empty-actions button':
-     'main .action,main .thumb,main .finishes label,main .popup:not([inert])'+(portrait&&!document.querySelector('main.expanded')?',#hero':'')
+     'main .zoom-control,main .action,main .thumb,main .finishes label,main .popup:not([inert])'+(portrait&&!document.querySelector('main.expanded')?',#hero':'')
     const visible=[...document.querySelectorAll(targets)].filter(n=>n.offsetWidth)
     const title=n=>n.id||n.getAttribute('aria-label')||n.className||n.tagName
     if(!catalog&&innerWidth<=650&&document.querySelector('main:not(.expanded) .rail>.action')?.offsetWidth)errors.push('compact strip shows arrows')

@@ -174,7 +174,9 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .heart:active:not([data-glass-ready]){scale:.96}
 .upload{position:relative;display:flex;align-items:center;justify-self:end;gap:var(--glass-gap)}
 .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
-.entry{position:relative;aspect-ratio:16/9;min-width:0;animation:reveal .36s var(--settle);border-radius:clamp(14px,1.4vw,25px)}
+.entry{position:relative;aspect-ratio:16/9;min-width:0;border-radius:clamp(14px,1.4vw,25px)}
+/* Overlapping glass must see opaque cards on the first frame after Back. */
+@media(max-width:999px){.entry{animation:reveal .36s var(--settle)}}
 .entry[data-active=true],.entry:has(.open-result:focus-visible){outline:2px solid #181818;outline-offset:3px}
 .open-result{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;overflow:hidden;background:#efefef;display:block;outline:none!important}
 .open-result canvas,.open-result img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none;-webkit-user-drag:none;transition:transform .56s var(--settle),opacity .24s}
@@ -256,8 +258,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .open-result:has([data-ready=error])::after{content:"Preview unavailable";position:absolute;inset:0;display:grid;place-items:center}
 .device[data-zoomed=true] .stage{overflow:clip;border-radius:var(--radius)}
 .device.expanded .stage{border-radius:0}
-.device header .inspect{margin-left:auto}
-.device header .inspect+#expand{margin-left:8px}
 .device .stage{touch-action:none;cursor:grab;user-select:none}
 .device .stage:active{cursor:grabbing}
 .device #hero{width:100%;height:100%;object-fit:contain;cursor:inherit;background-size:24px 24px}
@@ -471,3 +471,22 @@ header .playback+#expand{margin-left:8px}
 [data-glass-host]:is([data-glass-starting],[data-glass-ready]){
  transition-property:color,scale,opacity
 }
+
+.device header .action{flex-shrink:0}
+.zoom-control{
+ display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 246px;margin-inline:8px;
+ height:var(--control-size,40px);padding:0 12px;border-radius:16px;background:#f6f6f8e6;
+ backdrop-filter:blur(16px);font-size:12px;font-variant-numeric:tabular-nums
+}
+.zoom-control .adjust-range{flex:1}
+.zoom-control .adjust-range:has(input:focus-visible),.zoom-control .slider:focus-visible{outline:none}
+.zoom-control:not([data-pointer]):has(input:focus-visible){box-shadow:0 0 0 2px #2572cf}
+.move-device[aria-pressed=true] svg{color:white;background:#202022;border-radius:9px;padding:5px;width:28px;height:28px}
+.device header .move-device{margin-inline:8px}
+.device:has(.move-device[aria-pressed=true]) .stage{cursor:move}
+.zoom-control output{width:44px;text-align:right}
+.device .detail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.device[data-zoomed=true] .stage{background:#f6f6f6 conic-gradient(#00000006 25%,transparent 0 50%,#00000006 0 75%,transparent 0) 0 0/24px 24px}
+.device[data-zoomed=true][data-solid] .stage{background:#f3f3f3}
+.device[data-zoomed=true] #hero.transparent{background:none}
+.device .stage:has(.detail:not([hidden])) #hero{visibility:hidden}

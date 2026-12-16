@@ -1,3 +1,4 @@
+import {viewport} from './viewport.mjs'
 // The software path receives the same indexed meshes as WebGL.
 let lastTex,screen
 function pixels(tex){
@@ -150,17 +151,17 @@ function raster(tile,depth,p,mesh,tex,settings,offset){
 }
 export async function orbit(mesh,tex,width,settings,canvas){
  const p=project(mesh.vertices,settings.rotation)
- const exporting=!width||settings.cover,size=width||2880,aa=size>650?2:1,n=size*aa
+ const exporting=!width||settings.cover,size=width||2880,aa=size>650?2:1,frame=viewport(size,settings.view),n=frame.full*aa
  let left=n,right=0,top=n,bottom=0
  for(let i=0;i<p.length;i+=7){
   const x=p[i]=n*(.5+p[i]/176)-.5,y=p[i+1]=n*(.5+p[i+1]/176)-.5
   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
  }
  const pad=Math.ceil(size*.023)
- const x0=exporting?Math.floor(left/aa)-pad:0
- const y0=exporting?Math.floor(top/aa)-pad:0
- const w=x0?Math.ceil(right/aa)+pad-x0:size
- const h=y0?Math.ceil(bottom/aa)+pad-y0:size
+ const x0=settings.view?frame.left:exporting?Math.floor(left/aa)-pad:0
+ const y0=settings.view?frame.top:exporting?Math.floor(top/aa)-pad:0
+ const w=settings.view?frame.width:x0?Math.ceil(right/aa)+pad-x0:size
+ const h=settings.view?frame.height:y0?Math.ceil(bottom/aa)+pad-y0:size
  p.x0=x0*aa;p.y0=y0*aa;p.size=n
  const result=canvas(w,h),g=result.getContext('2d')
  for(let i=0;i<p.length;i+=7){p[i]-=x0*aa;p[i+1]-=y0*aa}

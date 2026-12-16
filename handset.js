@@ -1,3 +1,4 @@
+import {viewport} from './viewport.mjs'
 import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
 import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
  Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils} from 'three'
@@ -211,10 +212,13 @@ async function create(){
   const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
   pivot.rotation.set(pitch,yaw,-roll,'ZXY')
   const n=width||2880
-  if(canvas.width!==n)renderer.setSize(n,n,false)
+  const frame=viewport(n,settings.view)
+  if(canvas.width!==frame.width||canvas.height!==frame.height)renderer.setSize(frame.width,frame.height,false)
+  if(settings.view)camera.setViewOffset(frame.full,frame.full,frame.left,frame.top,frame.width,frame.height)
+  else if(camera.view?.enabled)camera.clearViewOffset()
   renderer.render(scene,camera)
-  let x=0,y=0,w=n,h=n
-  if(!width||settings.cover){
+  let x=0,y=0,w=frame.width,h=frame.height
+  if(!settings.view&&(!width||settings.cover)){
    const v=new Vector3()
    let right=0,bottom=0
    x=y=n
