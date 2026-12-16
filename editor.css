@@ -246,6 +246,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .device .stage{touch-action:none;cursor:grab;user-select:none}
 .device .stage:active{cursor:grabbing}
 .device #hero{width:100%;height:100%;object-fit:contain;cursor:inherit;background-size:24px 24px}
+.orbit-actions{display:flex;align-items:center;gap:5px}
 .orbit-tools,.gesture{display:flex;align-items:center;justify-content:center;gap:12px}
 .orbit-tools{gap:26px;min-width:0;font-size:13px;font-weight:500;letter-spacing:-.02em}
 .gesture{gap:7px;color:#565656}

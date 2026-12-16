@@ -443,8 +443,10 @@ function Editor(){
   {!!mode&&!expanded&&<div className="orbit-tools">
    <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
    <span className="gesture">{zoomed?'Drag to pan · Scroll to zoom':<><Rotate3d/>Drag to rotate · Scroll to tilt</>}</span>
-   {magnifier}
-   <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{if(zoomed)zoom();quick(false);rotate(front)}}/>
+   <div className="orbit-actions" data-glass-group="row">
+    {magnifier}
+    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{if(zoomed)zoom();quick(false);rotate(front)}}/>
+   </div>
   </div>}
   {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">
    <Button className="prev" icon={<ChevronLeft/>} title="Previous (←)" aria-label="Previous mockup" onClick={()=>step(-1)}/>
