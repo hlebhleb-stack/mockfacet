@@ -174,8 +174,10 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   if(scope==='Devices')return cards(matches.filter(s=>!s.photo))
   if(scope==='Saved')return cards(matches,savedOrder)
   if(scope==='Recent')return cards(matches,readList('recent'))
-  return cards(matches)
- },[scope,result,savedOrder,open])
+  const all=cards(matches)
+  if(!query.trim())all.sort((a,b)=>Number(b.id===42)-Number(a.id===42))
+  return all
+ },[scope,result,query,savedOrder,open])
  // An explicit lighting search starts on the matching variant until the user switches it.
  const [override,setOverride]=useState(null)
  const items=useMemo(()=>matchesByCard.map(card=>{

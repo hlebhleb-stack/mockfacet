@@ -13,6 +13,7 @@ await run(async(browser,url)=>{
  }
  await page.goto(url)
  await page.waitForSelector('.catalog-bar')
+ assert.equal(await page.locator('.entry').first().getAttribute('data-id'),'42')
  assert.equal(await page.getAttribute('#search','placeholder'),'Search')
  assert.equal(await page.locator('.model-tag').getByText('iPhone 18 Pro',{exact:true}).count(),0)
  assert.equal(await page.locator('.cutout .model-tag').textContent(),'360°')
