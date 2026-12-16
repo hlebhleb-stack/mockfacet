@@ -253,8 +253,18 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .finishes{display:flex;align-items:center}
 .finishes label{position:relative;display:grid;place-items:center;width:36px;height:40px}
 .finishes input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
-.finishes label span{width:23px;height:23px;border-radius:50%;background:var(--swatch);pointer-events:none}
-.finishes :checked+span{outline:1.5px solid #87878b;outline-offset:3px}
+.finishes label span{position:relative;width:23px;height:23px;border-radius:50%;background:var(--swatch);pointer-events:none}
+.finishes label span::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;
+ background:radial-gradient(ellipse 75% 48% at 50% 0%,#fff6,transparent);
+ box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 2px #0001,0 2px 5px #0002
+}
+.finishes :checked+span{scale:1.26}
+.finishes :checked+span::before{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .finishes label span{transition:scale .28s var(--settle)}
+ .finishes label span::before{transition:opacity .24s}
+}
 .finishes :focus-visible+span{outline:2px solid #2572cf;outline-offset:3px}
 .cutout{container-type:inline-size}
 @container (max-width:480px){
@@ -263,7 +273,8 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .cutout .finishes{position:absolute;left:clamp(7px,2.4cqw,18px);bottom:clamp(8px,2.5cqw,15px)}
 .cutout .finishes label{width:clamp(26px,8.5cqw,34px);height:40px}
 .cutout .finishes label span{width:clamp(16px,5.3cqw,21px);height:auto;aspect-ratio:1}
-.cutout .finishes :checked+span{outline-offset:2px}
+.cutout .open-result :is(canvas,img),.device #hero,.device .finish-fade{grid-area:1/1}
+.device .finish-fade{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;pointer-events:none}
 @media(max-width:540px),(pointer:coarse){
  .gesture{display:none}
  .orbit-tools{gap:16px}
@@ -329,7 +340,7 @@ header .playback+#expand{margin-left:8px}
  position:sticky;top:0;background:#fff;display:flex;align-items:center;margin:auto;
  padding:max(10px,env(safe-area-inset-top)) 0 10px;max-width:760px;font-size:14px
 }
-.policy button{display:grid;place-items:center;width:44px;height:44px;margin-left:-13px}
+.policy .back{--glass-fixed-backdrop:1;flex:none}
 .policy article{max-width:640px;margin:clamp(24px,6vh,74px) auto 0;font-size:16px;line-height:1.55;color:#393939}
 .policy h1{font-size:clamp(29px,6vw,40px);font-weight:550;letter-spacing:-.045em;line-height:1.1;outline:none;color:#141414}
 .policy time{display:block;color:#68686c;font-size:14px;margin:10px 0 32px}

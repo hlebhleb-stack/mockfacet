@@ -25,6 +25,7 @@ await run(async(browser,url)=>{
   }),'footer fits '+width)
   await footer.getByText('Cookies').tap()
   await panel.waitFor()
+  assert.equal(await panel.locator('.back[data-glass-host] > svg.lucide-chevron-left').count(),1)
   assert.ok(await panel.evaluate(node=>{
    const a=node.getBoundingClientRect(),body=node.querySelector('article')
    return a.top>=0&&a.bottom<=innerHeight+1&&body.scrollWidth===body.clientWidth

@@ -14,6 +14,7 @@ export function useInspection(enabled,stage,hero,dismiss,device){
   let scale=1,x=0,y=0,start=null,drag=null
   const limit=device?8:4
   function apply(next,dx,dy){
+   if(device)area.querySelector('.finish-fade')?.remove()
    scale=Math.min(limit,Math.max(1,next))
    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
    x=clamp(dx,Math.max(0,((device?side:canvas.clientWidth)*scale-area.clientWidth)/2))

@@ -5,6 +5,7 @@ import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-r
 import {baseId,lightingFor} from './lighting.mjs'
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
+import {fadeFinish} from './motion'
 import {requestFrame} from './renderer'
 import {CatalogFooter} from './policies'
 import {AccountButton} from './accounts'
@@ -121,6 +122,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
      if(stopped)return
      if(!c)continue
      if(!visible.has(target)||!target.isConnected)continue
+     if(color&&previous&&previous.color!==color)fadeFinish(target)
      target.width=c.width;target.height=c.height
      target.getContext('2d').drawImage(c,0,0)
      painted.current.set(target,{settings,color})
@@ -305,7 +307,11 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
       {layers.map(layer=>{
        const preview=photo?layer.preview:sceneById.get(id).covers?.[finish]
        return demo&&preview&&!missing.has(preview)?
-       <img key={layer.id} data-scene={layer.id} draggable={false} src={preview} onLoad={e=>{e.currentTarget.dataset.ready="true";previewChanged(e.currentTarget)}} onError={()=>setMissing(old=>new Set(old).add(preview))} loading={i<2?"eager":"lazy"} decoding="async" alt=""/>:
+       <img key={layer.id} data-scene={layer.id} draggable={false} src={preview} onLoad={e=>{
+        if(!photo)fadeFinish(e.currentTarget)
+        e.currentTarget.dataset.ready="true"
+        previewChanged(e.currentTarget)
+       }} onError={()=>setMissing(old=>new Set(old).add(preview))} loading={i<2?"eager":"lazy"} decoding="async" alt=""/>:
        <canvas key={layer.id} data-scene={layer.id} width="1" height="1" aria-hidden="true"/>
       })}
      </button>

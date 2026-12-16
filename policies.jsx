@@ -1,6 +1,6 @@
 import {Glass} from './glass'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {ArrowLeft} from 'lucide-react'
+import {BackButton} from './controls'
 import {GitHubLogo,XLogo} from './provider-logos'
 
 const email='glebaaagleb@gmail.com'
@@ -133,7 +133,7 @@ export function PolicyDialog({id,onOpen,onDismiss}){
  return <dialog ref={modal} className="policy" aria-labelledby="policy-title"
   onCancel={e=>{e.preventDefault();onDismiss()}}>
   <header>
-   <button aria-label="Back to catalog" onClick={onDismiss}><ArrowLeft aria-hidden="true"/></button>
+   <BackButton label="Back to catalog" onClick={onDismiss}/>
    <Links active={id} onOpen={onOpen}/>
   </header>
   <article>

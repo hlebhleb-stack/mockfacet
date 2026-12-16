@@ -1,3 +1,4 @@
+import {ChevronLeft} from 'lucide-react'
 import {lightingFor} from './lighting.mjs'
 import {Glass} from './glass'
 import {DarkSide} from './dark-side'
@@ -14,6 +15,10 @@ export function Button({icon,className='',children,...props}){
  return <button type="button" data-glass-host="" className={'frost action '+className} data-icon={icon&&!children?'only':undefined} {...props}>
   <Glass/>{icon}{children}
  </button>
+}
+
+export function BackButton({label,onClick}){
+ return <Button className="back" aria-label={label} title="Catalog" onClick={onClick} icon={<ChevronLeft aria-hidden="true"/>}/>
 }
 
 export function Slider({min,max,value,onValueChange,...props}){

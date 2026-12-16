@@ -2,7 +2,7 @@ import {Glass,PanelGlass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
-import {Button,Finishes,Lighting} from './controls'
+import {Button,BackButton,Finishes,Lighting} from './controls'
 import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
@@ -171,6 +171,7 @@ function Editor(){
  },[settings,lightweight,rotation])
  // Do not reveal pixels from the previous session when reopening a card or removing a screenshot.
  useLayoutEffect(()=>{
+  hero.current.parentElement.querySelector('.finish-fade')?.remove()
   delete hero.current.dataset.frame
   for(const c of document.querySelectorAll('.thumb canvas'))delete c.dataset.ready
  },[catalog,input])
@@ -191,7 +192,7 @@ function Editor(){
      if(mode&&lightweight&&now.lightweight&&!now.catalog&&now.sc===sc&&now.input===input&&now.finish===finish)draw(hero.current,c)
      return
     }
-    display(c,{sc,input,aspect,direction:direction.current,lightweight},draw)
+    display(c,{sc,input,aspect,direction:direction.current,lightweight,finish,rotation},draw)
     setReady(composition)
     if(!video&&!mode&&!lightweight&&!expanded&&w<=2560){
      warm=setTimeout(async()=>{
@@ -392,8 +393,7 @@ function Editor(){
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
    </div>
     <header>
-     {!expanded&&<Button aria-label="Catalog" className="back" icon={<ChevronLeft/>}
-       title="Catalog" onClick={returnToGrid}/>}
+     {!expanded&&<BackButton label="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
     {video&&<Button className="playback" disabled={saving} icon={playing?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
     {expanded&&magnifier}

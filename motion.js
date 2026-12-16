@@ -42,10 +42,44 @@ export function useRail(position,mode,expanded,catalog){
  },[position,mode,expanded,catalog])
  return strip
 }
-function snapshot(node,rect){
+function copyPixels(node){
  const copy=document.createElement('canvas')
- copy.width=node.width;copy.height=node.height
+ copy.width=node.naturalWidth||node.width
+ copy.height=node.naturalHeight||node.height
  copy.getContext('2d').drawImage(node,0,0)
+ return copy
+}
+// The cover <img> has already changed by load time. Keep its last decoded
+// pixels, while rendered canvases can be copied just before the next draw.
+const covers=new WeakMap()
+export function fadeFinish(node){
+ const image=node instanceof HTMLImageElement
+ const previous=node.parentElement.querySelector('.finish-fade')
+ if(reduced.matches||!node.animate){
+  previous?.remove()
+  covers.delete(node)
+  return
+ }
+ const copy=image?covers.get(node):copyPixels(node)
+ if(image)covers.set(node,copyPixels(node))
+ if(!copy)return
+ if(previous){
+  const ctx=copy.getContext('2d')
+  ctx.globalAlpha=Number(getComputedStyle(previous).opacity)
+  ctx.drawImage(previous,0,0,copy.width,copy.height)
+  previous.remove()
+ }
+ copy.className='finish-fade'
+ copy.dataset.ready='true'
+ copy.setAttribute('aria-hidden','true')
+ copy.style.scale=node.style.scale
+ copy.style.translate=node.style.translate
+ node.after(copy)
+ const fade=copy.animate([{opacity:1},{opacity:0}],{duration:280,easing:'cubic-bezier(.32,0,.2,1)'})
+ fade.onfinish=fade.oncancel=()=>copy.remove()
+}
+function snapshot(node,rect){
+ const copy=copyPixels(node)
  if(!rect)copy.dataset.ready="true"
  else{
   const style=getComputedStyle(node)
@@ -103,7 +137,7 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   observer.observe(el)
   return ()=>observer.disconnect()
  },[expanded,adjusting,cropped])
- return function display(frame,{sc,input,aspect,direction,lightweight},draw){
+ return function display(frame,{sc,input,aspect,direction,lightweight,finish,rotation},draw){
   const before=current.current,el=hero.current,device=!sc.photo
   const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||(!device&&before.aspect!==aspect))
   const delta=changed&&sc!==before.sc?direction*12:0
@@ -121,6 +155,9 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
     el.style.height=el.offsetHeight+"px"
    }
   }else{el.style.width="";el.style.height=""}
+  if(device&&el.dataset.frame&&!changed&&before?.rotation===rotation&&before.finish!==finish){
+   fadeFinish(el)
+  }else el.parentElement.querySelector('.finish-fade')?.remove()
   draw(el,frame)
   if(!el.dataset.frame||!before||changed){
    box.current=el.getBoundingClientRect()
@@ -137,6 +174,6 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'
   el.dataset.frame=sc.id
-  current.current={sc,input,aspect,lightweight}
+  current.current={sc,input,aspect,lightweight,finish,rotation}
  }
 }
