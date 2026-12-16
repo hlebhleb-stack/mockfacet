@@ -108,10 +108,10 @@ export function CatalogFooter({onOpen}){
   <Links onOpen={onOpen}/>
   <nav className="social-links" data-glass-group="row" aria-label="MockFacet links">
    <a data-glass-host="" href="https://github.com/hlebhleb-stack/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
-    <Glass/><GitHubLogo/>
+    <Glass shadow={false}/><GitHubLogo/>
    </a>
    <a data-glass-host="" href="https://x.com/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" title="X (Twitter)">
-    <Glass/><XLogo/>
+    <Glass shadow={false}/><XLogo/>
    </a>
   </nav>
  </footer>

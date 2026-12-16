@@ -38,6 +38,27 @@ await run(async(browser,url)=>{
  await page.tap('.categories>button')
  await page.getByRole('menuitemradio',{name:'Scenes'}).tap()
  await page.waitForSelector('.filter-menu',{state:'hidden'})
+ // The heart must sample the fading cover before transitionend, even after a reversal.
+ const card=page.locator('.entry[data-id="36"]')
+ await card.scrollIntoViewIfNeeded()
+ await card.locator('[data-scene="37"][data-ready=true]').waitFor({state:'attached'})
+ if(await card.locator('.heart[data-glass-ready]').count()){
+  const samples=await card.evaluate(async node=>{
+   const canvas=node.querySelector('.heart canvas'),g=canvas.getContext('2d')
+   const toggle=node.querySelector('.lighting'),layer=node.querySelector('[data-scene="37"]')
+   const samples=new Set()
+   const start=performance.now()
+   toggle.click()
+   while(performance.now()-start<500){
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const opacity=Number(getComputedStyle(layer).opacity)
+    if(opacity>0&&opacity<1)samples.add(g.getImageData(canvas.width/2,canvas.height/2,1,1).data[0])
+   }
+   toggle.click()
+   return samples.size
+  })
+  assert.ok(samples>=3,'heart glass should track the cover throughout the fade')
+ }
  await page.tap('.entry[data-id="38"] .lighting')
  await page.waitForSelector('#result-38[data-lighting="39"] [data-scene="38"]',{state:'hidden'})
  await page.tap('#result-38')

@@ -691,6 +691,7 @@ export function GlassLayer({
       else host.style.removeProperty('--glass-bend')
     }
     const maxScale = () => fixedContent ? 1 : 1 + (2 * MAX_GROW_PX) / Math.max(w, 1)
+    let backdropFade: Animation | null = null
     const view: GlassView = {
       canvas,
       ctx,
@@ -703,6 +704,12 @@ export function GlassLayer({
       pull: pull && swell,
       grow: 1,
       step: (dt, still) => {
+        // Follow the actual CSS opacity transition, including shortened reversals.
+        // Reuse the engine clock and stop sampling as soon as the fade settles.
+        if (backdropFade && view.visible) {
+          page.stale = view.repaint = true
+          if (backdropFade.playState !== 'running') backdropFade = null
+        }
         if (still) {
           press.x = growX.x = growY.x = press.v = growX.v = growY.v = 0
           drop.x = hasDroplet && dropletRef.current === 'apart' ? 1 : 0
@@ -720,7 +727,7 @@ export function GlassLayer({
           view.grow = 1
           if (colorT !== 1) view.dirty = true
           colorT = 1
-          return false
+          return !!backdropFade
         }
         const greeting = settle > 0
         settle = Math.max(0, settle - dt)
@@ -756,7 +763,7 @@ export function GlassLayer({
         view.grow = scale.x
         const fading = 1 - colorT > 0.004
         colorT = fading ? colorT + (1 - colorT) * Math.min(1, dt * 14) : 1
-        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (clear && live && view.visible)
+        return !!backdropFade || a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (clear && live && view.visible)
       },
       lens: (refresh) => {
         if (refresh) {
@@ -1278,7 +1285,9 @@ export function GlassLayer({
     ro.observe(host)
     // The host's owner resized it by hand and says so (see the top of this file).
     // MockFacet: an underlying canvas changed without moving this view.
-    const refresh = () => {
+    const refresh = (event: Event) => {
+      const fade = (event as CustomEvent<Animation>).detail
+      if (fade) backdropFade = fade
       page.stale = true
       view.repaint = true
       engine.wake()

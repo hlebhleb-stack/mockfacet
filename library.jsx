@@ -279,7 +279,11 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>
-  <div className="shelf" id="results" onTransitionEnd={event=>{
+  <div className="shelf" id="results" onTransitionStart={event=>{
+   if(event.nativeEvent.propertyName!=='opacity'||!event.target.hasAttribute('data-scene'))return
+   const fade=event.target.getAnimations().find(animation=>animation.transitionProperty==='opacity')
+   if(fade)previewChanged(event.target,fade)
+  }} onTransitionEnd={event=>{
    if(event.propertyName==='opacity'&&event.target.hasAttribute('data-scene'))previewChanged(event.target)
   }}>
    {items.map((card,i)=>{
