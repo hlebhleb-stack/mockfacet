@@ -4,13 +4,15 @@ import {describe} from './catalog.mjs'
 import {indexCollections} from './collections.mjs'
 import {indexCatalog} from './search.mjs'
 
-const scenes=[33,34,36,37,38,39,41,42,43,44,45,46].map(id=>({id,name:'',photo:id<40,...describe(id)}))
+const scenes=[33,34,35,36,37,38,39,41,42,43,44,45,46].map(id=>({id,name:'',photo:id<40,...describe(id)}))
 const {cardId,cards}=indexCollections(scenes)
 const search=indexCatalog(scenes)
 
 test('Lighting variants share one photo card and all six poses share one device card',()=>{
  const all=cards(scenes)
  assert.deepEqual(all.map(s=>s.id),[33,34,36,38,42])
+ assert.equal(cardId(35),34)
+ assert.equal(cards(search('dark window').items)[0].selected.id,35)
  assert.equal(cardId(37),36)
  assert.deepEqual(cards(scenes,[37,36]).map(c=>c.selected.id),[37])
  assert.equal(cards(search('dark metal').items)[0].selected.id,37)

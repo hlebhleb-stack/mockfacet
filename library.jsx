@@ -67,7 +67,7 @@ function CatalogFilter({value,onChange}){
    <PanelGlass/>
    {filters.map((name,i)=><button key={name} data-index={i} tabIndex={-1} role="menuitemradio"
     aria-checked={name===value} onClick={()=>{onChange(name);close()}}>
-    {name}{name===value&&<Check aria-hidden="true"/>}
+    {name}<Check aria-hidden="true"/>
    </button>)}
   </div>
  </div>

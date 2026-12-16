@@ -2,6 +2,7 @@
 const descriptors={
  33:'backlight silhouette shoulder dark left onehand minimal soft contrast blur indoor',
  34:'frosted glass window right onehand soft cool shoulder bright blur indoor',
+ 35:'frosted glass window right onehand soft cool shoulder dark blur indoor',
  36:'silver metal lines shadow sun diagonal flat cool minimal contrast',
  37:'silver metal lines graphite dark shadow diagonal flat cool minimal contrast',
  38:'noir blackbg dark warm shadow soft contrast onehand left shoulder indoor minimal blur',

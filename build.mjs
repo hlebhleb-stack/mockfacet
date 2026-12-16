@@ -19,9 +19,11 @@ const gripPath=tip=>trace('M330 450 '+tip+' Q426 490 422 520 C419 549 416 573 41
  'C419 592 421 605 429 609 C447 618 460 631 472 650 '+
  // Follow the palm through the display, bezel and speaker, matching its tangent below the rail.
  'C484 669 500 696 512 720 S524 747 530 757 L330 790 Z',1670)
+const windowHand=trace('M1422 320 L1368 323 C1349 322 1342 340 1332 362 C1316 396 1311 427 1319 451 C1309 466 1305 511 1290 540 C1273 579 1256 578 1236 643 C1222 685 1215 704 1194 749 L1183 790 L1440 788 Z')
 const data=[
  [33,'Backlight',.805,backlightHand],
- [34,'Frosted glass',.864,trace('M1422 320 L1368 323 C1349 322 1342 340 1332 362 C1316 396 1311 427 1319 451 C1309 466 1305 511 1290 540 C1273 579 1256 578 1236 643 C1222 685 1215 704 1194 749 L1183 790 L1440 788 Z')],
+ [34,'Frosted glass',.864,windowHand],
+ [35,'Frosted glass dark',.864,windowHand],
  [36,'Silver lines',.85],
  [37,'Silver lines dark',.85],
  [38,'Noir',.75,gripPath('Q350 428 365 425 C384 421 400 441 412 463')],

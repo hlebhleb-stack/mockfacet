@@ -178,6 +178,16 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
     const shade=1-.46*Math.exp(-v*v)-.36*Math.exp(-(((v-2.6)/1.65)**2))-.2*palm*Math.max(0,Math.min(1,v-2))
     for(let j=0;j<3;j++)d[i+j]*=sc.id===39?1.38*(.4+.6*shade):shade
    }
+   if(sc.id===35&&d[i+3]){
+    // The thumb blocks the studio strip along the side button. Follow
+    // the projected rail in pose coordinates, independent of export crop.
+    const py=(y+.5)/k+y0
+    const edge=(x+.5)/k+x0+.32*py
+    const contact=Math.max(0,Math.min(1,(py-216)/28,(318-py)/30))
+    const rim=Math.max(0,Math.min(1,(edge-740)/3.7))
+    const shade=1-contact*(.28+.58*rim*rim*(3-2*rim))
+    d[i]*=shade;d[i+1]*=shade;d[i+2]*=shade
+   }
    if(sc.id===33&&d[i+3]){
     // Attenuate the studio rim in the shadow of the palm.
     const vertical=Math.min(1,Math.max(0,((y+.5)/k+y0-211)/77))
@@ -266,6 +276,46 @@ function darkMetal(g,w,h){
  }
  g.putImageData(frame,0,0)
 }
+// Grade the window before drawing the handset so media stays at its original
+// exposure. Keep warmth in the backlit fingers and cool the frosted highlights.
+const moonlight=Float32Array.from({length:256},(_,i)=>{
+ const t=i/255
+ return 2+20*t+27*t**3+68*t**9
+})
+const reflected=Float32Array.from({length:256},(_,l)=>l*.78*(1-l/255)**1.8)
+// Fade reflected light out across neutral edges before it reaches the cool
+// window. A smooth ramp keeps color noise out of the edges of the fingers.
+const warmth=Float32Array.from({length:511},(_,i)=>{
+ const t=Math.max(0,Math.min(1,(i-252)/20))
+ return t*t*(3-2*t)
+})
+function darkWindow(g,w,h,k,left,top){
+ const frame=g.getImageData(0,0,w,h),d=frame.data
+ // A soft pool of reflected light in photo coordinates. The same tone curve
+ // spans hair, glass and skin, so fine strands and fingertip edges stay intact.
+ const horizontal=Float32Array.from({length:w},(_,x)=>{
+  const u=(left+x/k-588)/176
+  return Math.exp(-(u**6))
+ })
+ for(let y=0,i=0;y<h;y++){
+  const vertical=Math.exp(-(((top+y/k-312)/210)**6))
+  for(let x=0;x<w;x++,i+=4){
+   const r=d[i],green=d[i+1],b=d[i+2]
+   const l=(r+2*green+b+2)>>2,t=l/255
+   const area=horizontal[x]*vertical
+   const bounce=area*warmth[r-b+255]
+   // Roll off the bright window reflections along the fingernails.
+   const highlight=area*Math.max(0,(l-211)/44)
+   const light=moonlight[l]*(1-.25*highlight)+bounce*reflected[l]
+   const cool=(1-1.22*Math.max(bounce,highlight))*moonlight[l]
+   const chroma=.09+.57*bounce*(1-t)
+   d[i]=light-.20*cool+(r-l)*chroma
+   d[i+1]=light+(green-l)*chroma
+   d[i+2]=light+.16*cool+(b-l)*chroma
+  }
+ }
+ g.putImageData(frame,0,0)
+}
 export async function render(sc,width,tex,settings,ratio=16/9){
  if(!sc.photo)return orbit(sc.mesh,tex,width,settings,canvas)
  const [photo,im]=await Promise.all([load(sc.photo),sc.phone&&load(sc.phone)])
@@ -279,6 +329,7 @@ export async function render(sc,width,tex,settings,ratio=16/9){
  g.filter='saturate('+sc.sat+') brightness('+sc.light+')'
  const background=sc.id===33?backlight(photo,sc,canvas):sc.id===39?daylight(photo,canvas):photo
  g.drawImage(background,-left*k,-top*k,850*k,Math.max(h,ph*k))
+ if(sc.id===35)darkWindow(g,width,h,k,left,top)
  if(sc.id===37)darkMetal(g,width,h)
  if(sc.grip){
   // Lower the ambient exposure independently of the emissive screen.

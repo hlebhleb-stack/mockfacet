@@ -8,7 +8,7 @@ try{
  const page=await browser.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:2,reducedMotion:'reduce'})
  await page.goto(pathToFileURL(resolve('MockFacet.html')).href)
  await page.setInputFiles('#file','assets/images.jpeg')
- for(const id of [33,34,36,37,38,39,42]){
+ for(const id of [33,34,35,36,37,38,39,42]){
   const selector='canvas[data-scene="'+id+'"]'
   const canvas=page.locator(selector)
   await canvas.scrollIntoViewIfNeeded()

@@ -184,7 +184,7 @@
  .action:active:not(:disabled){scale:1;opacity:.8}
  .action>svg{transition:scale .22s var(--settle),rotate .25s var(--settle)}
  .action:active:not(:disabled)>svg,.finishes label:active span{scale:.88;transition-duration:80ms}
- .filter-menu button:active{background-color:#00000018}
+ .filter-menu button:active{opacity:.68}
  main:not(.expanded) .orbit-tools{animation:reveal .24s var(--settle)}
 }
 @media(max-width:999px),(max-aspect-ratio:1/1){

@@ -13,7 +13,7 @@ await run(async (browser,url)=>{
   const rotations=[[0,0],[32,-41],[-28,55],[-20,-65],[180,0],[69,18],[0,0,90]]
   const sizes=new Set()
   let backSize
-  for(const target of device?rotations:[33,34,36,37,38,39]){
+  for(const target of device?rotations:[33,34,35,36,37,38,39]){
    if(device){
     await page.click('[aria-label="Reset rotation"]')
     const [yaw,pitch,roll]=target
@@ -29,7 +29,7 @@ await run(async (browser,url)=>{
      await page.mouse.move(x,y);await page.mouse.down()
      await page.mouse.move(x+yaw*scale,y+pitch*scale,{steps:3});await page.mouse.up()
     }
-   }else if(target===39||target===37)await page.click('header .lighting')
+   }else if(target===35||target===39||target===37)await page.click('header .lighting')
    else await page.click('#thumb'+target)
    await page.waitForSelector('#hero[data-frame="'+(device?42:target)+'"][aria-busy=false]')
    const cases=device?[[0,'Silver']]:[[0],[1],[2],[3]]

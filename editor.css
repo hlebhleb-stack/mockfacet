@@ -230,8 +230,16 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;
  padding:0 12px;border-radius:14px;font-weight:500;letter-spacing:-.02em
 }
-.filter-menu button:is(:hover,:focus-visible){outline:none;background:#00000013}
-.filter-menu button svg{width:16px;height:16px}
+.filter-menu button:focus-visible{outline:none;text-decoration:underline;text-underline-offset:4px}
+.filter-menu button svg{
+ width:16px;height:16px;opacity:0;stroke-dasharray:24;stroke-dashoffset:24;
+ transition:opacity .13s,stroke-dashoffset .2s var(--settle)
+}
+.filter-menu [aria-checked=true] svg{opacity:1;stroke-dashoffset:0}
+@media(hover:hover) and (pointer:fine){
+ .filter-menu:has(button:hover) button:not(:hover) svg{opacity:0;stroke-dashoffset:24}
+ .filter-menu button:hover svg{opacity:1;stroke-dashoffset:0;transition-duration:.18s,.32s}
+}
 @media(prefers-reduced-motion:reduce){
  .filter-menu,.filter-menu[inert],.categories>.action svg,.action{transition:none}
 }

@@ -1,4 +1,5 @@
 const pairs=[
+ {cover:34,dark:35,light:34,key:'mockups/window-lighting'},
  {cover:36,dark:37,light:36,key:'mockups/lines-lighting'},
  {cover:38,dark:38,light:39,key:'mockups/lighting'}
 ]
