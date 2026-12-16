@@ -253,7 +253,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
  const limited=scope!=='All'&&result.items.length>0
  const emptyList=!query.trim()&&(scope==='Recent'||scope==='Saved')
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
-  <div className="catalog-bar" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
+  <div className="catalog-bar" data-glass-group="row" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
    <button type="button" data-glass-host="" className="catalog-brand frost" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
     <Glass/>
     <img draggable={false} src={mockfacet} alt="" width="32" height="32"/>
@@ -287,7 +287,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
     // Keep both lighting layers mounted so reversing a fade never clears the card.
     const pair=lightingFor(id)
     const layers=pair?[sceneById.get(id),sceneById.get(pair.dark===id?pair.light:pair.dark)]:[selected]
-    return <article data-id={id} className={'entry '+(photo?'photo':'cutout')} key={id} data-active={active===i}>
+    return <article data-glass-group="" data-id={id} className={'entry '+(photo?'photo':'cutout')} key={id} data-active={active===i}>
      <button id={'result-'+id} className="open-result" data-base={pair&&selected.id===id?true:undefined} data-lighting={pair?selected.id:undefined}
       aria-label={label} onPointerDown={e=>{press.current=[e.clientX,e.clientY]}}
       onClick={e=>{

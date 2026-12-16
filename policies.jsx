@@ -106,7 +106,7 @@ export function CatalogFooter({onOpen}){
  return <footer className="catalog-footer">
   <span>© <span className="year">{new Date().getFullYear()} </span>MockFacet</span>
   <Links onOpen={onOpen}/>
-  <nav className="social-links" aria-label="MockFacet links">
+  <nav className="social-links" data-glass-group="row" aria-label="MockFacet links">
    <a data-glass-host="" href="https://github.com/hlebhleb-stack/mockfacet" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
     <Glass/><GitHubLogo/>
    </a>

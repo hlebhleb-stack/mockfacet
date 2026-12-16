@@ -4,6 +4,37 @@ import assert from 'node:assert/strict'
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
  await page.goto(url)
+ // Align a card heart with the search edge, then bring the upper row
+ // within the shader's merge distance. Both search edges should stay intact.
+ await page.waitForSelector('.searchbox')
+ await page.evaluate(()=>document.fonts.ready)
+ const search=page.locator('.searchbox')
+ if(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))){
+  await page.waitForSelector('.searchbox[data-glass-ready]')
+  const edge=()=>search.evaluate(node=>{
+   const canvas=node.querySelector('canvas'),rect=canvas.getBoundingClientRect()
+   const box=node.getBoundingClientRect(),ctx=canvas.getContext('2d')
+   const dx=canvas.width/rect.width,dy=canvas.height/rect.height
+   return [box.top+2,box.bottom-2].map(y=>{
+    const row=ctx.getImageData((box.right-48-rect.left)*dx,(y-rect.top)*dy,24*dx,1).data
+    return row.filter((_,i)=>i%4===3).reduce((a,b)=>a+b,0)/(row.length/4)
+   })
+  })
+  const before=await edge()
+  await page.evaluate(()=>{
+   const bar=document.querySelector('.catalog-bar')
+   bar.style.rowGap='1px'
+   const bottom=document.querySelector('.searchbox').getBoundingClientRect().bottom
+   document.querySelector('.catalog').scrollTop=document.querySelector('.entry .heart').getBoundingClientRect().top-bottom+4
+  })
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))))
+  const after=await edge()
+  assert.ok(after.every((a,i)=>Math.abs(a-before[i])<10),'search must not merge with the row above or a scrolling heart')
+  await page.evaluate(()=>{
+   document.querySelector('.catalog-bar').style.rowGap=''
+   document.querySelector('.catalog').scrollTop=0
+  })
+ }
  await page.tap('.categories>button')
  await page.getByRole('menuitemradio',{name:'Scenes'}).tap()
  await page.waitForSelector('.filter-menu',{state:'hidden'})

@@ -2404,6 +2404,7 @@ function createEngine(): GlassEngine | null {
     v: GlassView
     m: GlassLens
     host: Element
+    group: Element | null
     /** Screen px per canvas px, and the lens centre on screen (the canvas's own (cx, cy)). */
     g: number
     sx: number
@@ -2448,6 +2449,7 @@ function createEngine(): GlassEngine | null {
       v,
       m,
       host,
+      group: host.closest('[data-glass-group]'),
       g,
       sx: m.screenX,
       sy: m.screenY,
@@ -2517,7 +2519,11 @@ function createEngine(): GlassEngine | null {
     for (const a of pool) {
       const found: { b: Melt; gap: number; k: number; join: number }[] = []
       for (const b of pool) {
-        if (b === a || a.host.contains(b.host) || b.host.contains(a.host)) continue
+        // Sticky controls can overlap scrolling cards. Only join neighbours
+        // in the same group and, for wrapping toolbars, on the same row.
+        if (b === a || a.group !== b.group) continue
+        if (a.group?.getAttribute('data-glass-group') === 'row' && Math.abs(a.sy - b.sy) >= Math.min(a.hy, b.hy)) continue
+        if (a.host.contains(b.host) || b.host.contains(a.host)) continue
         const soft = cohesionSoftness(Math.min(a.rest, b.rest))
         if (soft <= 0) continue
         const gap = Math.max(Math.abs(b.x - a.x) - a.hx - b.hx, Math.abs(b.y - a.y) - a.hy - b.hy)
