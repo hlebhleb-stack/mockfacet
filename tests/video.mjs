@@ -77,6 +77,21 @@ await run(async(browser,url)=>{
  await page.click('.back')
  await page.click('#result-42')
  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ // The poster is red, but we paused on blue. Inspect the first new frame
+ // before the playback loop has a chance to correct a stale poster.
+ await page.evaluate(()=>{
+  const hero=document.querySelector('#hero')
+  const observer=new MutationObserver(()=>{
+   observer.disconnect()
+   const [r,,b]=hero.getContext('2d').getImageData(hero.width/2,hero.height/2,1,1).data
+   window.keptVideoFrame=b>r+60
+  })
+  observer.observe(hero,{attributes:true,attributeFilter:['data-frame']})
+ })
+ await page.getByRole('radio',{name:'Black',exact:true}).tap()
+ await page.waitForFunction(()=>window.keptVideoFrame!==undefined)
+ assert.equal(await page.evaluate(()=>window.keptVideoFrame),true)
+ console.log('✓ finish change retains the paused frame')
  const [alpha]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.click('#save')])
  console.log(alpha.suggestedFilename())
  assert.match(alpha.suggestedFilename(),/\.webm$/)

@@ -79,6 +79,9 @@ export type GlassLens = {
      */
     material?: { frost: number; blur: number; bendCurve: number; bendDepth: number; borderAlpha: number; borderWidth: number; color?: Rgb; saturation?: number; borderShade?: number }
   }
+  /** Alpha of the glass body above a native backdrop. */
+  opacity?: number
+  overhang?: number
   /** Bevel width (design units). */
   bevel: number
   /**
@@ -978,6 +981,7 @@ uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
 uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
 uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
 uniform float uLightMix, uEdgeClear;
+uniform vec2 uMatte;
 uniform vec3 uSurface, uColor, uBorder;
 uniform float uBorderWidth, uBorderAlpha;
 // An outline (GlassLens.outline): its colour and opacity, and its width.
@@ -1377,6 +1381,15 @@ void main() {
   // one beneath draws its glass a little past the line, and the one above fades in over it, so
   // what little the two pictures differ by (each blurs its own picture of the page) does not show
   // as a line. cover: how much of the glass this canvas draws here.
+  // Swelling and bridges can extend beyond the CSS blur. Frost the
+  // outer few pixels so sharp details never peek through the moving rim.
+  float bodyAlpha = uMatte.x;
+  if (bodyAlpha < 1.0) {
+    float edgeDist = mine - max(side, 0.0);
+    float bridge = uNearCount > 0.0 ? smoothstep(-4.0 * uCssPx, 0.0, -abs(side)) : 0.0;
+    float lip = uMatte.y * smoothstep(-6.0 * uCssPx, -1.5 * uCssPx, edgeDist);
+    bodyAlpha = mix(bodyAlpha, 1.0, 0.76 * max(bridge, lip));
+  }
   float cover = 1.0;
   if (uNearCount > 0.0) {
     // (Stacked, each casts its own shadow on both sides: see stacked above.)
@@ -1385,7 +1398,12 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (float(i) >= uNearCount) break;
       float s = mine - nearD[i];
-      if (uNearPair[i].x > 0.5) cover *= step(s, fade + 2.0 * uDevicePx);
+      if (bodyAlpha < 1.0) {
+        // Crossfade the two halves without doubling the tint at their seam.
+        // Source-over gives a + b * (1 - a) for the combined alpha.
+        float weight = 1.0 - smoothstep(-fade, fade, s);
+        cover *= uNearPair[i].x > 0.5 ? weight / (1.0 - bodyAlpha * (1.0 - weight)) : weight;
+      } else if (uNearPair[i].x > 0.5) cover *= step(s, fade + 2.0 * uDevicePx);
       else cover *= smoothstep(fade, -fade, s);
     }
     if (cover <= 0.0 && !pre) {
@@ -1684,7 +1702,7 @@ void main() {
   }
   // ...and the line of a blob with its own glass, in its own shade.
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
+  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0) * bodyAlpha, mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
   outColor = fg + col * (1.0 - fg.a);
@@ -2864,6 +2882,7 @@ function createEngine(): GlassEngine | null {
       set('uAroundScale', 1)
       set('uReach', 0)
     }
+    set('uMatte', m.opacity ?? 1, m.overhang ?? 0)
     set('uTextured', r ? 1 : 0)
     set('uRefract', r?.refract ?? 0)
     set('uMag', r?.magnify ?? 0)

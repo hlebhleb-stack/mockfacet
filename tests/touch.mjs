@@ -124,7 +124,8 @@ await run(async(browser,url)=>{
  const zoomSlider=page.getByRole('slider',{name:'Zoom'})
  await zoomSlider.fill('300')
  await page.waitForSelector('main[data-zoomed=true]')
- await page.waitForFunction(()=>document.querySelector('#hero').width===2880)
+ await page.waitForSelector('.detail:visible')
+ assert.ok(await page.locator('.detail').evaluate(c=>Math.max(c.width,c.height)>=Math.min(2400,Math.max(c.clientWidth,c.clientHeight)*devicePixelRatio)-1))
  const stageBox=await page.locator('.stage').boundingBox()
  const midX=stageBox.x+stageBox.width/2,midY=stageBox.y+stageBox.height/2
  const beforeDrag=await hero.evaluate(c=>c.toDataURL())

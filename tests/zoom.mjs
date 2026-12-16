@@ -12,6 +12,14 @@ await run(async(browser,url)=>{
   const slider=page.getByRole('slider',{name:'Zoom'})
   const stage=await page.locator('.stage').boundingBox()
   const x=stage.x+stage.width/2,y=stage.y+stage.height/2
+  assert.ok(await page.locator('.zoom-control.frost').evaluate(n=>{
+   const style=getComputedStyle(n)
+   return (style.backdropFilter||style.webkitBackdropFilter).includes('blur(')
+  }))
+  if(viewport.width>1000){
+   const back=await page.locator('.back').boundingBox(),zoom=await page.locator('.zoom-control').boundingBox()
+   assert.ok(Math.abs(zoom.x-back.x-back.width-5)<.1)
+  }
   await slider.click()
   assert.ok(await slider.evaluate(input=>[input,input.parentElement].every(n=>getComputedStyle(n).outlineStyle==='none')))
   for(const value of ['100','115','402']){
@@ -21,13 +29,27 @@ await run(async(browser,url)=>{
    await page.mouse.down()
    await page.mouse.move(x+42,y-55)
    await page.mouse.up()
-   const translation=()=>page.locator('#hero').evaluate(c=>c.style.translate.split(' ').map(parseFloat))
+   const translation=()=>page.locator('#hero').evaluate(c=>{
+    const [x,y=0]=c.style.translate.split(' ').map(parseFloat)
+    return [x,y]
+   })
    assert.deepEqual(await translation(),[42,-55])
    await page.mouse.move(x,y)
    await page.mouse.down()
    await page.mouse.move(x-84,y+110)
    await page.mouse.up()
    assert.deepEqual(await translation(),[-42,55])
+   await page.mouse.move(x,y)
+   await page.mouse.down()
+   await page.mouse.move(x+39,y-30)
+   assert.deepEqual(await translation(),[0,25])
+   await page.waitForSelector('.stage[data-panning] .guides[data-center-x=true][data-center-y=false]')
+   await page.mouse.move(x+44,y-54,{steps:10})
+   await page.waitForSelector('.guides[data-center-x=true][data-center-y=true]')
+   await page.mouse.move(x+55,y-54,{steps:11})
+   assert.deepEqual(await translation(),[13,0],'small steps should leave a snapped axis')
+   await page.mouse.up()
+   assert.equal(await page.locator('.stage[data-panning]').count(),0)
    await page.click('[aria-label="Reset rotation"]')
    assert.equal(await slider.inputValue(),'100')
    assert.equal(await page.locator('.move-device').getAttribute('aria-pressed'),'false')
@@ -45,6 +67,8 @@ await run(async(browser,url)=>{
   }
   await page.keyboard.up('Shift')
   await page.waitForSelector('.detail:visible')
+  await page.click('.move-device')
+  await page.waitForSelector('.guides[data-move=true]')
   const [file]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
   const {width,height,data}=PNG.sync.read(await readFile(await file.path()))
   assert.equal(Math.max(width,height),2880)
@@ -52,6 +76,10 @@ await run(async(browser,url)=>{
   const alpha=t=>data[4*(width*(height/2)+Math.floor(width*t))+3]
   assert.equal(alpha(.15),0)
   assert.equal(alpha(.85),255)
+  await page.click('.move-device')
+  const [clean]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
+  const withoutGuides=PNG.sync.read(await readFile(await clean.path()))
+  assert.ok(data.equals(withoutGuides.data),'exported pixels should be identical with and without guides')
   await page.click('[aria-label="Reset rotation"]')
   await page.waitForSelector('main[data-zoomed=false]')
   const [full]=await Promise.all([page.waitForEvent('download'),page.click('#save')])

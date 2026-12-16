@@ -8,20 +8,31 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
  useEffect(()=>{
   if(!enabled)return
   const node=stage.current,points=new Map()
-  let center,scale,action,gesture
+  let center,scale,action,gesture,wheelEnd
+  function stopPan(){
+   clearTimeout(wheelEnd)
+   delete node.dataset.panning
+   pan.current?.end()
+  }
+  function drag(e,dx,dy){
+   if(!node.hasAttribute('data-panning'))node.dataset.panning=''
+   pan.current?.move(dx,dy,e.altKey?0:e.pointerType==='touch'?7:5)
+  }
   function tilt(delta){
    if(Number.isFinite(delta)&&delta)turn(([x,y,z])=>[x,y,wrap(z+delta)])
   }
   function down(e){
    if(e.button!==0||points.size>=2||e.target.closest('button'))return
    if(!points.size){
+    stopPan()
     const box=node.getBoundingClientRect()
     center={x:box.left+box.width/2,y:box.top+box.height/2}
     scale=210/Math.max(240,Math.min(box.width,box.height))/Math.sqrt(view.current?.scale??1)
    }
    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
    node.setPointerCapture(e.pointerId)
-   action=moving||e.shiftKey?'pan':null
+   action=moving||e.shiftKey||points.size===2&&view.current?'pan':null
+   if(action==='pan')node.dataset.panning=''
    gesture=null
   }
   function move(e){
@@ -32,8 +43,8 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
     const [a,b]=points.values()
     const anchor=from===a?b:a
     points.set(e.pointerId,next)
-    if(moving||view.current){
-     pan.current?.((next.x-from.x)/2,(next.y-from.y)/2)
+    if(action==='pan'||view.current){
+     drag(e,(next.x-from.x)/2,(next.y-from.y)/2)
      return
     }
     if(Math.hypot(anchor.x-from.x,anchor.y-from.y)>12)
@@ -51,18 +62,23 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
     action=radius*scale>61&&Math.abs(dx*x+dy*y)<.45*radius*travel?'tilt':'orbit'
    }
    points.set(e.pointerId,next)
-   if(action==='pan')pan.current?.(dx,dy)
+   if(action==='pan')drag(e,dx,dy)
    else if(action==='orbit')turn(([a,b,c])=>[a+dx*scale,b+dy*scale,c])
    else if(radius>18)tilt(wrap(angle(center,next)-angle(center,from)))
   }
   function up(e){
-   if(points.delete(e.pointerId))action=null
+   if(points.delete(e.pointerId)&&!points.size){action=null;stopPan()}
   }
   function wheel(e){
    if(e.ctrlKey||e.metaKey||gesture!==null||points.size)return
    e.preventDefault()
    const unit=e.deltaMode===1?16:e.deltaMode===2?node.clientHeight:1
-   if(moving){pan.current?.(-e.deltaX*unit,-e.deltaY*unit);return}
+   if(moving){
+    drag(e,-e.deltaX*unit,-e.deltaY*unit)
+    clearTimeout(wheelEnd)
+    wheelEnd=setTimeout(stopPan,160)
+    return
+   }
    tilt((Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX)*unit*.25)
   }
   // Safari sends a native rotation gesture for Mac trackpads. Touchscreens
@@ -79,6 +95,9 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
   const events={pointerdown:down,pointermove:move,pointerup:up,pointercancel:up,
    lostpointercapture:up,wheel,gesturestart:nativeTwist,gesturechange:nativeTwist,gestureend:nativeTwist}
   for(const [name,fn] of Object.entries(events))node.addEventListener(name,fn,{passive:false})
-  return ()=>{for(const [name,fn] of Object.entries(events))node.removeEventListener(name,fn)}
+  return ()=>{
+   stopPan()
+   for(const [name,fn] of Object.entries(events))node.removeEventListener(name,fn)
+  }
  },[stage,enabled,turn,view,pan,moving])
 }

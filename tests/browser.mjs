@@ -64,12 +64,9 @@ await run(async (browser,url)=>{
  await page.waitForSelector('[role=menuitemradio]:focus')
  const checkFrost=()=>page.evaluate(()=>[...document.querySelectorAll('.frost')].every(node=>{
   const style=getComputedStyle(node)
-  const host=node.matches('[data-glass-host]')?node:node.querySelector(':scope > .panel-glass')
-  if(!host)return false
-  if(host.matches('[data-glass-ready],[data-glass-starting]')){
-   if(node!==host&&(style.boxShadow!=='none'||style.backgroundImage!=='none'||style.backgroundColor!=='rgba(0, 0, 0, 0)'))return false
-   return !!host.querySelector(':scope > canvas[aria-hidden=true]')&&style.backdropFilter==='none'
-  }
+  if(node.querySelector(':scope > .panel-glass'))return false
+  if(node.matches('[data-glass-ready]')&&(!node.hasAttribute('data-glass-matte')||!node.querySelector(':scope > canvas[aria-hidden=true]')))return false
+  if(innerWidth<1000&&node.closest('.catalog-bar')&&!node.matches('.filter-menu'))return true
   return /^blur\(/.test(style.backdropFilter||style.webkitBackdropFilter)
  }))
  assert.ok(await checkFrost())
@@ -80,13 +77,13 @@ await run(async (browser,url)=>{
  await page.keyboard.press('Escape')
  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
  assert.ok(await page.locator('.model-tag').evaluateAll(tags=>tags.every(tag=>getComputedStyle(tag).borderTopLeftRadius==='11px')))
- // Glass must drop the old photo even if there are no new images to load.
+ // The overlay stays translucent on an empty search. The browser owns the live backdrop.
  await page.waitForSelector('#result-33 [data-ready=true]')
  await search.fill('pppp')
  await page.waitForSelector('.empty')
  await page.waitForFunction(()=>[...document.querySelectorAll('.catalog-bar :is(.action,.searchbox)[data-glass-ready] > canvas')].every(c=>{
-  const ctx=c.getContext('2d')
-  return [.3,.5,.7].every(x=>ctx.getImageData(c.width*x,c.height/2,1,1).data[0]>225)
+  const pixel=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data
+  return pixel[0]>215&&pixel[3]>=180&&pixel[3]<=188
  }),null,{timeout:3500})
  await search.fill('')
  await trigger.click();await search.click()
@@ -102,7 +99,7 @@ await run(async (browser,url)=>{
  for(const name of ['Silver','Black','Glacier','Burgundy']){
   await swatch(name).check()
   await grid()
-  const src=await page.locator('.cutout img').evaluate(async img=>{
+  const src=await page.locator('.cutout img[data-current][data-finish="'+name+'"]').evaluate(async img=>{
    await img.decode()
    if(img.naturalHeight/img.naturalWidth<2.22)throw Error('expected an angled device')
    return img.currentSrc
@@ -111,7 +108,7 @@ await run(async (browser,url)=>{
  }
  assert.equal(previews.size,4)
  await swatch('Silver').check()
- assert.equal(await page.locator('.cutout img').evaluate(image=>image.draggable),false)
+ assert.ok(await page.locator('.cutout img').evaluateAll(images=>images.length===4&&images.every(image=>!image.draggable)))
  const card=await page.locator('.cutout').boundingBox()
  await page.mouse.move(card.x+card.width/2,card.y+card.height/2)
  await page.mouse.down()
@@ -262,7 +259,8 @@ await run(async (browser,url)=>{
  assert.ok(await snapshot()===before)
  const zoomSlider=page.getByRole('slider',{name:'Zoom'})
  await zoomSlider.fill('300')
- await page.waitForFunction(()=>document.querySelector('#hero').width===2880)
+ await page.waitForSelector('.detail:visible')
+ assert.equal(await snapshot(),before,'zoom should reuse the base frame beneath the high-resolution crop')
  await page.hover('.stage')
  await page.mouse.wheel(0,-800)
  await page.waitForFunction(()=>document.querySelector('#hero').dataset.moving==='true')
@@ -271,7 +269,8 @@ await run(async (browser,url)=>{
  assert.notEqual(await snapshot(),before)
  await page.click('[aria-label="Reset rotation"]')
  assert.equal(await zoomSlider.inputValue(),'100')
- await page.waitForFunction(()=>document.querySelector('#hero').width===1360)
+ await frame(42)
+ assert.equal(await hero.evaluate(c=>c.width),1360)
  assert.equal(await snapshot(),before)
  console.log('✓ 3D drag, tilt, reset and keyboard',await hero.getAttribute('data-engine'))
  // Use a tall PNG with solid colour bands to verify that crop actually affects display pixels.

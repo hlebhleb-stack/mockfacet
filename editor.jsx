@@ -1,11 +1,11 @@
-import {Glass,PanelGlass} from './glass'
+import {Glass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
 import {Button,BackButton,Finishes,Lighting} from './controls'
 import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
-import {fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
+import {fadeFinish,fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
 import {useInspection,maxZoom} from './inspect'
 import {useRotation} from './rotation'
@@ -29,8 +29,12 @@ const front=[0,0,0]
 const orientation=id=>({41:[33,0,0],43:[-32,0,0],44:[22,-32,-30],45:[-25,-24,24],46:[8,-59,-38]})[id]||front
 const shortcut=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl V'
 function draw(target,c){
- target.width=c.width;target.height=c.height
- target.getContext('2d').drawImage(c,0,0)
+ if(target.width!==c.width)target.width=c.width
+ if(target.height!==c.height)target.height=c.height
+ const ctx=target.getContext('2d')
+ ctx.globalCompositeOperation='copy'
+ ctx.drawImage(c,0,0)
+ ctx.globalCompositeOperation='source-over'
 }
 function Adjustment({label,value,onChange,min=0,max=100}){
  return <div className="adjust"><div>{label}<output>{value}%</output></div>
@@ -88,12 +92,13 @@ function Editor(){
  // Keep a fixed camera frame while rotating. Only covers and downloads trim transparent margins.
  const setup=useMemo(()=>({...settings,finish:mode?finish:null}),[settings,mode,finish])
  const opts=useMemo(()=>({...setup,rotation:mode?rotation:null}),[setup,mode,rotation])
- const composition=useMemo(()=>({sc,input,setup,opts,width,aspect}),[sc,input,setup,opts,width,aspect])
- const previewReady=!decoding&&ready===composition
- // 3D export renders the pose at tap time. Only rotation may differ from the loaded preview.
- const canExport=previewReady||(!decoding&&!!mode&&ready?.sc===sc&&ready.input===input&&ready.setup===setup)
- const [renderFailed,failRender]=useState(false),[retry,reload]=useState(0)
  const [lightweight,quick]=useState(false)
+ // A fast gesture frame is not the final render of the same pose.
+ const composition=useMemo(()=>({sc,input,settings,opts,width,aspect,lightweight}),[sc,input,settings,opts,width,aspect,lightweight])
+ const previewReady=!decoding&&ready===composition
+ // Export renders the current pose and finish independently of the preview.
+ const canExport=previewReady||(!decoding&&!!mode&&ready?.sc===sc&&ready.input===input&&ready.settings===settings)
+ const [renderFailed,failRender]=useState(false),[retry,reload]=useState(0)
  const live=useRef()
  useLayoutEffect(()=>{live.current={catalog,sc,input,lightweight,finish}})
  const rail=useMemo(()=>{
@@ -160,21 +165,39 @@ function Editor(){
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
  const detail=useRef(null)
  const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode)
- // Keep gestures immediate, then replace the scaled bitmap with a sharp render.
+ // Keep the sharp crop visible across finish changes. Only a change of
+ // framing, pose or screen makes it unsafe to display the previous pixels.
  useLayoutEffect(()=>{
-  if(!frame||!previewReady||video||lightweight||catalog||!mode)return
+  const layer=detail.current
+  if(!layer)return
+  layer.hidden=true
+  layer.parentElement.querySelector('.finish-fade')?.remove()
+ },[frame,sc,rotation,settings,input,lightweight,catalog,mode])
+ useLayoutEffect(()=>{
+  if(!frame||video||lightweight||catalog||!mode)return
   const layer=detail.current
   let stale=false
-  const timer=setTimeout(async()=>{
+  async function sharpen(){
    try{
     const size=Math.min(2400,Math.ceil(Math.max(stage.current.clientWidth,stage.current.clientHeight)*devicePixelRatio))
     const result=await requestFrame('detail',sc,input,size,{...opts,view:frame})
-    if(!stale&&result){draw(layer,result);layer.hidden=false}
+    if(!stale&&result){
+     if(!layer.hidden&&layer.dataset.finish!==finish)fadeFinish(layer)
+     draw(layer,result)
+     layer.dataset.finish=finish
+     if(layer.hidden)layer.hidden=false
+    }
     result?.close?.()
-   }catch(error){console.warn('Detail unavailable',error)}
-  },140)
-  return ()=>{stale=true;clearTimeout(timer);layer.hidden=true}
- },[frame,previewReady,video,lightweight,catalog,mode,sc,input,opts])
+   }catch(error){
+    if(!stale)layer.hidden=true
+    console.warn('Detail unavailable',error)
+   }
+  }
+  let timer
+  if(layer.hidden)timer=setTimeout(sharpen,140)
+  else sharpen()
+  return ()=>{stale=true;clearTimeout(timer)}
+ },[frame,video,lightweight,catalog,mode,sc,input,opts])
  useRotation(stage,!!mode&&!catalog&&!panel,turn,view,pan,moving)
  const moveButton=<Button className="move-device" icon={<Move/>} aria-label="Move device" aria-pressed={moving}
   title={moving?'Switch to rotation':'Move device'} onClick={()=>setMoving(v=>!v)}/>
@@ -199,11 +222,14 @@ function Editor(){
   if(catalog)return
   failRender(false)
   let stale=false,warm
-  const w=mode?(lightweight?520:zoomed?2880:expanded?1920:1360):
+  // Keep the current video frame when changing the case, even while paused.
+  const liveVideo=mode&&video?.readyState>=2?video:null
+  const w=mode?(lightweight?520:liveVideo?(zoomed?1440:720):expanded?1920:1360):
     lightweight?(aspect<=1?540:1120):aspect<=1?1080:Math.min(width,touchScreen.matches&&!expanded?1440:Math.max(1920,Math.round(window.innerWidth*devicePixelRatio/16)*16))
   async function preview(){
+   let c
    try{
-    const c=await requestFrame('preview',sc,input,w,opts,aspect)
+    c=await requestFrame('preview',sc,liveVideo||input,w,opts,aspect)
     if(!c)return
     if(stale){
      // A continuous gesture can outpace the worker. Present intermediate frames
@@ -230,10 +256,11 @@ function Editor(){
      },320)
     }
    }catch(e){if(!stale){console.error(e);setReady(null);failRender(true)}}
+   finally{if(liveVideo)c?.close?.()}
   }
   preview()
   return ()=>{stale=true;clearTimeout(warm)}
- },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry,mode&&zoomed])
+ },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry,mode&&!!video&&zoomed])
  useEffect(()=>{
   if(catalog||mode||lightweight)return
   let stale=false
@@ -411,15 +438,18 @@ function Editor(){
     {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
     <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&moving?'Drag to move the phone.':mode&&zoomed?'Drag to rotate. Shift-drag or use two fingers to pan.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
     {!!mode&&zoomed&&<canvas className="detail" hidden ref={detail} aria-hidden="true"/>}
+    {!!mode&&!panel&&!renderFailed&&<div className="guides" aria-hidden="true" data-move={moving}
+     data-center-x={!frame?.x} data-center-y={!frame?.y}/>}
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
    </div>
-    <header>
+    <header data-glass-group="row">
      {!expanded&&<BackButton label="Catalog" onClick={returnToGrid}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
-    {!!mode&&!catalog&&<div className="zoom-control"
+    {!!mode&&!catalog&&<div className="frost zoom-control" data-glass-host=""
      onPointerDownCapture={e=>e.currentTarget.dataset.pointer='true'}
      onKeyDownCapture={e=>delete e.currentTarget.dataset.pointer}
      onBlur={e=>delete e.currentTarget.dataset.pointer}>
+     <Glass fixedContent/>
      <RangeSlider label="Zoom" min={100} max={maxZoom*100} value={Math.round((frame?.scale??1)*100)} onChange={v=>zoom(v/100)}/>
      <output>{Number((frame?.scale??1).toFixed(2))}×</output>
     </div>}
@@ -429,7 +459,7 @@ function Editor(){
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
     </header>
     <footer hidden={expanded}>
-     <div className="screen-actions">
+     <div className="screen-actions" data-glass-group="row">
    <div className="import">
     <Button id="pick" aria-label={input===demo?'Add screenshot or video':video?'Replace video':'Replace screenshot'} onClick={()=>picker.current.click()} title={'Drop a screenshot or video, or paste with '+shortcut}>
       {input===demo?<Plus className="mobile-icon"/>:<RefreshCw className="mobile-icon"/>}
@@ -453,7 +483,6 @@ function Editor(){
      {mode?(alpha?'Transparent':'Light gray'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
     </Button>}
     {sizePanel&&(!mode||video)&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
-     <PanelGlass/>
      {mode?<div className="video-formats">
       {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('');document.getElementById('format').focus()}}>
        <span>{label}</span><small>{i?'MP4':'WebM'}</small><Check/></button>)}
@@ -470,7 +499,11 @@ function Editor(){
   {video&&!catalog&&!expanded&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
   {!!mode&&!expanded&&<div className="orbit-tools">
    <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
-   <span className="gesture">{moving?'Drag to move · Click Move again to rotate':zoomed?'Drag to rotate · Shift-drag to pan':<><Rotate3d/>Drag to rotate · Scroll to tilt</>}</span>
+   <span className="gesture">
+    <span aria-hidden={moving||zoomed}><Rotate3d/>Drag to rotate · Scroll to tilt</span>
+    <span aria-hidden={moving||!zoomed}><Rotate3d/>Drag to rotate · Shift-drag to pan</span>
+    <span aria-hidden={!moving}><Move/>Drag to move · Click Move again to rotate</span>
+   </span>
    <div className="orbit-actions" data-glass-group="row">
     {moveButton}
     <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);zoom(1);quick(false);rotate(front)}}/>

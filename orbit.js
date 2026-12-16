@@ -58,7 +58,24 @@ function finish(kind,nx,ny,nz,x,y){
   default:return 5+light*16+grazing*12
  }
 }
-function raster(tile,depth,p,mesh,tex,settings,offset){
+// One material buffer for the fitted phone and one for the inspection crop.
+// The texture owns both, so a new upload can't reuse an old screen. Only
+// still previews use this path. PNGs and video always shade at full precision.
+const surfaces=new WeakMap()
+function recolor(samples,data,tint){
+ const grainScale=(10+15*tint[1])/253
+ for(let i=0;i<samples.length;i+=4){
+  const tag=samples[i+3]
+  if(tag===0||tag===255)continue
+  const base=(samples[i]*16+(samples[i+1]>>4))/4
+  const light=((samples[i+1]&15)*256+samples[i+2])/8+(tag-127.5)*grainScale
+  data[i]=base*tint[0]+light
+  data[i+1]=base*tint[1]+light
+  data[i+2]=base*tint[2]+light
+  data[i+3]=255
+ }
+}
+function raster(tile,depth,p,mesh,tex,settings,offset,materials){
  const {width,height,data}=tile,src=pixels(tex),{vertices,indices,colors,flash}=mesh
  const tint=colors[settings.finish]??colors.Silver
  const end=offset+height,brightness=settings.bright/100
@@ -139,6 +156,17 @@ function raster(tile,depth,p,mesh,tex,settings,offset){
       const grain=((hash&65535)/65535-.5)*(10+15*tint[1])
       const r=Math.min((px-21.54)**2+(Math.abs(py+51)-9.615)**2,(px-3.43)**2+(py+51)**2)
       const shadow=kind===2&&pz<11.6&&r<205?.64+.36*Math.min(1,Math.max(0,(r-68)/95)):1
+      if(materials){
+       // Before antialiasing, alpha is either 0 or 255. Use 1…254 for
+       // grain and the RGB bytes for two 12-bit lighting coefficients.
+       const base=Math.round(value*(1-sy*.24)*shadow*4)
+       const specular=Math.round((light+Math.max(0,value-191)*.44)*shadow*8)
+       data[i]=base>>4
+       data[i+1]=((base&15)<<4)|(specular>>8)
+       data[i+2]=specular&255
+       data[i+3]=1+(hash&65535)*253/65535
+       continue
+      }
       for(let ch=0;ch<3;ch++){
        const base=value*tint[ch]*(1-sy*.24)
        data[i+ch]=(base+light+Math.max(0,value-191)*.44)*shadow+grain
@@ -150,29 +178,50 @@ function raster(tile,depth,p,mesh,tex,settings,offset){
  }
 }
 export async function orbit(mesh,tex,width,settings,canvas){
- const p=project(mesh.vertices,settings.rotation)
- const exporting=!width||settings.cover,size=width||2880,aa=size>650?2:1,frame=viewport(size,settings.view),n=frame.full*aa
+ const exporting=!width||settings.cover,size=width||2880
+ // Large software previews already target display pixels. Reserve the 4×
+ // sample cost for exports and small covers, including transparent video.
+ const aa=size>650&&(exporting||size<1360)?2:1
+ const frame=viewport(size,settings.view),n=frame.full*aa
+ const slot=settings.view?'detail':'base'
+ const key=[width,settings.cover,settings.rotation,settings.bright,settings.glass,settings.pos,
+  frame.width,frame.height,frame.left,frame.top,frame.full].join('/')
+ const cache=settings.cacheFinish&&surfaces.get(tex)
+ const hit=cache?.[slot]?.key===key?cache[slot]:null
+ const p=hit?null:project(mesh.vertices,settings.rotation)
  let left=n,right=0,top=n,bottom=0
- for(let i=0;i<p.length;i+=7){
+ for(let i=0;p&&i<p.length;i+=7){
   const x=p[i]=n*(.5+p[i]/176)-.5,y=p[i+1]=n*(.5+p[i+1]/176)-.5
   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
  }
  const pad=Math.ceil(size*.023)
  const x0=settings.view?frame.left:exporting?Math.floor(left/aa)-pad:0
  const y0=settings.view?frame.top:exporting?Math.floor(top/aa)-pad:0
- const w=settings.view?frame.width:x0?Math.ceil(right/aa)+pad-x0:size
- const h=settings.view?frame.height:y0?Math.ceil(bottom/aa)+pad-y0:size
- p.x0=x0*aa;p.y0=y0*aa;p.size=n
+ const w=hit?.w??(settings.view?frame.width:x0?Math.ceil(right/aa)+pad-x0:size)
+ const h=hit?.h??(settings.view?frame.height:y0?Math.ceil(bottom/aa)+pad-y0:size)
+ if(p){
+  p.x0=x0*aa;p.y0=y0*aa;p.size=n
+  for(let i=0;i<p.length;i+=7){p[i]-=x0*aa;p[i+1]-=y0*aa}
+ }
  const result=canvas(w,h),g=result.getContext('2d')
- for(let i=0;i<p.length;i+=7){p[i]-=x0*aa;p[i+1]-=y0*aa}
  // Supersample in horizontal strips to cap depth-buffer and canvas memory.
  const rows=Math.min(512,h),strip=canvas(w*aa,rows*aa),ctx=strip.getContext('2d')
- const tile=ctx.createImageData(strip.width,strip.height),depth=new Float32Array(strip.width*strip.height)
+ const tile=ctx.createImageData(strip.width,strip.height),depth=hit?null:new Float32Array(strip.width*strip.height)
+ const samples=w*h*aa*aa
+ const materials=hit?.materials??(settings.cacheFinish&&samples<=6000000?new Uint8ClampedArray(samples*4):null)
  for(let row=0;row<h;row+=rows){
-  tile.data.fill(0);depth.fill(0)
-  raster(tile,depth,p,mesh,tex,settings,row*aa)
+  const start=row*w*aa*aa*4
+  const part=materials?.subarray(start,start+tile.data.length)
+  if(hit)tile.data.set(part)
+  else{
+   tile.data.fill(0);depth.fill(0)
+   raster(tile,depth,p,mesh,tex,settings,row*aa,!!materials)
+   if(part)part.set(tile.data.subarray(0,part.length))
+  }
+  if(part)recolor(part,tile.data,mesh.colors[settings.finish]??mesh.colors.Silver)
   ctx.putImageData(tile,0,0)
   g.drawImage(strip,0,row,w,rows)
  }
+ if(materials&&!hit)surfaces.set(tex,{...cache,[slot]:{key,w,h,materials}})
  return result
 }

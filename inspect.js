@@ -11,16 +11,20 @@ export function useInspection(enabled,stage,hero,dismiss,device){
  useLayoutEffect(()=>{
   if(!enabled)return
   const area=stage.current,canvas=hero.current
-  let scale=1,x=0,y=0,start=null
+  let scale=1,x=0,y=0,start=null,rawX=0,rawY=0
   const limit=device?maxZoom:4
-  function apply(next,dx,dy){
-   if(device)area.querySelector('.finish-fade')?.remove()
+  function apply(next,dx,dy,snap=0){
    scale=Math.min(limit,Math.max(1,next))
    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
    // A transparent device can move over empty space even when it fits the stage.
    const reach=side*scale*.45
-   x=clamp(dx,device?reach:Math.max(0,(canvas.clientWidth*scale-area.clientWidth)/2))
-   y=clamp(dy,device?reach:Math.max(0,(canvas.clientHeight*scale-area.clientHeight)/2))
+   // Keep the unsnapped position so a slow drag can leave either guide.
+   rawX=clamp(dx,device?reach:Math.max(0,(canvas.clientWidth*scale-area.clientWidth)/2))
+   rawY=clamp(dy,device?reach:Math.max(0,(canvas.clientHeight*scale-area.clientHeight)/2))
+   const nextX=Math.abs(rawX)<=snap?0:rawX,nextY=Math.abs(rawY)<=snap?0:rawY
+   if(snap&&nextX===x&&nextY===y)return
+   if(device)area.querySelector('.finish-fade')?.remove()
+   x=nextX;y=nextY
    const framed=scale>1||!!(x||y)
    canvas.style.translate=framed?x+'px '+y+'px':''
    canvas.style.scale=scale===1?'':String(scale)
@@ -35,7 +39,10 @@ export function useInspection(enabled,stage,hero,dismiss,device){
    if(next===1)apply(1,0,0)
    else apply(next,x*next/scale,y*next/scale)
   }
-  pan.current=(dx,dy)=>apply(scale,x+dx,y+dy)
+  pan.current={
+   move:(dx,dy,snap)=>apply(scale,rawX+dx,rawY+dy,snap),
+   end:()=>{rawX=x;rawY=y}
+  }
   function read(points){
    const [a,b=a]=points,box=area.getBoundingClientRect()
    return {x:(a.clientX+b.clientX-box.left-box.right)/2,

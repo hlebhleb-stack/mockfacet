@@ -89,4 +89,6 @@
 .frost:is(.popup,.filter-menu){
  clip-path:none;border-radius:var(--curve);corner-shape:superellipse(1.38)
 }
-.frost:has(>.panel-glass){isolation:isolate}
+/* Match the native blur to the animated lens's circular corner arcs.
+   A superellipse extends beyond the lens, exposing the blurred backdrop. */
+.frost[data-glass-matte]{corner-shape:round}

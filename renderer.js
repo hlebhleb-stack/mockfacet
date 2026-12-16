@@ -9,6 +9,7 @@ function workerScene(sc){
  return {...sc,phone:sc.phone&&new URL(sc.phone,location.href).href,photo:sc.photo&&new URL(sc.photo,location.href).href}
 }
 const sent=new Set(),queue=new Map(),cache=new Map()
+const stillTextures=new WeakMap()
 const budget=12_000_000 // 48 MB of RGBA preview pixels, never cache full exports
 if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&typeof Worker!=='undefined'){
  const sources=handsetSources.map(src=>new URL(src,location.href).href)
@@ -45,7 +46,11 @@ async function paint({sc,input,width,settings,ratio,output,dynamic}){
    return paint({sc,input,width,settings,ratio,output,dynamic})
   }
  }
- const c=await render(sc,width,texture(input,settings.pos),settings,ratio)
+ // Keep the same texture identity as the worker for offline software rendering.
+ const cached=settings.cacheFinish&&stillTextures.get(input)
+ const tex=cached&&cached.pos===settings.pos?cached.tex:texture(input,settings.pos)
+ if(settings.cacheFinish&&cached?.tex!==tex)stillTextures.set(input,{pos:settings.pos,tex})
+ const c=await render(sc,width,tex,settings,ratio)
  return output?{png:await new Promise(resolve=>c.toBlob(resolve,'image/png')),width:c.width,height:c.height}:c
 }
 function discard(key){
@@ -77,11 +82,12 @@ async function pump(){
  }
 }
 export function requestFrame(kind,sc,input,width,settings,ratio=16/9){
- const dynamic=kind==='motion'||kind==='encode'
+ const dynamic=kind==='motion'||kind==='encode'||(kind==='preview'&&input instanceof HTMLVideoElement)
  if(!dynamic&&input!==cachedInput){
   for(const key of cache.keys())discard(key)
   cachedInput=input
  }
+ if(!dynamic&&!sc.photo&&!input.clip&&width>520&&['preview','detail','library'].includes(kind))settings={...settings,cacheFinish:true}
  const params={sc,input,width,settings,ratio,dynamic,output:kind==='export'}
  const key=dynamic||params.output||settings.view?null:keyOf(params)
  const old=queue.get(kind)

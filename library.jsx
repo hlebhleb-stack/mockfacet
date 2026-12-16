@@ -1,11 +1,11 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
-import {Glass,PanelGlass,previewChanged,resampleGlass} from './glass'
+import {Glass} from './glass'
 import {Button,Finishes,Lighting} from './controls'
 import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-react'
 import {baseId,lightingFor} from './lighting.mjs'
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
-import {fadeFinish,fillHeart} from './motion'
+import {fadeFinish,fillHeart,showCover} from './motion'
 import {requestFrame} from './renderer'
 import {CatalogFooter} from './policies'
 import {AccountButton} from './accounts'
@@ -28,7 +28,6 @@ function CatalogFilter({value,onChange,open}){
  useLayoutEffect(()=>{
   if(!expanded)return
   if(!open){show(false);return}
-  resampleGlass(menu.current)
   menu.current.querySelector('[aria-checked=true]').focus({preventScroll:true})
   const dismiss=e=>{if(!root.current?.contains(e.target))show(false)}
   document.addEventListener('pointerdown',dismiss,true)
@@ -65,7 +64,6 @@ function CatalogFilter({value,onChange,open}){
   </Button>
   <div ref={menu} className="frost filter-menu" inert={!expanded} role="menu" id="catalog-filters"
    aria-label="Filter mockups" onKeyDown={key}>
-   <PanelGlass/>
    {filters.map((name,i)=><button key={name} data-index={i} tabIndex={-1} role="menuitemradio"
     aria-checked={name===value} onClick={()=>{onChange(name);close()}}>
     {name}<Check aria-hidden="true"/>
@@ -93,7 +91,21 @@ export function remember(id){
  store('recent',[id,...readList('recent').filter(n=>cardId(n)!==cardId(id))].slice(0,24))
 }
 
-// Rasterize uploaded screens near the viewport. Keep visible covers across editor visits to give the glass its backdrop immediately.
+function DeviceCover({covers,finish,id,onError}){
+ const current=useRef(null)
+ useLayoutEffect(()=>showCover(current.current),[finish])
+ return <span className="cover-stack">
+  {Object.entries(covers).map(([name,src])=>
+   <img key={name} data-finish={name} data-scene={name===finish?id:undefined} ref={name===finish?current:null}
+    src={src} draggable={false} decoding="async" alt="" onError={()=>onError(src)}
+    onLoad={e=>{
+     e.currentTarget.dataset.ready='true'
+     if(e.currentTarget===current.current)showCover(current.current)
+    }}/>)}
+ </span>
+}
+
+// Rasterize uploaded screens near the viewport.
 function usePreviews(grid,open,items,input,settings,demo,missing,finish){
  const painted=useRef(new WeakMap())
  useLayoutEffect(()=>{
@@ -128,7 +140,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
      target.getContext('2d').drawImage(c,0,0)
      painted.current.set(target,{settings,color})
      if(color)target.dataset.finish=color
-     target.dataset.ready='true';previewChanged(target)
+     target.dataset.ready='true'
     }catch{if(!stopped&&visible.has(target))target.dataset.ready='error'}
    }
    painting=false
@@ -186,9 +198,6 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   const id=override?.[card.id]===result||exact.length!==1?lighting[card.id]:exact[0].id
   return {...card,selected:sceneById.get(id)}
  }),[matchesByCard,result,lighting,override])
- // A filter can remove every preview without resizing the sticky toolbar.
- // Invalidate its sampled pixels even when no new image will fire onLoad.
- const backdropKey=items.map(({selected})=>selected.id).join(',')
  const demo=!uploaded&&settings.bright===100&&settings.glass===30&&settings.pos===50
  usePreviews(grid,open,items,input,settings,demo,missing,finish)
  useLayoutEffect(()=>{
@@ -202,15 +211,6 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
     previous.scrollIntoView({block:'center'})
   }
  },[open])
- // Sample after restoring the scroll position. A hidden layer may not have
- // re-entered the glass engine's visible set until the next paint.
- useLayoutEffect(()=>{
-  if(!open)return
-  const bar=grid.current.querySelector('.catalog-bar')
-  resampleGlass(bar)
-  const frame=requestAnimationFrame(()=>resampleGlass(bar))
-  return ()=>cancelAnimationFrame(frame)
- },[open,backdropKey,input])
  function toggle(sc,button){
   const saving=!saved.includes(sc.id)
   const next=saving?[sc.id,...saved]:saved.filter(id=>id!==sc.id)
@@ -300,13 +300,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>
-  <div className="shelf" id="results" onTransitionStart={event=>{
-   if(event.nativeEvent.propertyName!=='opacity'||!event.target.hasAttribute('data-scene'))return
-   const fade=event.target.getAnimations().find(animation=>animation.transitionProperty==='opacity')
-   if(fade)previewChanged(event.target,fade)
-  }} onTransitionEnd={event=>{
-   if(event.propertyName==='opacity'&&event.target.hasAttribute('data-scene'))previewChanged(event.target)
-  }}>
+  <div className="shelf" id="results">
    {items.map((card,i)=>{
     const {id,selected,photo}=card
     const name=photo?selected.name:selected.device
@@ -324,12 +318,13 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
        select(card)
       }}>
       {layers.map(layer=>{
+       if(!open&&!photo&&demo)return null
        const preview=photo?layer.preview:sceneById.get(id).covers?.[finish]
+       if(!photo&&demo&&preview&&!missing.has(preview))return <DeviceCover key={layer.id} id={layer.id}
+        covers={sceneById.get(id).covers} finish={finish} onError={src=>setMissing(old=>new Set(old).add(src))}/>
        return demo&&preview&&!missing.has(preview)?
        <img key={layer.id} data-scene={layer.id} draggable={false} src={preview} onLoad={e=>{
-        if(!photo)fadeFinish(e.currentTarget)
         e.currentTarget.dataset.ready="true"
-        previewChanged(e.currentTarget)
        }} onError={()=>setMissing(old=>new Set(old).add(preview))} loading={i<2?"eager":"lazy"} decoding="async" alt=""/>:
        <canvas key={layer.id} data-scene={layer.id} width="1" height="1" aria-hidden="true"/>
       })}

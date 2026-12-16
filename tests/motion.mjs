@@ -52,7 +52,7 @@ await run(async(browser,url)=>{
  await page.tap('.categories>button')
  await page.getByRole('menuitemradio',{name:'Scenes'}).tap()
  await page.waitForSelector('.filter-menu',{state:'hidden'})
- // The heart must sample the fading cover before transitionend, even after a reversal.
+ // Only the cover transitions. The lens stays translucent over native blur.
  const card=page.locator('.entry[data-id="36"]')
  await card.scrollIntoViewIfNeeded()
  await card.locator('[data-scene="37"][data-ready=true]').waitFor({state:'attached'})
@@ -61,17 +61,19 @@ await run(async(browser,url)=>{
    const canvas=node.querySelector('.heart canvas'),g=canvas.getContext('2d')
    const toggle=node.querySelector('.lighting'),layer=node.querySelector('[data-scene="37"]')
    const samples=new Set()
+   const style=getComputedStyle(node.querySelector('.heart'))
+   if(!(style.backdropFilter||style.webkitBackdropFilter).includes('blur('))return false
    const start=performance.now()
    toggle.click()
    while(performance.now()-start<500){
     await new Promise(resolve=>requestAnimationFrame(resolve))
     const opacity=Number(getComputedStyle(layer).opacity)
-    if(opacity>0&&opacity<1)samples.add(g.getImageData(canvas.width/2,canvas.height/2,1,1).data[0])
+    if(opacity>0&&opacity<1)samples.add(g.getImageData(canvas.width/2,canvas.height/2,1,1).data[3])
    }
    toggle.click()
-   return samples.size
+   return samples.size===1&&[...samples][0]>=180&&[...samples][0]<=188
   })
-  assert.ok(samples>=3,'heart glass should track the cover throughout the fade')
+  assert.ok(samples,'heart lens should retain a stable matte tint throughout the fade')
  }
  await page.tap('.entry[data-id="38"] .lighting')
  await page.waitForSelector('#result-38[data-lighting="39"] [data-scene="38"]',{state:'hidden'})
@@ -80,7 +82,7 @@ await run(async(browser,url)=>{
  await ready(39)
  for(const [trigger,panel] of [['#adjust','.controls'],['#format','.sizes']]){
   await page.tap(trigger)
-  if(panel==='.controls')assert.ok(await page.locator(panel).evaluate(node=>{
+  assert.ok(await page.locator(panel).evaluate(node=>{
    const style=getComputedStyle(node)
    return (style.backdropFilter||style.webkitBackdropFilter).includes('blur(')&&!node.querySelector('.panel-glass')
   }))
@@ -119,8 +121,21 @@ await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  await page.goto(url)
  await page.locator('.cutout').scrollIntoViewIfNeeded()
- await page.waitForSelector('.cutout img[data-ready=true]')
+ await page.waitForSelector('.cutout img[data-current][data-ready=true]')
+ const layers=await page.locator('.cover-stack img').elementHandles()
+ assert.equal(layers.length,4)
+ await Promise.all(layers.map(img=>img.evaluate(n=>n.decode())))
  const color=name=>page.getByRole('radio',{name,exact:true}).tap()
+ const checkSwatches=async selector=>{
+  const swatches=await page.locator(selector+' .finishes input+span').evaluateAll(nodes=>nodes.map(node=>{
+   const style=getComputedStyle(node)
+   return {gloss:style.backgroundImage,scale:Number(style.scale)}
+  }))
+  assert.equal(swatches.length,4)
+  assert.ok(swatches.every(s=>s.gloss.includes('radial-gradient')))
+  assert.equal(swatches.filter(s=>s.scale>1).length,1)
+ }
+ await checkSwatches('.cutout')
  const fade=async selector=>{
   await page.waitForFunction(selector=>{
    const node=document.querySelector(selector+' .finish-fade')
@@ -131,21 +146,46 @@ await run(async(browser,url)=>{
   assert.equal(await page.locator(selector+' .finish-fade').count(),1)
  }
  await color('Black')
- await fade('.cutout')
+ await page.waitForFunction(()=>{
+  const opacity=Number(getComputedStyle(document.querySelector('.cover-stack [data-finish=Black]')).opacity)
+  return opacity>0&&opacity<1
+ })
  const swatch=page.locator('.cutout input:checked+span')
  await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.cutout input:checked+span')).scale)>1.1)
  assert.equal(await swatch.locator('svg').count(),0)
  assert.equal(await swatch.evaluate(n=>getComputedStyle(n).outlineStyle),'none')
  await color('Glacier')
  await color('Burgundy')
- await page.waitForSelector('.finish-fade',{state:'detached'})
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.cover-stack [data-finish=Burgundy]')).opacity==='1')
+ for(const layer of layers)assert.ok(await layer.evaluate(n=>n.isConnected))
+ assert.equal(await page.locator('.cutout canvas.finish-fade').count(),0)
  await page.tap('#result-42')
  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ await checkSwatches('main')
  await color('Silver')
  await fade('.stage')
+ assert.equal(await page.locator('.catalog .finish-fade').count(),0)
  await color('Black')
  await page.waitForSelector('#hero[aria-busy=false]')
  await page.waitForSelector('.finish-fade',{state:'detached'})
+ await page.getByRole('slider',{name:'Zoom'}).fill('400')
+ await page.waitForSelector('.detail[data-finish=Black]:visible')
+ await page.evaluate(()=>{
+  const mutations=new MutationObserver(()=>window.interrupted=true)
+  mutations.observe(document.querySelector('.detail'),{attributes:true,attributeFilter:['hidden']})
+  mutations.observe(document.querySelector('#save'),{attributes:true,attributeFilter:['disabled']})
+  window.interrupted=false
+  window.watchFinish=mutations
+ })
+ await color('Glacier')
+ await fade('.stage')
+ assert.equal(await page.locator('.detail+.finish-fade').count(),1)
+ await color('Burgundy')
+ await color('Black')
+ await page.waitForSelector('.detail[data-finish=Black]:visible')
+ await page.waitForSelector('#hero[aria-busy=false]',{state:'attached'})
+ await page.waitForSelector('.stage .finish-fade',{state:'detached'})
+ assert.equal(await page.evaluate(()=>{window.watchFinish.disconnect();return window.interrupted}),false)
  await page.tap('.back')
  await page.setInputFiles('#file','assets/images.jpeg')
  await page.locator('.cutout').scrollIntoViewIfNeeded()
@@ -157,4 +197,27 @@ await run(async(browser,url)=>{
  await page.waitForSelector('.cutout canvas[data-finish=Burgundy]')
  assert.equal(await page.locator('.finish-fade').count(),0)
  console.log('✓ finish transitions, rapid changes, uploads and reduced motion')
+})
+
+await run(async(browser,url)=>{
+ const page=await browser.newPage({viewport:{width:1280,height:800}})
+ await page.goto(url+'#front')
+ await page.waitForSelector('#hero[aria-busy=false][data-frame]')
+ const move=page.locator('.move-device')
+ const positions=()=>page.locator('.orbit-tools>:is(.finishes,.orbit-actions)').evaluateAll(nodes=>nodes.map(n=>n.offsetLeft))
+ const start=await positions()
+ for(const pressed of [true,false]){
+  await move.click()
+  await page.waitForFunction(()=>{
+   const opacity=Number(getComputedStyle(document.querySelector('.gesture [aria-hidden=false]')).opacity)
+   return opacity>0&&opacity<1
+  })
+  assert.equal(await move.getAttribute('aria-pressed'),String(pressed))
+  assert.deepEqual(await positions(),start)
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.gesture [aria-hidden=false]')).opacity==='1')
+ }
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await move.click()
+ assert.equal(await page.locator('.gesture [aria-hidden=false]').evaluate(n=>getComputedStyle(n).opacity),'1')
+ console.log('✓ move and rotate hints fade without shifting controls')
 })

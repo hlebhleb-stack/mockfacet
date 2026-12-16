@@ -32,11 +32,14 @@ export function drawTrack(
   ctx.fillStyle = o.track
   ctx.fill()
 
-  const end = Math.max(x + height, fillEnd)
-  if (fillEnd <= x || (o.fillOpacity ?? 1) <= 0) return
+  const width = Math.min(length, fillEnd - x)
+  if (width <= 0 || (o.fillOpacity ?? 1) <= 0) return
   ctx.save()
-  ctx.globalAlpha = o.fillOpacity ?? 1
-  roundRect(ctx, x, y - height / 2, end - x, height, height / 2)
+  // Reveal the rounded cap progressively, including subpixel spring steps.
+  const t = Math.min(1, width / height)
+  ctx.globalAlpha = (o.fillOpacity ?? 1) * t * t * (3 - 2 * t)
+  if (width < height) ctx.clip()
+  roundRect(ctx, x, y - height / 2, width, height, height / 2)
   ctx.fillStyle = o.accent
   ctx.fill()
   ctx.restore()

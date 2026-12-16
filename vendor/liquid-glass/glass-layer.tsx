@@ -68,7 +68,7 @@ import {
   type Spring,
 } from './engine'
 
-export type GlassMaterial = 'clear' | 'tinted'
+export type GlassMaterial = 'clear' | 'tinted' | 'matte'
 export type GlassDroplet = 'none' | 'apart' | 'merged'
 
 /**
@@ -150,6 +150,7 @@ export type GlassOptics = {
 export type GlassLayerProps = {
   /**
    * `clear`: transparent glass that bends the page behind it (default).
+   * `matte`: translucent animated fill over a native CSS backdrop. No page capture.
    * `tinted`: glass painted in the host's own CSS background colour, with light and shadow.
    */
   material?: GlassMaterial
@@ -296,7 +297,8 @@ ${TEMPO_CSS}
 /* Unlayered on purpose: once the glass draws, it must beat the host's own fill utilities. */
 /* No grey flash on a tap: the glass answers the press itself. */
 [data-glass-host],[data-glass-anchor]{-webkit-tap-highlight-color:transparent}
-[data-glass-host][data-glass-ready]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-glass-host][data-glass-ready]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+[data-glass-host][data-glass-ready]:not([data-glass-matte]){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 @keyframes glass-marquee{to{transform:translateX(-50%)}}
 [data-glass-marquee]{animation:glass-marquee var(--glass-marquee-duration,5s) linear infinite}
 /* Swapped labels and icons rise from a soft blur; a check draws itself in. */
@@ -566,7 +568,8 @@ export function GlassLayer({
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
-    // MockFacet: keep the matte fallback for browsers without WebGL only.
+    const matte = material === 'matte'
+    if (matte) host.dataset.glassMatte = ''
     host.dataset.glassStarting = ''
     const clear = material === 'clear'
     let w = 0
@@ -802,7 +805,7 @@ export function GlassLayer({
           if (hasDroplet !== had) engine.wake()
           const s = engine.resolveColor(surfaceColorOf(host.parentElement))
           surface = [s[0], s[1], s[2]]
-          if (clear) {
+          if (clear || matte) {
             const o = tuneRef.current.optics
             const luminance = 0.2126 * surface[0] + 0.7152 * surface[1] + 0.0722 * surface[2]
             // Yours first; on a dark page, the dark glass's own colour before plain black.
@@ -1010,7 +1013,9 @@ export function GlassLayer({
           borderWidth: clear ? o?.borderWidth : undefined,
           outline: clear && outline ? { ...outline, width: Math.max(0, o?.outlineWidth ?? 1) } : undefined,
           surface,
-          edgeClear: 0.2,
+          opacity: matte ? clamp(tint) : 1,
+          overhang: matte ? clamp(Math.max(reach - w / 2, hy - h / 2) / 2) : 0,
+          edgeClear: matte ? 0 : 0.2,
           cursorLight: o?.cursorLight ?? true,
           pointerLight: true,
           // What the rim of clear glass mirrors: the page around it. Tinted glass mirrors nothing.
@@ -1344,6 +1349,7 @@ export function GlassLayer({
       target.removeEventListener('pointerleave', onLeave)
       delete host.dataset.glassReady
       delete host.dataset.glassStarting
+      delete host.dataset.glassMatte
       delete host.dataset.glassTone
       host.style.removeProperty('--glass-bend')
       for (const b of buds) for (const name of ['--glass-drop-x', '--glass-drop-size', '--glass-drop-out']) b.el.style.removeProperty(name)

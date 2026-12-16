@@ -1,4 +1,3 @@
-import {resampleGlass} from './glass'
 import {baseId} from './lighting.mjs'
 import {useLayoutEffect,useRef,useState} from 'react'
 
@@ -64,20 +63,29 @@ function copyPixels(node){
  copy.getContext('2d').drawImage(node,0,0)
  return copy
 }
-// The cover <img> has already changed by load time. Keep its last decoded
-// pixels, while rendered canvases can be copied just before the next draw.
-const covers=new WeakMap()
+const finishTiming={duration:170,easing:ease}
+// All four tiny product shots stay decoded. Start from the visible blend
+// even on a fast reversal, and never wait for an <img> src replacement.
+export function showCover(node){
+ if(!node?.complete||!node.naturalWidth||node.hasAttribute('data-current'))return
+ const group=node.parentElement
+ const animate=group.querySelector('[data-current]')&&!reduced.matches&&node.animate
+ const images=Array.from(group.children)
+ const from=animate&&images.map(img=>Number(getComputedStyle(img).opacity))
+ images.forEach((img,i)=>{
+  const opacity=Number(img===node)
+  img.toggleAttribute('data-current',!!opacity)
+  for(const a of img.getAnimations())if(a.id==='finish')a.cancel()
+  if(animate&&from[i]!==opacity)img.animate([{opacity:from[i]},{opacity}],{...finishTiming,id:'finish'})
+ })
+}
 export function fadeFinish(node){
- const image=node instanceof HTMLImageElement
  const previous=node.parentElement.querySelector('.finish-fade')
  if(reduced.matches||!node.animate){
   previous?.remove()
-  covers.delete(node)
   return
  }
- const copy=image?covers.get(node):copyPixels(node)
- if(image)covers.set(node,copyPixels(node))
- if(!copy)return
+ const copy=copyPixels(node)
  if(previous){
   const ctx=copy.getContext('2d')
   ctx.globalAlpha=Number(getComputedStyle(previous).opacity)
@@ -90,7 +98,7 @@ export function fadeFinish(node){
  copy.style.scale=node.style.scale
  copy.style.translate=node.style.translate
  node.after(copy)
- const fade=copy.animate([{opacity:1},{opacity:0}],{duration:280,easing:'cubic-bezier(.32,0,.2,1)'})
+ const fade=copy.animate([{opacity:1},{opacity:0}],finishTiming)
  fade.onfinish=fade.oncancel=()=>copy.remove()
 }
 function snapshot(node,rect){
@@ -105,7 +113,7 @@ function snapshot(node,rect){
  node.after(copy)
  return copy
 }
-function fadeAway(node,{rect,offset=0,previous,lighting=false,glass=false}){
+function fadeAway(node,{rect,offset=0,previous,lighting=false}){
  if(!node.width||rect?.width===0||reduced.matches||!node.animate)return
  const copy=snapshot(node,rect)
  // Capture the visible blend when the user reverses the light mid-transition.
@@ -114,29 +122,12 @@ function fadeAway(node,{rect,offset=0,previous,lighting=false,glass=false}){
   ctx.globalAlpha=Number(getComputedStyle(previous).opacity)
   ctx.drawImage(previous,0,0,copy.width,copy.height)
  }
- if(lighting){
-  copy.dataset.light=glass?'glass':'true'
-  // Sample only the incoming scene. The compositor blends the old glass
-  // over the new one on the same timeline as the outgoing photo.
-  copy.dataset.glassSkip=''
-  if(glass)copy.style.cssText=node.style.cssText
- }
+ if(lighting)copy.dataset.light='true'
  const animation=lighting
   ?copy.animate([{opacity:1},{opacity:0}],{duration:360,easing:'cubic-bezier(.32,0,.2,1)'})
   :play(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+offset+'px)'}],210)
  animation.onfinish=animation.oncancel=()=>copy.remove()
  return copy
-}
-function fadeEditorGlass(hero){
- const bounds=hero.getBoundingClientRect()
- for(const button of hero.closest('.artboard').querySelectorAll('.action[data-glass-ready]')){
-  const rect=button.getBoundingClientRect()
-  if(!rect.width||rect.bottom<=bounds.top||rect.top>=bounds.bottom||rect.right<=bounds.left||rect.left>=bounds.right)continue
-  const previous=button.querySelector('canvas[data-light="glass"]')
-  const canvas=button.querySelector(':scope > canvas:not([data-light])')
-  if(canvas)fadeAway(canvas,{previous,lighting:true,glass:true})
-  previous?.remove()
- }
 }
 export function fadeThumbnail(node,id){
  if(node.dataset.ready&&node.dataset.frame!==String(id)){
@@ -175,7 +166,6 @@ export function usePreviewMotion(hero,expanded,panel,cropped){
   const delta=changed&&sc!==before.sc?direction*12:0
   const lighting=changed&&sc!==before.sc&&baseId(sc.id)===baseId(before.sc.id)&&aspect===before.aspect&&input===before.input
   if(changed){
-   if(lighting&&!reduced.matches)fadeEditorGlass(el)
    const previous=outgoing.current
    outgoing.current=fadeAway(el,{rect:el.getBoundingClientRect(),offset:-delta,previous,lighting})
    previous?.remove()
@@ -188,22 +178,17 @@ export function usePreviewMotion(hero,expanded,panel,cropped){
     el.style.height=el.offsetHeight+"px"
    }
   }else{el.style.width="";el.style.height=""}
-  if(device&&el.dataset.frame&&!changed&&before?.rotation===rotation&&before.finish!==finish){
-   fadeFinish(el)
-  }else el.parentElement.querySelector('.finish-fade')?.remove()
+  if(!el.parentElement.querySelector('.detail:not([hidden])')){
+   if(device&&el.dataset.frame&&!changed&&before?.rotation===rotation&&before.finish!==finish){
+    fadeFinish(el)
+   }else el.parentElement.querySelector('.finish-fade')?.remove()
+  }
   draw(el,frame)
   if(!el.dataset.frame||!before||changed){
    box.current=el.getBoundingClientRect()
    const cross=before&&sc.photo&&before.sc.photo&&aspect===before.aspect
    if(!lighting)play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
     {opacity:1,transform:'none'}],235)
-  }
-  if(!lightweight&&(!before||changed||before.lightweight||!el.dataset.frame)){
-   const stage=el.closest('.artboard')
-   const update=()=>{if(el.isConnected&&el.offsetWidth)resampleGlass(stage)}
-   const fade=outgoing.current?.getAnimations()[0]||el.getAnimations()[0]
-   update()
-   if(fade&&!lighting)fade.finished.then(update,()=>{})
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'
   el.dataset.frame=sc.id

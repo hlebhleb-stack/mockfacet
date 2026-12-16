@@ -10,7 +10,6 @@ import { useElementSize } from './shared'
 const TRACK = 32
 const LENS = { w: 245, h: 120 }
 const REST = { w: 132, h: 68 }
-const PRESS_LEAD = 22
 const MARGIN = { x: 80, top: 80, bottom: 80 }
 const unit = 8 / TRACK
 const optics = {...sliderOptics, shadowOpacity: 0}
@@ -28,8 +27,10 @@ export function RangeSlider({ label, value: current, min, max, onChange: setCurr
     const s = sim.current
     const lens = pressedLens(s.press.x, REST, LENS, 1, optics)
     const pc = saturate(s.press.x)
-    const inset = lens.hx * (1 - 0.44 * pc)
-    return { lens, x: Math.min(length - inset, Math.max(inset, s.value.x * length - PRESS_LEAD * pc)) }
+    // Match the native thumb's travel. Clamping a full-width path used to
+    // pin the lens for the first and last half-thumb of the track.
+    const inset = Math.min(length / 2, lens.hx * (1 - 0.44 * pc))
+    return { lens, x: inset + s.value.x * (length - 2 * inset) }
   }
 
   const { canvasRef, invalidate } = useGlassCanvas({
@@ -92,6 +93,7 @@ export function RangeSlider({ label, value: current, min, max, onChange: setCurr
     setCurrent(Math.round(raw))
   }
   const localX = (e: PointerEvent<HTMLInputElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
+  const travel = Math.max(1, areaW - REST.w * unit)
 
   const onPointerDown = (e: PointerEvent<HTMLInputElement>) => {
     if (e.pointerType === "touch" || e.button !== 0 || drag.current || !areaW) return
@@ -104,7 +106,7 @@ export function RangeSlider({ label, value: current, min, max, onChange: setCurr
     let start = fraction
     // Clicked the track rather than the glass: jump there, then drag relative to it.
     if (Math.abs(x / unit - gx) > lens.hx + 8) {
-      start = x / areaW
+      start = saturate((x - REST.w * unit / 2) / travel)
       setFraction(start)
     }
     drag.current = { id: e.pointerId, startX: x, startFraction: start, before: current, moved: false }
@@ -115,7 +117,7 @@ export function RangeSlider({ label, value: current, min, max, onChange: setCurr
     if (!d || e.pointerId !== d.id) return
     const dx = localX(e) - d.startX
     if (Math.abs(dx) > 3) d.moved = true
-    setFraction(d.startFraction + dx / areaW)
+    setFraction(d.startFraction + dx / travel)
   }
   const onPointerUp = (e: PointerEvent<HTMLInputElement>) => {
     const d = drag.current
