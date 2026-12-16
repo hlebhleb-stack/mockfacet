@@ -98,6 +98,24 @@ await run(async (browser,url)=>{
     }else{
      assert.deepEqual([w,h],formats[i],name)
      assert.equal(solid,w*h,name)
+     // Probe the same contact points in plate coordinates for all crops.
+     if(target===34||target===35||target===33){
+      const backlit=target===33
+      const scale=backlit?h/2160:h/941
+      const center=backlit?283.82125:593.627392
+      const offset=i<2?0:w/2-center*(backlit?3840:1672)/850*scale
+      const pixel=(x,y)=>4*(Math.floor(y*scale)*w+Math.floor(offset+x*scale))
+      if(backlit){
+       assert.ok(data[pixel(1584,1450)]<50,'window leaking under charging port')
+       assert.ok(data[pixel(1283,1380)]<40,name+' palm crossing the display')
+      }else{
+       for(const [x,y] of [[1004,440],[948,610],[1196,748],[1315,480],[1266,590],[1246,644]]){
+        const k=pixel(x,y)
+        assert.ok(data[k]-data[k+2]>8,name+' missing skin at '+x+','+y)
+       }
+       assert.ok(data[pixel(1240,644)]<18,name+' missing side bezel')
+      }
+     }
     }
     console.log('✓',name)
     await download.delete()

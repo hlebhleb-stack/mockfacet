@@ -89,6 +89,6 @@
 .frost:is(.popup,.filter-menu){
  clip-path:none;border-radius:var(--curve);corner-shape:superellipse(1.38)
 }
-/* Match the native blur to the animated lens's circular corner arcs.
-   A superellipse extends beyond the lens, exposing the blurred backdrop. */
-.frost[data-glass-matte]{corner-shape:round}
+/* The matte shader draws circular arcs. Its backdrop must use those arcs
+   even when an ID selector sets the fallback button's corner shape. */
+[data-glass-matte]{corner-shape:round!important}

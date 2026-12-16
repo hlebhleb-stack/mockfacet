@@ -114,6 +114,9 @@ function coverGlass(material,reflection){
    // Anti-reflective coating on the full cover, including the clear camera window.
    // Preserve the grazing reflection while keeping the blacks near normal incidence.
    glass *= .052 + .948 * smoothstep(.035,.72,1.-viewCos);
+   // Above the studio default let the softbox show through the coating.
+   float boost = smoothstep(.30,1.,reflection);
+   glass += vec3(.94,.97,1.) * boost * (1.-.7*fresnel) * (.009+.105*key+.046*edge);
    float transmission = 1.-.32*(1.-viewCos)-.44*fresnel;
    outgoingLight = totalEmissiveRadiance*transmission + glass;
    #include <opaque_fragment>

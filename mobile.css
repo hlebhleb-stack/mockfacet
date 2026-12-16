@@ -95,7 +95,7 @@
   padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))
  }
  main:not(.expanded) :is(.workspace,.artboard,footer,.screen-actions,.tools){display:contents}
- main:not(.expanded) header{position:static;grid-area:1/1/2/-1;justify-content:start;gap:6px}
+ main:not(.expanded) header{position:static;grid-area:1/1/2/-1;justify-content:start;gap:var(--pair-gap)}
  main:not(.expanded) header :is(.lighting,.playback){margin:0}
  main:not(.expanded) header #expand{margin-left:auto}
  main:not(.expanded) header .zoom-control{
@@ -103,7 +103,7 @@
  }
  main:not(.expanded).device[data-panel=""] .artboard .stage{margin-top:calc(44px + var(--gap))}
  main:not(.expanded)[data-panel]:not([data-panel=""]) .zoom-control{display:none}
- main:not(.expanded) .import{grid-area:1/1/2/-1;justify-self:end;margin-right:50px;gap:6px;z-index:1}
+ main:not(.expanded) .import{grid-area:1/1/2/-1;justify-self:end;margin-right:calc(44px + var(--pair-gap));z-index:1}
  main:not(.expanded) .artboard .stage{position:relative;inset:auto;grid-area:2/1/3/-1;min-height:0;min-width:0}
  main:not(.expanded) #hero{min-width:0;min-height:0}
  main:not(.expanded)[data-panel=""]:has(.timeline){
@@ -122,7 +122,7 @@
  main:not(.expanded) .rail[data-portrait=true] canvas{object-fit:contain}
  main:not(.expanded)[data-panel]:not([data-panel=""]) :is(.rail,.orbit-tools){display:none}
  main:not(.expanded) #adjust{grid-area:-2/1}
- main:not(.expanded) .export{display:flex;position:static;grid-area:-2/2;gap:8px;justify-content:flex-end}
+ main:not(.expanded) .export{display:flex;position:static;grid-area:-2/2;justify-content:flex-end}
  main:not(.expanded) .popup{position:relative;inset:auto;grid-area:3/1/4/-1;width:min(100%,520px);justify-self:center;align-self:end;
   max-height:calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto;overscroll-behavior:contain;transform-origin:bottom center}
@@ -130,7 +130,7 @@
  /* Release the grid row immediately, keeping the outgoing sheet above the toolbar. */
  main:not(.expanded) .popup[inert]{position:absolute;grid-area:-3/1/-2/-1;bottom:0;pointer-events:none;z-index:2}
  main:not(.expanded) .export:has(.sizes){display:contents}
- main:not(.expanded) .export:has(.sizes) #format{grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + 8px)}
+ main:not(.expanded) .export:has(.sizes) #format{grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + var(--pair-gap))}
  main:not(.expanded) #save{grid-area:-2/2;justify-self:end;width:var(--save-width,102px);padding-inline:10px;min-width:0}
  main:not(.expanded) .video-formats{display:flex}
  main:not(.expanded) .video-formats button{flex-wrap:wrap;height:auto;min-height:50px;gap:0 6px;padding:6px 10px}
@@ -169,7 +169,6 @@
   position:absolute;top:50px;left:50%;translate:-50% 0;margin:0;width:min(246px,65%)
  }
  main:not(.expanded)[data-panel]:not([data-panel=""]) .artboard .stage{top:48px;bottom:48px}
- main:not(.expanded) .screen-actions{gap:6px}
  main:not(.expanded) .thumb{width:70px;min-height:44px}
  main:not(.expanded) .rail{gap:14px}
  main:not(.expanded) .orbit-tools{gap:16px}
@@ -186,7 +185,7 @@
 @media(pointer:coarse){
  .expanded.scene .stage{overflow:hidden;touch-action:none}
  .expanded.scene header .inspect{margin-left:auto}
- .expanded.scene header .playback+.inspect,.expanded.scene header .inspect+#expand{margin-left:8px}
+ .expanded.scene header .playback+.inspect,.expanded.scene header .inspect+#expand{margin-left:var(--pair-gap)}
  .expanded.scene[data-zoomed=true] .rail{display:none}
  .action,.filter-menu button{transition:scale .24s var(--settle),background-color .18s,opacity .18s}
  .action:active:not(:disabled){scale:1;opacity:.8}

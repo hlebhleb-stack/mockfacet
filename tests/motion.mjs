@@ -2,6 +2,27 @@ import {run} from './setup.mjs'
 import assert from 'node:assert/strict'
 
 await run(async(browser,url)=>{
+ const page=await browser.newPage({viewport:{width:1512,height:945},reducedMotion:'no-preference'})
+ await page.goto(url+'#frosted-glass')
+ await page.waitForSelector('#hero[data-frame="34"][aria-busy=false]')
+ await page.locator('#hero').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
+ assert.ok(await page.locator('main [data-glass-matte]').evaluateAll(nodes=>
+  nodes.every(n=>!getComputedStyle(n).cornerShape||getComputedStyle(n).cornerShape==='round')
+ ),'native blur must fit inside the matte lens')
+ for(const [left,right] of [['header .lighting','#expand'],['#format','#save']]){
+  const a=await page.locator(left).boundingBox(),b=await page.locator(right).boundingBox()
+  const gap=b.x-a.x-a.width
+  assert.ok(gap>0&&gap<6,left+' must be within glass merge distance')
+ }
+ for(const trigger of ['#format','#format','#adjust','#adjust']){
+  await page.click(trigger)
+  assert.equal(await page.locator('#hero').evaluate(el=>el.getAnimations().length),0,
+   'opening or closing a desktop menu must not animate the preview')
+ }
+ console.log('✓ first export menu leaves the preview still and action pairs stay close')
+})
+
+await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
  await page.goto(url)
  // Align a card heart with the search edge, then bring the upper row

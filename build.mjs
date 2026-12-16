@@ -11,7 +11,7 @@ function url(f,type='png'){
 }
 const trace=(s,width=1672)=>s.replace(/[0-9.]+/g,n=>(Number(n)*850/width).toFixed(3))
 // Finger path traced in the 4K source, relative to the phone inspection area.
-const backlightHand='M180 579 C197 548 217 546 232 546 C256 546 275 559 292 574 C335 610 366 663 375 719 C381 753 383 788 386 819 Q389 849 385 882 L371 984 C451 1020 517 1039 564 1097 C591 1124 607 1143 626 1164 Q656 1200 684 1270 L150 1270 Z'
+const backlightHand='M180 579 C197 548 217 546 232 546 C256 546 275 559 292 574 C335 610 366 663 375 719 C381 753 383 788 386 819 Q389 849 385 882 L371 984 C473 1029 574 1109 647 1243 L662 1270 L150 1270 Z'
  .replace(/(\d+) (\d+)/g,(_,x,y)=>[(+x+700)*850/3840,(+y+245)*850/3840].map(v=>v.toFixed(4)).join(' '))
 // The thumb and heel of the hand overlap the near edge in two places.
 // Daylight removes the dark outer matte, so meet its inset thumb tip.
@@ -19,11 +19,10 @@ const gripPath=tip=>trace('M330 450 '+tip+' Q426 490 422 520 C419 549 416 573 41
  'C419 592 421 605 429 609 C447 618 460 631 472 650 '+
  // Follow the palm through the display, bezel and speaker, matching its tangent below the rail.
  'C484 669 500 696 512 720 S524 747 530 757 L330 790 Z',1670)
-const windowHand=trace('M1422 320 L1368 323 C1349 322 1342 340 1332 362 C1316 396 1311 427 1319 451 C1309 466 1305 511 1290 540 C1273 579 1256 578 1236 643 C1222 685 1215 704 1194 749 L1183 790 L1440 788 Z')
 const data=[
  [33,'Backlight',.805,backlightHand],
- [34,'Frosted glass',.864,windowHand],
- [35,'Frosted glass dark',.864,windowHand],
+ [34,'Frosted glass',.864],
+ [35,'Frosted glass dark',.864],
  [36,'Silver lines',.85],
  [37,'Silver lines dark',.85],
  [38,'Noir',.75,gripPath('Q350 428 365 425 C384 421 400 441 412 463')],

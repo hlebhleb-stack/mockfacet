@@ -52,10 +52,11 @@ main{
 #hero.transparent{background-color:#f6f6f6;background-image:conic-gradient(#00000006 25%,transparent 0 50%,#00000006 0 75%,transparent 0);background-size:28px 28px}
 main :is(header,footer){position:absolute;display:flex;align-items:center;justify-content:space-between;left:var(--space);right:var(--space);pointer-events:none}
 main :is(header,footer)>*{pointer-events:auto}
+main{--pair-gap:5px}
 main header{top:var(--space)}
 main footer{bottom:var(--space)}
 #expand,header .lighting{margin-left:auto}
-header .lighting+#expand{margin-left:8px}
+header .lighting+#expand{margin-left:var(--pair-gap)}
 .entry .lighting{position:absolute;top:14px;right:15px}
 .dark-side-glyph{transform-origin:center;transition:transform var(--toggles-dark-side--duration) ease}
 .lighting.dark .dark-side-glyph{transform:rotate(180deg)}
@@ -66,7 +67,7 @@ main .action.back>svg{width:20px;height:20px}
 #format .down{width:15px;height:15px;display:block}
 .screen-actions,.import,.export,.tools,.topline,.adjust>div:first-child,.reset,.close,.rail,.strip{display:flex;align-items:center;gap:8px}
 .screen-actions,.export,.strip{position:relative}
-.screen-actions,.import{gap:5px}
+.screen-actions,.import,.export{gap:var(--pair-gap)}
 .rail{gap:18px;justify-content:center;align-self:center;justify-self:center;padding:4px}
 .strip{gap:10px}
 .thumb{position:relative;width:clamp(78px,11vh,116px);aspect-ratio:16/9;border-radius:10px;display:grid;place-items:center;transition:opacity .2s}
@@ -116,7 +117,12 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Motion is scoped to the editor. Export always uses the unanimated render. */
 :root{--lighting-time:360ms;--settle:cubic-bezier(.2,.8,.25,1)}
-.strip .marker{position:absolute;top:0;left:0;pointer-events:none;border:1.5px solid #171717;border-radius:18px;transition:transform 245ms var(--settle);z-index:1}
+.strip .marker{
+ position:absolute;top:0;left:0;pointer-events:none;transition:transform 245ms var(--settle);
+ background:linear-gradient(155deg,#e1e1e7,#f3f3f7 50%,#dcdce2);
+ box-shadow:inset 0 1px 2px #fff,0 1px 5px #24243224
+}
+@media(forced-colors:active){.strip .marker{outline:2px solid Highlight}}
 .thumb canvas{transition:transform 175ms var(--settle),opacity 155ms ease-out}
 .thumb canvas:not([data-ready]){opacity:0}
 .thumb:not([aria-pressed=true]):hover canvas{transform:scale(1.038)}
@@ -321,10 +327,10 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .open-result[data-lighting] [data-scene]:last-child{z-index:1}
 .open-result[data-lighting] [data-scene]:last-child:not([data-ready]),
 .open-result[data-base]:has([data-scene]:first-child[data-ready=true]) [data-scene]:last-child{opacity:0}
-header .playback{margin-left:8px}
+header .playback{margin-left:var(--pair-gap)}
 header .playback svg{width:16px;height:16px;stroke-width:2}
 header:not(:has(.lighting)) .playback{margin-left:auto}
-header .playback+#expand{margin-left:8px}
+header .playback+#expand{margin-left:var(--pair-gap)}
 .device .sizes:has(.video-formats){width:224px}
 .device[data-solid] #hero.transparent{background:#f3f3f3}
 
@@ -491,7 +497,7 @@ header .playback+#expand{margin-left:8px}
  .gesture>[aria-hidden=true]{transition:opacity .13s ease-out,translate .19s ease-out}
  main .move-device>svg{transition:background-color .22s ease,color .22s ease,scale .22s var(--settle)}
 }
-.device header .move-device{margin-inline:8px}
+.device header .move-device{margin-inline:var(--pair-gap)}
 .device:has(.move-device[aria-pressed=true]) .stage{cursor:move}
 .zoom-control output{width:44px;text-align:right}
 .device .detail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

@@ -478,7 +478,7 @@ function Editor(){
 
    </div>
      </div>
-   <div className="export">
+   <div className="export" data-glass-group="row">
     {(!mode||video)&&<Button id="format" className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={formatLabel} title={mode?formatLabel:pixels}>
      {mode?(alpha?'Transparent':'Light gray'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
     </Button>}

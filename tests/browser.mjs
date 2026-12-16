@@ -71,6 +71,7 @@ await run(async (browser,url)=>{
  const checkFrost=()=>page.evaluate(()=>[...document.querySelectorAll('.frost')].every(node=>{
   const style=getComputedStyle(node)
   if(node.querySelector(':scope > .panel-glass'))return false
+  if(node.hasAttribute('data-glass-matte')&&style.cornerShape&&style.cornerShape!=='round')return false
   if(node.matches('[data-glass-ready]')&&(!node.hasAttribute('data-glass-matte')||!node.querySelector(':scope > canvas[aria-hidden=true]')))return false
   if(innerWidth<1000&&node.closest('.catalog-bar')&&!node.matches('.filter-menu'))return true
   return /^blur\(/.test(style.backdropFilter||style.webkitBackdropFilter)

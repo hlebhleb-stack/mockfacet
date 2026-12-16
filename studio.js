@@ -2,6 +2,7 @@ import {daylight,gripMatte} from "./daylight"
 import {screenBounce,filmGrain,finishPlate,softenPalmJunctions} from './noir'
 import {orbit} from './orbit'
 import {backlight} from './backlight'
+import {windowGrip,windowPlate} from './window-grip'
 const threaded=typeof document==='undefined'
 const canvas=(w,h)=>threaded?new OffscreenCanvas(w,h):Object.assign(document.createElement('canvas'),{width:w,height:h})
 const ctx=c=>c.getContext('2d',{willReadFrequently:true})
@@ -167,6 +168,9 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
   return (src[s]*(1-dx)+src[s+4]*dx)*(1-dy)+(src[t]*(1-dx)+src[t+4]*dx)*dy
  }
  const power=sc.white*bright/100,reflection=glass/100
+ // Preserve the calibrated default and bring out the softbox at higher settings.
+ const boost=Math.max(0,(glass-30)/70)
+ const highlight=boost*boost*(3-2*boost)*.2
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
   const i=4*(y*n+x)
   const coverage=maskAlpha[i/4]/255
@@ -178,14 +182,14 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
     const shade=1-.46*Math.exp(-v*v)-.36*Math.exp(-(((v-2.6)/1.65)**2))-.2*palm*Math.max(0,Math.min(1,v-2))
     for(let j=0;j<3;j++)d[i+j]*=sc.id===39?1.38*(.4+.6*shade):shade
    }
-   if(sc.id===35&&d[i+3]){
+   if((sc.id===34||sc.id===35)&&d[i+3]){
     // The thumb blocks the studio strip along the side button. Follow
     // the projected rail in pose coordinates, independent of export crop.
     const py=(y+.5)/k+y0
     const edge=(x+.5)/k+x0+.32*py
-    const contact=Math.max(0,Math.min(1,(py-216)/28,(318-py)/30))
+    const contact=Math.max(0,Math.min(1,(py-216)/28,(395-py)/51))
     const rim=Math.max(0,Math.min(1,(edge-740)/3.7))
-    const shade=1-contact*(.28+.58*rim*rim*(3-2*rim))
+    const shade=1-contact*(sc.id===35?.37:.16)*(1+1.53*rim*rim*(3-2*rim))
     d[i]*=shade;d[i+1]*=shade;d[i+2]*=shade
    }
    if(sc.id===33&&d[i+3]){
@@ -203,7 +207,10 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
   const sx=u*width-.5,sy=v*height-.5
   const ux=(a-l*u)*width*.24/z,uy=(b-m*u)*width*.24/z
   const vx=(e-l*v)*height*.24/z,vy=(f-m*v)*height*.24/z
-  const glare=plate?reflection*Math.min(.65,base/78):reflection*(.035+Math.min(.24,base/180)+.095*Math.max(0,1-7*Math.abs(v+.37*u-.51)))
+  const stripe=v+.37*u-.51
+  const glare=plate?reflection*Math.min(.65,base/78):
+   reflection*(.035+Math.min(.24,base/180)+.095*Math.max(0,1-7*Math.abs(stripe)))+
+   (highlight?highlight*Math.max(0,1-(stripe/.22)**2)**2:0)
   for(let j=0;j<3;j++){
    const C=(sampleChannel(sx+ux+uy,sy+vx+vy,j)+sampleChannel(sx+ux-uy,sy+vx-vy,j)+
             sampleChannel(sx-ux+uy,sy-vx+vy,j)+sampleChannel(sx-ux-uy,sy-vx-vy,j))*.25
@@ -212,6 +219,7 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
    d[i+j]=d[i+j]*(1-coverage)+coverage*(col+(239-col)*glare)
   }
  }
+ if(sc.id===34||sc.id===35)windowGrip(d,n,scale,x+left*scale,y+top*scale,sc.id===35)
  if(sc.grip)filmGrain(d,k,maskAlpha)
  g.putImageData(shot,dx,dy)
  if(plate)return
@@ -289,32 +297,8 @@ const warmth=Float32Array.from({length:511},(_,i)=>{
  const t=Math.max(0,Math.min(1,(i-252)/20))
  return t*t*(3-2*t)
 })
-// Cover the sliver of the photographed phone between the rendered rail
-// and the thumb. Sample the neighboring palm on the same scanline.
-// Work left to right so the source pixels are still untouched.
-function windowContact(d,w,h,k,left,top){
- const scale=k*850/1672
- for(let y=0;y<h;y++){
-  const v=(top*k+y+.5)/scale
-  const blend=Math.min(1,(v-432)/20,(584-v)/20)
-  if(blend<=0)continue
-  const rail=(1466-.32*v)*scale-left*k
-  const start=Math.max(0,Math.floor(rail-12*scale))
-  const end=Math.min(w-1,rail+24*scale)
-  for(let x=start;x<end;x++){
-   const u=(x+.5-rail)/scale
-   const weight=Math.max(0,Math.min(1,(24-u)/32))*blend
-   const from=Math.min(w-1,x+16*scale*weight)
-   const a=Math.min(w-2,Math.floor(from)),f=from-a
-   const i=(y*w+x)*4,j=(y*w+a)*4
-   const shade=1-.43*weight*weight
-   for(let c=0;c<3;c++)d[i+c]=shade*(d[j+c]*(1-f)+d[j+4+c]*f)
-  }
- }
-}
 function darkWindow(g,w,h,k,left,top){
  const frame=g.getImageData(0,0,w,h),d=frame.data
- windowContact(d,w,h,k,left,top)
  // A soft pool of reflected light in photo coordinates. The same tone curve
  // spans hair, glass and skin, so fine strands and fingertip edges stay intact.
  const horizontal=Float32Array.from({length:w},(_,x)=>{
@@ -351,7 +335,8 @@ export async function render(sc,width,tex,settings,ratio=16/9){
  const left=Math.max(0,Math.min(850-cropW,sc.center[0]-cropW*.5))
  g.imageSmoothingQuality='high'
  g.filter='saturate('+sc.sat+') brightness('+sc.light+')'
- const background=sc.id===33?backlight(photo,sc,canvas):sc.id===39?daylight(photo,canvas):photo
+ const background=sc.id===33?backlight(photo,sc,canvas):sc.id===39?daylight(photo,canvas):
+  sc.id===34||sc.id===35?windowPlate(photo,canvas):photo
  g.drawImage(background,-left*k,-top*k,850*k,Math.max(h,ph*k))
  if(sc.id===35)darkWindow(g,width,h,k,left,top)
  if(sc.id===37)darkMetal(g,width,h)
@@ -368,17 +353,7 @@ export async function render(sc,width,tex,settings,ratio=16/9){
  const phone=device(sc,im,tex,k,settings,{g,left,top,x,y})
  if(sc.integrated)return can
  g.filter='none'
- if(sc.id===33){
-  // Only fingers receive a contact shadow. The distant wall is out of reach.
-  g.save()
-  const bounds=new Path2D()
-  bounds.rect((330-left)*k,(190-top)*k,90*k,152*k)
-  g.clip(bounds)
-  g.shadowColor='rgba(22,9,3,.45)';g.shadowOffsetX=can.width+1.1*k
-  g.shadowOffsetY=1.4*k;g.shadowBlur=k*2.7
-  g.drawImage(phone,x-can.width,y)
-  g.restore()
- }else if(!sc.grip){
+ if(sc.id!==33&&!sc.grip){
   g.shadowBlur=k*1.15;g.shadowColor='rgba(15,9,6,.22)';g.shadowOffsetY=1.35*k
  }
  g.drawImage(phone,x,y)

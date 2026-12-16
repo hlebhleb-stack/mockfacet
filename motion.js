@@ -150,12 +150,15 @@ export function usePreviewMotion(hero,expanded,panel,cropped){
    const dy=previous.y+previous.height/2-next.y-next.height/2
    const scale=previous.width/next.width
    if(Math.abs(dx)+Math.abs(dy)>.5||Math.abs(scale-1)>.001){
-    moving.current=play(el,[{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',borderRadius:expanded?'20px':'0px'},
-     {transform:'none',borderRadius:getComputedStyle(el).borderRadius}],320)
+    const radius=getComputedStyle(el).borderRadius
+    moving.current=play(el,[{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',borderRadius:expanded?'20px':radius},
+     {transform:'none',borderRadius:radius}],320)
    }
   }
   box.current=next
   const observer=new ResizeObserver(()=>{
+   // Canvas sizing and the entrance animation can land in the same frame.
+   // Its temporary scale must never become the next panel's starting size.
    if(moving.current?.playState!=='running')box.current=el.getBoundingClientRect()
   })
   observer.observe(el)
@@ -188,7 +191,7 @@ export function usePreviewMotion(hero,expanded,panel,cropped){
   if(!el.dataset.frame||!before||changed){
    box.current=el.getBoundingClientRect()
    const cross=before&&sc.photo&&before.sc.photo&&aspect===before.aspect
-   if(!lighting)play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
+   if(!lighting)moving.current=play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
     {opacity:1,transform:'none'}],235)
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'

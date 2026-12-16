@@ -79,6 +79,7 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
  const {width,height,data}=tile,src=pixels(tex),{vertices,indices,colors,flash}=mesh
  const tint=colors[settings.finish]??colors.Silver
  const end=offset+height,brightness=settings.bright/100
+ const boost=Math.max(0,(settings.glass-30)/70)
  for(let t=0;t<indices.length;t+=3){
   const a=indices[t]*7,b=indices[t+1]*7,c=indices[t+2]*7
   const x=p[a],y=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1]
@@ -115,7 +116,8 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      const viewCos=Math.min(1,Math.abs(dot)/Math.sqrt(1+.14*(vx*vx+vy*vy)))
      const fresnel=(1-viewCos)**4
      const band=.48*(vx*1.16-2*dot*nx)-.85*(vy*1.16-2*dot*ny)+.09*(1-2*dot*nz)
-     const glare=settings.glass*.01*(.012+(.17+.37*fresnel)*Math.max(0,1-((band-.25)*2.8)**2))
+     const panel=Math.max(0,1-((band-.25)*2.8)**2)
+     const glare=settings.glass*.01*(.012+(.17+.37*fresnel)*panel)+boost*boost*(3-2*boost)*(.04+.15*panel)
      const transmission=1-.32*(1-viewCos)-.44*fresnel
      for(let ch=0;ch<3;ch++){
       const colour=(src[k+ch]*(1-fx)+src[k+ch+4]*fx)*(1-fy)+(src[l+ch]*(1-fx)+src[l+ch+4]*fx)*fy
