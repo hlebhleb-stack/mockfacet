@@ -289,8 +289,32 @@ const warmth=Float32Array.from({length:511},(_,i)=>{
  const t=Math.max(0,Math.min(1,(i-252)/20))
  return t*t*(3-2*t)
 })
+// Cover the sliver of the photographed phone between the rendered rail
+// and the thumb. Sample the neighboring palm on the same scanline.
+// Work left to right so the source pixels are still untouched.
+function windowContact(d,w,h,k,left,top){
+ const scale=k*850/1672
+ for(let y=0;y<h;y++){
+  const v=(top*k+y+.5)/scale
+  const blend=Math.min(1,(v-432)/20,(584-v)/20)
+  if(blend<=0)continue
+  const rail=(1466-.32*v)*scale-left*k
+  const start=Math.max(0,Math.floor(rail-12*scale))
+  const end=Math.min(w-1,rail+24*scale)
+  for(let x=start;x<end;x++){
+   const u=(x+.5-rail)/scale
+   const weight=Math.max(0,Math.min(1,(24-u)/32))*blend
+   const from=Math.min(w-1,x+16*scale*weight)
+   const a=Math.min(w-2,Math.floor(from)),f=from-a
+   const i=(y*w+x)*4,j=(y*w+a)*4
+   const shade=1-.43*weight*weight
+   for(let c=0;c<3;c++)d[i+c]=shade*(d[j+c]*(1-f)+d[j+4+c]*f)
+  }
+ }
+}
 function darkWindow(g,w,h,k,left,top){
  const frame=g.getImageData(0,0,w,h),d=frame.data
+ windowContact(d,w,h,k,left,top)
  // A soft pool of reflected light in photo coordinates. The same tone curve
  // spans hair, glass and skin, so fine strands and fingertip edges stay intact.
  const horizontal=Float32Array.from({length:w},(_,x)=>{
