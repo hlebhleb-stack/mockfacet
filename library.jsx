@@ -5,7 +5,7 @@ import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-r
 import {baseId,lightingFor} from './lighting.mjs'
 import {indexCatalog} from './search.mjs'
 import {indexCollections} from './collections.mjs'
-import {fadeFinish} from './motion'
+import {fadeFinish,fillHeart} from './motion'
 import {requestFrame} from './renderer'
 import {CatalogFooter} from './policies'
 import {AccountButton} from './accounts'
@@ -165,7 +165,8 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   return ()=>observer.disconnect()
  },[open])
  const result=useMemo(()=>search(query),[query])
- const savedOrder=scope==='Saved'?saved:null
+ const [leaving,holdOrder]=useState(null)
+ const savedOrder=scope==='Saved'?leaving??saved:null
  const matchesByCard=useMemo(()=>{
   const matches=result.items
   if(scope==='Scenes')return cards(matches.filter(s=>s.photo))
@@ -201,8 +202,17 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
     previous.scrollIntoView({block:'center'})
   }
  },[open])
- function toggle(sc){
-  const next=saved.includes(sc.id)?saved.filter(id=>id!==sc.id):[sc.id,...saved]
+ function toggle(sc,button){
+  const saving=!saved.includes(sc.id)
+  const next=saving?[sc.id,...saved]:saved.filter(id=>id!==sc.id)
+  const animation=fillHeart(button.querySelector('.heart-fill'),saving)
+  // Keep the unsaved card in place just long enough for the fill to recede.
+  if(savedOrder&&!saving&&animation){
+   const order=savedOrder.slice()
+   holdOrder(order)
+   const release=()=>holdOrder(current=>current===order?null:current)
+   animation.onfinish=animation.oncancel=release
+  }else if(leaving)holdOrder(null)
   save(next);store('saved',next)
  }
  function select(card){
@@ -322,7 +332,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
      {pair&&<Lighting scene={selected} onChange={id=>{setOverride(old=>({...old,[pair.cover]:result}));setLighting(id)}}/>}
      {!photo&&<Finishes group={'catalog-finish-'+id} value={finish} onChange={setFinish}/>}
      <div data-glass-host="" className="frost heart" data-saved={saved.includes(id)}><Glass/>
-      <button aria-pressed={saved.includes(id)} title={saved.includes(id)?'Remove from saved':'Save mockup'} aria-label={(saved.includes(id)?'Remove from saved: ':'Save ')+name} onClick={()=>toggle(card)}><Heart/></button>
+      <button aria-pressed={saved.includes(id)} title={saved.includes(id)?'Remove from saved':'Save mockup'} aria-label={(saved.includes(id)?'Remove from saved: ':'Save ')+name} onClick={e=>toggle(card,e.currentTarget)}><Heart/><Heart className="heart-fill"/></button>
      </div>
     </article>
    })}

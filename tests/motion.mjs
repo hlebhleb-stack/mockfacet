@@ -9,8 +9,8 @@ await run(async(browser,url)=>{
  await page.waitForSelector('.searchbox')
  await page.evaluate(()=>document.fonts.ready)
  const search=page.locator('.searchbox')
- if(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))){
-  await page.waitForSelector('.searchbox[data-glass-ready]')
+ await page.waitForSelector('.searchbox:not([data-glass-starting])')
+ if(await search.evaluate(node=>node.hasAttribute('data-glass-ready'))){
   const edge=()=>search.evaluate(node=>{
    const canvas=node.querySelector('canvas'),rect=canvas.getBoundingClientRect()
    const box=node.getBoundingClientRect(),ctx=canvas.getContext('2d')
@@ -34,6 +34,20 @@ await run(async(browser,url)=>{
    document.querySelector('.catalog-bar').style.rowGap=''
    document.querySelector('.catalog').scrollTop=0
   })
+ }
+ const heart=page.locator('.entry[data-id="33"] .heart button')
+ for(const saving of [true,false]){
+  const inset=await heart.evaluate(async button=>{
+   button.click()
+   await new Promise(resolve=>requestAnimationFrame(resolve))
+   const icon=button.querySelector('.heart-fill'),[pulse]=icon.getAnimations()
+   pulse.currentTime=pulse.effect.getTiming().duration*.45
+   const top=parseFloat(getComputedStyle(icon).clipPath.slice(6))
+   await pulse.finished
+   return top
+  })
+  assert.ok(inset>0&&inset<100)
+  assert.equal(await heart.getAttribute('aria-pressed'),String(saving))
  }
  await page.tap('.categories>button')
  await page.getByRole('menuitemradio',{name:'Scenes'}).tap()
@@ -64,6 +78,22 @@ await run(async(browser,url)=>{
  await page.tap('#result-38')
  const ready=id=>page.waitForSelector('#hero[data-frame="'+id+'"][aria-busy=false]')
  await ready(39)
+ for(const [trigger,panel] of [['#adjust','.controls'],['#format','.sizes']]){
+  await page.tap(trigger)
+  if(panel==='.controls')assert.ok(await page.locator(panel).evaluate(node=>{
+   const style=getComputedStyle(node)
+   return (style.backdropFilter||style.webkitBackdropFilter).includes('blur(')&&!node.querySelector('.panel-glass')
+  }))
+  await page.waitForFunction(selector=>getComputedStyle(document.querySelector(selector)).opacity==='1',panel)
+  await page.tap(trigger)
+  await page.waitForFunction(selector=>{
+   const node=document.querySelector(selector)
+   if(!node?.inert||!node.offsetHeight)return false
+   const opacity=Number(getComputedStyle(node).opacity)
+   return opacity>0&&opacity<1
+  },panel)
+  await page.waitForSelector(panel,{state:'detached'})
+ }
  for(const id of ['pick','save','adjust']){
   const button=page.locator('#'+id)
   assert.ok(await button.getAttribute('aria-label'))

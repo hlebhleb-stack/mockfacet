@@ -1695,6 +1695,10 @@ function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
+  // MockFacet: software rasterizers can take longer than the entire scene
+  // transition to draw one glass frame. Keep the native backdrop in that case.
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  if (info && /SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) return null
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null

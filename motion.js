@@ -4,22 +4,37 @@ import {useLayoutEffect,useRef,useState} from 'react'
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const ease='cubic-bezier(.2,.8,.25,1)'
-function play(node,frames,duration){
+function play(node,frames,duration,easing=ease){
  if(reduced.matches||!node.animate)return
- return node.animate(frames,{duration,easing:ease})
+ return node.animate(frames,{duration,easing})
+}
+
+export function fillHeart(icon,saving){
+ const from=getComputedStyle(icon).clipPath
+ for(const animation of icon.getAnimations())animation.cancel()
+ return play(icon,[
+  {clipPath:from},
+  {clipPath:saving?'inset(0% 0 0)':'inset(100% 0 0)'}
+ ],saving?240:190,'cubic-bezier(.33,0,.2,1)')
 }
 
 // Keep the closing glass mounted briefly, without holding focus or intercepting clicks.
 export function usePanel(active){
  const [present,setPresent]=useState(false)
+ const ref=useRef(null)
  useLayoutEffect(()=>{
   if(active){setPresent(true);return}
   if(!present)return
   if(reduced.matches){setPresent(false);return}
-  const timer=setTimeout(()=>setPresent(false),145)
-  return ()=>clearTimeout(timer)
+  const transitions=ref.current?.getAnimations()??[]
+  if(!transitions.length){setPresent(false);return}
+  let cancelled=false
+  Promise.allSettled(transitions.map(animation=>animation.finished)).then(()=>{
+   if(!cancelled)setPresent(false)
+  })
+  return ()=>{cancelled=true}
  },[active,present])
- return active||present
+ return active||present?ref:null
 }
 export function useRail(position,mode,expanded,catalog){
  const strip=useRef()
@@ -90,21 +105,38 @@ function snapshot(node,rect){
  node.after(copy)
  return copy
 }
-function fadeAway(node,{rect,offset=0,previous,lighting=false}){
+function fadeAway(node,{rect,offset=0,previous,lighting=false,glass=false}){
  if(!node.width||rect?.width===0||reduced.matches||!node.animate)return
  const copy=snapshot(node,rect)
  // Capture the visible blend when the user reverses the light mid-transition.
- if(lighting&&previous?.isConnected&&previous.dataset.light){
+ if(lighting&&previous?.isConnected&&previous.dataset.light!==undefined){
   const ctx=copy.getContext('2d')
   ctx.globalAlpha=Number(getComputedStyle(previous).opacity)
   ctx.drawImage(previous,0,0,copy.width,copy.height)
  }
- if(lighting)copy.dataset.light='true'
+ if(lighting){
+  copy.dataset.light=glass?'glass':'true'
+  // Sample only the incoming scene. The compositor blends the old glass
+  // over the new one on the same timeline as the outgoing photo.
+  copy.dataset.glassSkip=''
+  if(glass)copy.style.cssText=node.style.cssText
+ }
  const animation=lighting
   ?copy.animate([{opacity:1},{opacity:0}],{duration:360,easing:'cubic-bezier(.32,0,.2,1)'})
   :play(copy,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+offset+'px)'}],210)
  animation.onfinish=animation.oncancel=()=>copy.remove()
  return copy
+}
+function fadeEditorGlass(hero){
+ const bounds=hero.getBoundingClientRect()
+ for(const button of hero.closest('.artboard').querySelectorAll('.action[data-glass-ready]')){
+  const rect=button.getBoundingClientRect()
+  if(!rect.width||rect.bottom<=bounds.top||rect.top>=bounds.bottom||rect.right<=bounds.left||rect.left>=bounds.right)continue
+  const previous=button.querySelector('canvas[data-light="glass"]')
+  const canvas=button.querySelector(':scope > canvas:not([data-light])')
+  if(canvas)fadeAway(canvas,{previous,lighting:true,glass:true})
+  previous?.remove()
+ }
 }
 export function fadeThumbnail(node,id){
  if(node.dataset.ready&&node.dataset.frame!==String(id)){
@@ -114,7 +146,7 @@ export function fadeThumbnail(node,id){
  }
  node.dataset.frame=id
 }
-export function usePreviewMotion(hero,expanded,adjusting,cropped){
+export function usePreviewMotion(hero,expanded,panel,cropped){
  const current=useRef(),box=useRef(),moving=useRef(),outgoing=useRef()
  // Match the exact previously visible rectangle on expand, collapse and mobile adjustment.
  useLayoutEffect(()=>{
@@ -136,13 +168,14 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   })
   observer.observe(el)
   return ()=>observer.disconnect()
- },[expanded,adjusting,cropped])
+ },[expanded,panel,cropped])
  return function display(frame,{sc,input,aspect,direction,lightweight,finish,rotation},draw){
   const before=current.current,el=hero.current,device=!sc.photo
   const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||(!device&&before.aspect!==aspect))
   const delta=changed&&sc!==before.sc?direction*12:0
   const lighting=changed&&sc!==before.sc&&baseId(sc.id)===baseId(before.sc.id)&&aspect===before.aspect&&input===before.input
   if(changed){
+   if(lighting&&!reduced.matches)fadeEditorGlass(el)
    const previous=outgoing.current
    outgoing.current=fadeAway(el,{rect:el.getBoundingClientRect(),offset:-delta,previous,lighting})
    previous?.remove()
@@ -168,9 +201,9 @@ export function usePreviewMotion(hero,expanded,adjusting,cropped){
   if(!lightweight&&(!before||changed||before.lightweight||!el.dataset.frame)){
    const stage=el.closest('.artboard')
    const update=()=>{if(el.isConnected&&el.offsetWidth)resampleGlass(stage)}
-   update()
    const fade=outgoing.current?.getAnimations()[0]||el.getAnimations()[0]
-   if(fade)fade.finished.then(update,()=>{})
+   update()
+   if(fade&&!lighting)fade.finished.then(update,()=>{})
   }
   el.dataset.engine=device?(frame.gpu?'webgl':'software'):'scene'
   el.dataset.frame=sc.id

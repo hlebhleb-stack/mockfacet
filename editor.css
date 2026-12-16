@@ -129,13 +129,11 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .export-progress{display:grid;grid-template-columns:4.5ch 14px;gap:5px;align-items:center;text-align:right;font-variant-numeric:tabular-nums}
 #save .export-progress svg{width:14px;height:14px}
 #save span:not([class]),.reset{animation:confirm .19s var(--settle)}
-.popup,.drop>div,.notice{--lift:8px;animation:open .24s var(--settle)}
-.popup.sizes{--lift:7px}
-.popup[data-closing=true]{animation:close .14s ease-in both;pointer-events:none}
+.drop>div,.notice{--lift:8px;animation:open .24s var(--settle)}
 .notice{transform-origin:bottom}
 @keyframes confirm{from{opacity:0;translate:0 3px}}
 @keyframes open{from{opacity:0;translate:0 var(--lift);scale:.94}}
-@keyframes close{to{opacity:0;translate:0 var(--lift);scale:.96}}
+
 @keyframes reveal{from{opacity:0;translate:0 5px}}
 .strip,.import>button+button{animation:reveal .23s var(--settle)}
 @media(max-width:430px){#save{min-width:68px}}
@@ -195,8 +193,9 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .entry :is(.model-tag,.heart){transition:opacity .2s,scale .2s}
 .entry .heart{position:absolute;bottom:14px;right:15px;border-radius:50%}
 .heart button{width:39px;height:39px;border-radius:50%;display:grid;place-items:center;line-height:0}
-.heart svg{display:block;stroke-width:1.8}
-.heart button[aria-pressed=true] svg{fill:currentColor}
+.heart svg{display:block;grid-area:1/1;stroke-width:1.8}
+.heart .heart-fill{fill:currentColor;stroke:none;clip-path:inset(100% 0 0)}
+.heart button[aria-pressed=true] .heart-fill{clip-path:inset(0% 0 0)}
 @media(hover:hover) and (pointer:fine){
  .entry:not(:hover):not(:has(:focus-visible)) .model-tag,
  .entry:not(:hover) .heart[data-saved=false]:not(:has(button:focus-visible)){opacity:0;scale:.94}
@@ -213,11 +212,19 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .filter-menu{
  position:absolute;top:calc(100% + 8px);left:0;width:100%;padding:6px;border-radius:20px;z-index:2;
  max-height:calc(100dvh - 82px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;
- transform-origin:top center;transition:opacity .18s,transform .28s var(--settle),visibility 0s
+ transform-origin:top center;--fold:translateY(-10px) scale(.9,.65)
 }
-.filter-menu[inert]{
- visibility:hidden;opacity:0;pointer-events:none;transform:translateY(-6px) scale(.97);
- transition:opacity .14s,transform .16s ease-in,visibility 0s .16s
+/* Grow away from the trigger. Transitions reverse in place on a second tap. */
+.popup{--fold:translateY(12px) scale(.86,.7)}
+.popup,.filter-menu{
+ transition:transform .56s cubic-bezier(.21,.88,.25,1.09),opacity .24s ease-out,visibility 0s
+}
+.popup[inert],.filter-menu[inert]{
+ visibility:hidden;opacity:0;pointer-events:none;transform:var(--fold);
+ transition:transform .4s cubic-bezier(.32,0,.18,1),opacity .29s ease-in-out,visibility 0s .4s
+}
+@starting-style{
+ .popup:not([inert]){opacity:0;transform:var(--fold)}
 }
 .filter-menu button{
  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;
@@ -438,6 +445,11 @@ header .playback+#expand{margin-left:8px}
  box-shadow:inset 0 1px 1px #fffd,inset 0 -1px 1px #fff6,0 8px 32px #14141e19
 }
 
+/* Keep the moving preview live behind Adjust, including while its sliders redraw. */
+.frost.popup.controls{
+ background:linear-gradient(145deg,#fff4,transparent 58%),rgb(240 240 245 / .68);
+ box-shadow:inset 0 0 0 1px #ffffff90,inset 0 2px 5px #fff8,inset 0 -2px 5px #ffffff65,0 5px 20px #14141e12
+}
 .panel-glass{position:absolute;inset:0;pointer-events:none;overflow:clip;z-index:-1;border-radius:inherit;corner-shape:inherit}
 /* The canvas owns the complete edge. Never stack a CSS frame under it. */
 .frost:has(>.panel-glass:is([data-glass-starting],[data-glass-ready])){

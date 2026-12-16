@@ -89,7 +89,7 @@
    can cover the display or push either action row off the screen. */
 @container editor ((max-width:999px) and (min-height:551px)) or (orientation:portrait){
  main:not(.expanded){
-  --pad:clamp(10px,3.6vw,22px);--gap:clamp(8px,1.65dvh,18px);
+  position:relative;--pad:clamp(10px,3.6vw,22px);--gap:clamp(8px,1.65dvh,18px);
   grid-template-rows:44px minmax(0,1fr) auto 44px;
   grid-template-columns:auto minmax(0,1fr);gap:var(--gap) 6px;
   padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))
@@ -122,9 +122,10 @@
   max-height:calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto;overscroll-behavior:contain;transform-origin:bottom center}
  main:not(.expanded) .controls{padding:6px 18px 10px}
- main:not(.expanded) .popup[data-closing=true]{display:none}
- main:not(.expanded) .export:has(.sizes:not([inert])){display:contents}
- main:not(.expanded) .export:has(.sizes:not([inert])) #format{grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + 8px)}
+ /* Release the grid row immediately, keeping the outgoing sheet above the toolbar. */
+ main:not(.expanded) .popup[inert]{position:absolute;grid-area:-3/1/-2/-1;bottom:0;pointer-events:none;z-index:2}
+ main:not(.expanded) .export:has(.sizes){display:contents}
+ main:not(.expanded) .export:has(.sizes) #format{grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + 8px)}
  main:not(.expanded) #save{grid-area:-2/2;justify-self:end;width:var(--save-width,102px);padding-inline:10px;min-width:0}
  main:not(.expanded) .video-formats{display:flex}
  main:not(.expanded) .video-formats button{flex-wrap:wrap;height:auto;min-height:50px;gap:0 6px;padding:6px 10px}
@@ -184,10 +185,8 @@
  .action>svg{transition:scale .22s var(--settle),rotate .25s var(--settle)}
  .action:active:not(:disabled)>svg,.finishes label:active span{scale:.88;transition-duration:80ms}
  .filter-menu button:active{background-color:#00000018}
- .heart[data-saved=true] svg{animation:select-item .3s var(--settle)}
  main:not(.expanded) .orbit-tools{animation:reveal .24s var(--settle)}
 }
-@keyframes select-item{from{scale:.85}55%{scale:1.08}to{scale:1}}
 @media(max-width:999px),(max-aspect-ratio:1/1){
  main:not(.expanded){--save-width:44px}
  main:not(.expanded):has(#save[aria-busy=true]){--save-width:88px}

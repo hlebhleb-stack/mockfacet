@@ -101,8 +101,8 @@ function Editor(){
   return group.length<=6?group:group.slice(from,from+6)
  },[group,position])
  const strip=useRail(position,mode,expanded,catalog)
- const display=usePreviewMotion(hero,expanded,panel==='adjust',cropped)
- const showAdjust=usePanel(panel==='adjust'),showSize=usePanel(panel==='format')
+ const display=usePreviewMotion(hero,expanded,panel,cropped)
+ const adjustPanel=usePanel(panel==='adjust'),sizePanel=usePanel(panel==='format')
  function toast(text){clearTimeout(timer.current);notify(text);timer.current=setTimeout(()=>notify(''),3400)}
  function toggle(name){setPanel(panel===name?'':name)}
  useLayoutEffect(()=>{
@@ -410,8 +410,7 @@ function Editor(){
    </div>
    <div className="tools">
     {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title="Adjust screen" onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
-    {showAdjust&&<div inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
-     <PanelGlass/>
+    {adjustPanel&&<div ref={adjustPanel} inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label="Adjust screen">
      <div className="topline"><strong>Adjust</strong>{Object.keys(defaults).some(k=>settings[k]!==defaults[k])&&<button className="reset" onClick={()=>adjust(defaults)}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
      <Adjustment label="Reflection" value={settings.glass} onChange={v=>update('glass',v)}/>
@@ -424,7 +423,7 @@ function Editor(){
     {(!mode||video)&&<Button id="format" className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={formatLabel} title={mode?formatLabel:pixels}>
      {mode?(alpha?'Transparent':'Light gray'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
     </Button>}
-    {showSize&&(!mode||video)&&<div inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
+    {sizePanel&&(!mode||video)&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
      <PanelGlass/>
      {mode?<div className="video-formats">
       {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('');document.getElementById('format').focus()}}>
