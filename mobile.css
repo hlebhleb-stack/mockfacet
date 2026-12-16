@@ -73,7 +73,7 @@
 @media(max-width:999px),(max-aspect-ratio:1/1){
  main:not(.expanded){--pad:14px}
  main:not(.expanded) #save{font-weight:550;min-width:90px}
- main:not(.expanded) :is(#format,#adjust)[aria-expanded=true]{background:#e2e2e5}
+ main:not(.expanded) :is(#background,#format,#adjust)[aria-expanded=true]{background:#e2e2e5}
  main:not(.expanded) .topline{margin:0 0 2px}
  main:not(.expanded) .close{margin-right:-10px}
  main:not(.expanded) .adjust+.adjust{margin-top:4px}
@@ -130,11 +130,12 @@
  /* Release the grid row immediately, keeping the outgoing sheet above the toolbar. */
  main:not(.expanded) .popup[inert]{position:absolute;grid-area:-3/1/-2/-1;bottom:0;pointer-events:none;z-index:2}
  main:not(.expanded) .export:has(.sizes){display:contents}
- main:not(.expanded) .export:has(.sizes) #format{grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + var(--pair-gap))}
+ main:not(.expanded) .export:has(.sizes) :is(#format,#background){grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + var(--pair-gap))}
  main:not(.expanded) #save{grid-area:-2/2;justify-self:end;width:var(--save-width,102px);padding-inline:10px;min-width:0}
- main:not(.expanded) .video-formats{display:flex}
- main:not(.expanded) .video-formats button{flex-wrap:wrap;height:auto;min-height:50px;gap:0 6px;padding:6px 10px}
- main:not(.expanded) .video-formats small{order:2;width:100%;text-align:left}
+ main:not(.expanded) .background-options{display:flex}
+ main:not(.expanded) .background-options button{position:relative;flex-direction:column;justify-content:center;height:auto;min-height:68px;gap:5px;padding:8px 0;font-size:13px}
+ main:not(.expanded) .background-options span{min-width:0}
+ main:not(.expanded) .background-options svg{position:absolute;top:14px;left:calc(50% + 19px)}
  main:not(.expanded) .sizes small{color:#5d5d61}
  main:not(.expanded) .sizes button{gap:14px}
 }
@@ -195,6 +196,7 @@
  main:not(.expanded) .orbit-tools{animation:reveal .24s var(--settle)}
 }
 @media(max-width:999px),(max-aspect-ratio:1/1){
+ main:not(.expanded) #background>span{display:none}
  main:not(.expanded){--save-width:44px}
  main:not(.expanded):has(#save[aria-busy=true]){--save-width:88px}
  main:not(.expanded) :is(#adjust,#pick,#save){width:44px;min-width:0;padding:0}
@@ -202,4 +204,17 @@
  main:not(.expanded) :is(#adjust,#pick,#save[aria-busy=false])>span{display:none}
  main:not(.expanded) .action .mobile-icon{display:block;width:19px;height:19px}
  #save .mobile-icon{animation:confirm .19s var(--settle)}
+}
+@container editor ((max-width:999px) and (min-height:551px)) or (orientation:portrait){
+ /* Put the two export choices in the tools row without resizing the shot. */
+ main:not(.expanded):has(.export-options:not([inert])) .orbit-tools{display:none}
+ main:not(.expanded) .export:has(.export-options){display:contents}
+ main:not(.expanded) .export:has(.export-options) #background{
+  grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + var(--pair-gap))
+ }
+ main:not(.expanded) .export .export-options{
+  grid-area:-3/1/-2/-1;display:flex;width:min(100%,360px);height:44px;
+  justify-self:center;align-self:center;inset:auto;padding:0 6px;transform-origin:bottom center
+ }
+ main:not(.expanded) .export-options button{flex:1;gap:6px;padding:0 10px}
 }

@@ -13,6 +13,8 @@ import {PolicyDialog,currentNotice} from './policies'
 import {Library,remember} from './library'
 import {baseId,lightingFor,initialLighting} from './lighting.mjs'
 import {openClip,release,encodeClip} from './video'
+import {Backdrop,backgrounds,Swatch} from './BackdropLayer'
+import {loopSeconds} from './backdrop'
 import wallpaper from './assets/images.jpeg'
 
 const demo=new Image()
@@ -74,7 +76,11 @@ function Editor(){
  const [format,setFormat]=useState(0)
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
- const [alpha,setAlpha]=useState(true)
+ const [background,setBackground]=useState('transparent')
+ const backdropTime=useRef(0)
+ const alpha=background==='transparent'
+ const gradient=!!mode&&!alpha
+ const [paused,setPaused]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
  const video=input.clip
  const [playing,play]=useState(true),[percent,progress]=useState(0)
  const controller=useRef()
@@ -106,8 +112,10 @@ function Editor(){
   return group.length<=6?group:group.slice(from,from+6)
  },[group,position])
  const strip=useRail(position,mode,expanded,catalog)
- const display=usePreviewMotion(hero,expanded,panel,cropped)
+ const layoutPanel=panel==='save'?'':panel
+ const display=usePreviewMotion(hero,expanded,layoutPanel,cropped)
  const adjustPanel=usePanel(panel==='adjust'),sizePanel=usePanel(panel==='format')
+ const savePanel=usePanel(panel==='save')
  function toast(text){clearTimeout(timer.current);notify(text);timer.current=setTimeout(()=>notify(''),3400)}
  function toggle(name){setPanel(panel===name?'':name)}
  useLayoutEffect(()=>{
@@ -376,7 +384,7 @@ function Editor(){
    }
    if(catalog)return
    if(e.key==='Escape'){
-    if(panel){document.getElementById(panel)?.focus();setPanel('')}
+    if(panel){document.getElementById(panel==='format'?formatId:panel)?.focus();setPanel('')}
     else if(expanded)expand(false)
     else returnToGrid()
     return
@@ -400,33 +408,47 @@ function Editor(){
   for(let name in events)window.addEventListener(name,events[name])
   return ()=>{for(let name in events)window.removeEventListener(name,events[name])}
  })
- async function download(){
+ async function download(asVideo){
   if(saving){controller.current?.abort();return}
   if(!canExport)return
-  const exportOpts=mode&&view.current?{...opts,view:view.current}:opts
+  let exportOpts=mode&&view.current?{...opts,view:view.current}:opts
+  if(mode&&!alpha){
+   // Keep the entire visible stage, including the space around the phone at 1×.
+   const area=stage.current
+   const viewBox=view.current??{scale:1,x:0,y:0,aspect:area.clientWidth/area.clientHeight}
+   exportOpts={...opts,view:viewBox,background,time:backdropTime.current}
+  }
   progress(0)
-  controller.current=video?new AbortController():null
+  controller.current=asVideo?new AbortController():null
   setPanel('');clearTimeout(savedTimer.current);setDone(null);save(true)
   try{
+   let source=input
+   if(video&&!asVideo){
+    source=Object.assign(document.createElement('canvas'),{width:video.videoWidth,height:video.videoHeight})
+    source.getContext('2d').drawImage(video,0,0)
+   }
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-   const c=video?await encodeClip({...composition,opts:exportOpts},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,input,mode?0:width,exportOpts,aspect)
+   const c=asVideo?await encodeClip({...composition,opts:exportOpts},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,source,mode?0:width,exportOpts,aspect)
    if(!c.png&&!c.blob)throw Error()
    if(c.silent)toast('Saved without audio — unsupported audio codec')
    const a=document.createElement('a')
    a.href=URL.createObjectURL(c.blob??c.png)
    a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+'-'+c.width+'x'+c.height+'.'+(c.ext??'png')
    document.body.append(a);a.click();a.remove();setDone(composition);savedTimer.current=setTimeout(()=>setDone(null),1150);setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-  }catch(e){if(!controller.current?.signal.aborted){console.error(e);toast(video?'Video export failed — try Chrome or a smaller size':'Export failed — try another size')}}
+  }catch(e){if(!controller.current?.signal.aborted){console.error(e);toast(asVideo?'Video export failed — try Chrome or a smaller size':'Export failed — try another size')}}
   finally{save(false)}
  }
  const toggleFocus=()=>{setPanel('');expand(!expanded)}
  const isAdjust=panel==='adjust',isSize=panel==='format'
- const formatLabel=mode?'Video background':'Export size'
+ const rolling=video?playing:!paused
+ const encoding=saving&&!!controller.current
+ const formatId=mode?'background':'format'
+ const formatLabel=mode?'Background':'Export size'
  return <>
  {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
  <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={settings} finish={finish} setFinish={setFinish} pick={pick}
-   uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
- <main data-zoomed={zoomed} data-solid={video&&mode&&!alpha?true:undefined} hidden={catalog} data-panel={panel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
+   background={background} uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
+ <main data-zoomed={zoomed} data-solid={gradient?true:undefined} hidden={catalog} data-panel={layoutPanel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
    <section className="artboard" data-wide={!mode&&aspect>1} aria-label="Preview">
@@ -435,6 +457,7 @@ function Editor(){
     onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
      if(start&&end&&!e.touches?.length&&Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
+    {!!mode&&!catalog&&<Backdrop value={background} video={video} time={backdropTime} paused={!video&&(paused||saving)}/>}
     {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
     <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&moving?'Drag to move the phone.':mode&&zoomed?'Drag to rotate. Shift-drag or use two fingers to pan.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
     {!!mode&&zoomed&&<canvas className="detail" hidden ref={detail} aria-hidden="true"/>}
@@ -453,7 +476,8 @@ function Editor(){
      <RangeSlider label="Zoom" min={100} max={maxZoom*100} value={Math.round((frame?.scale??1)*100)} onChange={v=>zoom(v/100)}/>
      <output>{Number((frame?.scale??1).toFixed(2))}×</output>
     </div>}
-    {video&&<Button className="playback" disabled={saving} icon={playing?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>} aria-label={playing?'Pause video':'Play video'} onClick={()=>play(v=>!v)}/>}
+    {(video||gradient)&&<Button className="playback" disabled={saving} icon={rolling?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>}
+     aria-label={(rolling?'Pause ':'Play ')+(video?'video':'background')} onClick={()=>video?play(v=>!v):setPaused(v=>!v)}/>}
     {expanded&&!!mode&&moveButton}
     {expanded&&magnifier}
     <Button id="expand" icon={expanded?<Minimize2/>:<Maximize2/>} aria-label={expanded?'Exit preview':'Expand preview'} title={expanded?'Exit preview (Esc)':'Expand preview'} onClick={toggleFocus}/>
@@ -479,19 +503,26 @@ function Editor(){
    </div>
      </div>
    <div className="export" data-glass-group="row">
-    {(!mode||video)&&<Button id="format" className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={formatLabel} title={mode?formatLabel:pixels}>
-     {mode?(alpha?'Transparent':'Light gray'):format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
-    </Button>}
-    {sizePanel&&(!mode||video)&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
-     {mode?<div className="video-formats">
-      {['Transparent','Light gray'].map((label,i)=><button key={label} aria-pressed={alpha===!i} onClick={()=>{setAlpha(!i);setPanel('');document.getElementById('format').focus()}}>
-       <span>{label}</span><small>{i?'MP4':'WebM'}</small><Check/></button>)}
-     </div>:formats.map(([label,px],i)=><button key={i} aria-pressed={i===format} onClick={()=>{setFormat(i);setPanel('');document.getElementById('format').focus()}}>
+    <Button id={formatId} className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={formatLabel} title={mode?backgrounds[background]:pixels}>
+     {mode?<><Swatch value={background}/><span>Background</span></>:format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
+    </Button>
+    {sizePanel&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
+     {mode?<div className="background-options">
+      {Object.entries(backgrounds).map(([key,label])=><button key={key} aria-pressed={background===key} onClick={()=>{setBackground(key);setDone(null);setPanel('');document.getElementById(formatId).focus({preventScroll:true})}}>
+       <Swatch value={key}/><span>{label}</span><Check/></button>)}
+     </div>:formats.map(([label,px],i)=><button key={i} aria-pressed={i===format} onClick={()=>{setFormat(i);setPanel('');document.getElementById('format').focus({preventScroll:true})}}>
       <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
-    <Button id="save" aria-label={video?(saving?"Cancel video export":"Export video"):"Export"} disabled={saving?!controller.current:!canExport} aria-busy={saving} onClick={download} title={video?saving?'Cancel video export':mode&&alpha?'Export transparent WebM':'Export video':'Download PNG'}>
-      {!saving&&(done===composition?<Check className="mobile-icon"/>:<Download className="mobile-icon"/>)}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?video?<span className="export-progress">{percent}%<X aria-hidden="true"/></span>:"Saving":done===composition?"Saved":video&&mode?(alpha?"WebM":"MP4"):"Export"}</span>
+    <Button id="save" className="trigger" aria-label={encoding?'Cancel video export':gradient?'Export':video?'Export video':'Export'}
+     disabled={saving?!encoding:!canExport} aria-expanded={gradient?panel==='save':undefined} aria-busy={saving}
+     onClick={()=>gradient&&!saving?toggle('save'):download(!!video)}
+     title={encoding?'Cancel video export':gradient?'Export image or video':video?mode?'Export transparent WebM':'Export video':'Download PNG'}>
+      {!saving&&(done===composition?<Check className="mobile-icon"/>:<Download className="mobile-icon"/>)}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?encoding?<span className="export-progress">{percent}%<X aria-hidden="true"/></span>:"Saving":done===composition?"Saved":video&&mode&&alpha?'WebM':'Export'}</span>
     </Button>
+    {savePanel&&gradient&&<div ref={savePanel} inert={panel!=='save'} className="frost popup export-options" role="group" aria-label="Export as">
+     <button onClick={()=>download(false)}>Image<small>PNG</small></button>
+     <button onClick={()=>download(true)}>Video<small>{video?'Full clip':loopSeconds+'s loop'}</small></button>
+    </div>}
    </div>
     </footer>
    </section>

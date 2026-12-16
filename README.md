@@ -9,14 +9,15 @@ MockFacet is a browser-based studio for creating device mockups from screenshots
 1. Open a scene or the 360° device card in the catalog.
 2. Select **Add media**, drag a file onto the page, or paste a screenshot. Use PNG, JPEG, or WebP for images and MP4 or WebM for video. For Figma designs, use **Copy as PNG**. Start with a screen-only image without a device frame.
 3. Use **Adjust** to change brightness, reflections, or crop position. A source size of 1206 × 2622 matches the current device display.
-4. Choose an export size or video background, then select **Export**. Editor controls are excluded from the output.
+4. Choose an export size for a scene or a background for the 3D device, then select **Export**. Editor controls are excluded from the output.
 
 Screenshots and videos are processed in the browser. Refreshing the page clears the imported media and restores the default wallpaper. Saved and recently opened mockup IDs stay in local browser storage.
 
 ## Scenes and devices
 
 - **Scenes** include Backlight, Frosted glass, Silver lines, and Noir / Daylight. Silver lines and Noir / Daylight have lighting switches. Scene exports support 3840 × 2160, 1920 × 1080, 1080 × 1350, and 1080 × 1080. Video exports use MP4 when the browser supports the required encoder and fall back to WebM.
-- **Devices** includes an interactive iPhone 18 Pro render with Silver, Black, Glacier, and Burgundy finishes. Select a color on the catalog card or in the editor. At 1×, PNG exports have a transparent background and are cropped around the whole device with a small margin. Video exports offer transparent WebM or a light gray background with MP4 where supported.
+- **Devices** includes an interactive iPhone 18 Pro render with Silver, Black, Glacier, and Burgundy finishes. Select a color on the catalog card or in the editor. The default **Transparent** setting exports PNG or WebM with alpha. At 1× with the device centered, transparent exports fit the phone with a small margin.
+- **Background** also offers animated **Dark** and **Light gray** gradients. Pause to pick a frame, then choose **Export → Image** for a PNG of the entire stage. **Export → Video** creates a seamless 12-second loop for a still screen or keeps the duration of an uploaded clip. The browser uses MP4 when supported and falls back to WebM.
 - **Zoom** uses the slider from 1× to 16×. Drag to rotate at any scale. Select **Move device** to drag the phone horizontally or vertically at any scale. Select it again to rotate. Shift-drag also moves the phone. When zoomed, pan with two fingers. PNG and video exports use the visible area. Set the slider to 1× to fit the whole device.
 - **Rotation** works by dragging across the device. Drag in an arc near the canvas edge, twist with two fingers, or scroll over the device to rotate it in the plane of the screen. On a keyboard, use the arrow keys to change the angle and `[` or `]` to roll the device. Hold Shift for 1° steps instead of 5°. **Reset rotation** centers the device and restores the front view at 1×.
 

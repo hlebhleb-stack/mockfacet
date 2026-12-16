@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {Glass} from './glass'
+import {Backdrop} from './BackdropLayer'
 import {Button,Finishes,Lighting} from './controls'
 import {Search,Heart,X,Rotate3d,ChevronDown,Check,Plus,RefreshCw} from 'lucide-react'
 import {baseId,lightingFor} from './lighting.mjs'
@@ -163,7 +164,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
  },[grid,open,items,input,settings,demo,missing,finish])
 }
 
-export function Library({open,onNotice,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove}){
+export function Library({open,onNotice,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove,background}){
  const mobile=useSyncExternalStore(subscribeLayout,()=>mobileCatalog.matches)
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
@@ -317,6 +318,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
        if(e.detail&&start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)return
        select(card)
       }}>
+      {open&&!photo&&background!=='transparent'&&<Backdrop value={background} size={448}/>}
       {layers.map(layer=>{
        if(!open&&!photo&&demo)return null
        const preview=photo?layer.preview:sceneById.get(id).covers?.[finish]

@@ -1,5 +1,6 @@
 const {renderHandset,softwareMesh}=handset
 import {render,texture} from './studio'
+import {paintBackdrop} from './backdrop'
 
 // Run one job at a time. A busy slider only needs its latest pending frame.
 let worker,active=false,lastInput,remaining=0
@@ -17,7 +18,19 @@ if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&
  try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
 }
 const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,ratio].join('/')
-async function paint({sc,input,width,settings,ratio,output,dynamic}){
+async function paint(params){
+ let {sc,input,width,settings,ratio,output,dynamic}=params
+ if(output&&settings.background){
+  const frame=await paint({...params,output:false})
+  try{
+   const {width,height}=frame
+   const canvas=Object.assign(document.createElement('canvas'),{width,height})
+   const g=canvas.getContext('2d')
+   paintBackdrop(g,Number(settings.background==='light'),settings.time)
+   g.drawImage(frame,0,0)
+   return {width,height,png:await new Promise(resolve=>canvas.toBlob(resolve))}
+  }finally{frame.close?.()}
+ }
  if(!sc.photo&&!worker){
   const result=await renderHandset(input,width,settings,output)
   if(result){result.gpu=true;return result}

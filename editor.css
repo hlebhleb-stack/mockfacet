@@ -64,7 +64,7 @@ header .lighting+#expand{margin-left:var(--pair-gap)}
 main .action:disabled{cursor:wait}
 main .action>svg{display:block}
 main .action.back>svg{width:20px;height:20px}
-#format .down{width:15px;height:15px;display:block}
+:is(#format,#background) .down{width:15px;height:15px;display:block}
 .screen-actions,.import,.export,.tools,.topline,.adjust>div:first-child,.reset,.close,.rail,.strip{display:flex;align-items:center;gap:8px}
 .screen-actions,.export,.strip{position:relative}
 .screen-actions,.import,.export{gap:var(--pair-gap)}
@@ -96,11 +96,10 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 .adjust output{margin-left:auto;color:#393939;font-size:13px;font-variant-numeric:tabular-nums}
 .sizes{right:0;padding:7px;width:232px;transform-origin:bottom right}
 .sizes button{display:flex;align-items:center;padding:0 12px;height:43px;gap:10px;border-radius:17px;width:100%;font-weight:550}
-.sizes button:hover,.close:hover,.reset:hover{background:#0000000c;border-radius:18px}
+.close:hover,.reset:hover{background:#0000000c;border-radius:18px}
 .sizes span{min-width:38px;text-align:left}
 .sizes small{font-size:13px;font-weight:400;color:#393939;font-variant-numeric:tabular-nums}
-.sizes svg{margin-left:auto;visibility:hidden}
-.sizes [aria-pressed=true] svg{visibility:visible}
+.sizes svg{margin-left:auto}
 .drop{position:absolute;inset:0;background:#0006;display:grid;place-items:center;z-index:5;pointer-events:none}
 .drop>div,.notice{display:flex;gap:12px;align-items:center;padding:14px 22px;border-radius:28px}
 .notice{position:absolute;left:50%;transform:translateX(-50%);top:100px;z-index:4;width:max-content;max-width:90%;pointer-events:none;text-align:center}
@@ -113,7 +112,7 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 main.expanded .artboard .stage{inset:0}
 main.expanded .artboard header{inset:var(--space) var(--space) auto}
 /* Evaluate the layout against the editor box on rotation and window resize. */
-#root:has(>main:not([hidden])){height:100dvh;container:editor / size}
+#root:has(>main:not([hidden])){height:100dvh;overflow:clip;container:editor / size}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Motion is scoped to the editor. Export always uses the unanimated render. */
 :root{--lighting-time:360ms;--settle:cubic-bezier(.2,.8,.25,1)}
@@ -240,14 +239,14 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  padding:0 12px;border-radius:14px;font-weight:500;letter-spacing:-.02em
 }
 .filter-menu button:focus-visible{outline:none;text-decoration:underline;text-underline-offset:4px}
-.filter-menu button svg{
+:is(.filter-menu,.sizes) button svg{
  width:16px;height:16px;opacity:0;stroke-dasharray:24;stroke-dashoffset:24;
  transition:opacity .13s,stroke-dashoffset .2s var(--settle)
 }
-.filter-menu [aria-checked=true] svg{opacity:1;stroke-dashoffset:0}
+.filter-menu [aria-checked=true] svg,.sizes [aria-pressed=true] svg{opacity:1;stroke-dashoffset:0}
 @media(hover:hover) and (pointer:fine){
- .filter-menu:has(button:hover) button:not(:hover) svg{opacity:0;stroke-dashoffset:24}
- .filter-menu button:hover svg{opacity:1;stroke-dashoffset:0;transition-duration:.18s,.32s}
+ :is(.filter-menu,.sizes):has(button:hover) button:not(:hover) svg{opacity:0;stroke-dashoffset:24}
+ :is(.filter-menu,.sizes) button:hover svg{opacity:1;stroke-dashoffset:0;transition-duration:.18s,.32s}
 }
 @media(prefers-reduced-motion:reduce){
  .filter-menu,.filter-menu[inert],.categories>.action svg,.action{transition:none}
@@ -331,8 +330,24 @@ header .playback{margin-left:var(--pair-gap)}
 header .playback svg{width:16px;height:16px;stroke-width:2}
 header:not(:has(.lighting)) .playback{margin-left:auto}
 header .playback+#expand{margin-left:var(--pair-gap)}
-.device .sizes:has(.video-formats){width:224px}
-.device[data-solid] #hero.transparent{background:#f3f3f3}
+.device .stage{
+ isolation:isolate;border-radius:var(--radius);
+ background:#f6f6f6 conic-gradient(#00000006 25%,transparent 0 50%,#00000006 0 75%,transparent 0) 0 0/24px 24px
+}
+.device.expanded .stage{border-radius:0}
+.device #hero.transparent{background:none}
+.backdrop{
+ position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+ width:100%;height:100%;opacity:0;transition:opacity .4s var(--settle)
+}
+.device[data-solid] .backdrop{opacity:1}
+[data-swatch]{
+ display:inline-block;flex:none;width:20px;height:20px;border-radius:7px;
+ box-shadow:inset 0 0 0 1px #00000012
+}
+[data-swatch=transparent]{background:#fafafa conic-gradient(#d2d2d6 25%,transparent 0 50%,#d2d2d6 0 75%,transparent 0) 0 0/10px 10px}
+.background-options [data-swatch]{width:28px;height:24px;border-radius:8px}
+.background-options button{gap:9px}
 
 /* Keep the footer at the foot of short result lists and after the last card. */
 .catalog{display:flex;flex-direction:column}
@@ -502,7 +517,10 @@ header .playback+#expand{margin-left:var(--pair-gap)}
 .zoom-control output{width:44px;text-align:right}
 .device .detail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .device .detail+.finish-fade{position:absolute;inset:0;object-fit:fill}
-.device[data-zoomed=true] .stage{background:#f6f6f6 conic-gradient(#00000006 25%,transparent 0 50%,#00000006 0 75%,transparent 0) 0 0/24px 24px}
-.device[data-zoomed=true][data-solid] .stage{background:#f3f3f3}
-.device[data-zoomed=true] #hero.transparent{background:none}
 .device .stage:has(.detail:not([hidden])) #hero{visibility:hidden}
+.cutout .open-result{isolation:isolate}
+.cutout .open-result .backdrop{width:100%;height:100%;object-fit:fill;opacity:1;transform:none}
+.export-options{right:0;width:186px;padding:7px;transform-origin:bottom right}
+.export-options button{display:flex;align-items:center;justify-content:space-between;width:100%;height:44px;padding:0 12px;border-radius:14px;font-weight:500;transition:opacity .2s}
+.export-options small{color:#606065;font-weight:400;font-variant-numeric:tabular-nums}
+.export-options button:hover{opacity:.68}
