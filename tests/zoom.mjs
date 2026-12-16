@@ -29,7 +29,7 @@ await run(async(browser,url)=>{
    await page.mouse.up()
    assert.deepEqual(await translation(),[-42,55])
    await page.click('[aria-label="Reset rotation"]')
-   assert.equal(await slider.inputValue(),value)
+   assert.equal(await slider.inputValue(),'100')
    assert.equal(await page.locator('.move-device').getAttribute('aria-pressed'),'false')
   }
   await slider.press('End')
@@ -52,7 +52,7 @@ await run(async(browser,url)=>{
   const alpha=t=>data[4*(width*(height/2)+Math.floor(width*t))+3]
   assert.equal(alpha(.15),0)
   assert.equal(alpha(.85),255)
-  await slider.press('Home')
+  await page.click('[aria-label="Reset rotation"]')
   await page.waitForSelector('main[data-zoomed=false]')
   const [full]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
   const png=PNG.sync.read(await readFile(await full.path()))

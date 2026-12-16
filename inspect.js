@@ -35,7 +35,7 @@ export function useInspection(enabled,stage,hero,dismiss,device){
    if(next===1)apply(1,0,0)
    else apply(next,x*next/scale,y*next/scale)
   }
-  pan.current=(dx,dy)=>apply(scale,dx==null?0:x+dx,dy==null?0:y+dy)
+  pan.current=(dx,dy)=>apply(scale,x+dx,y+dy)
   function read(points){
    const [a,b=a]=points,box=area.getBoundingClientRect()
    return {x:(a.clientX+b.clientX-box.left-box.right)/2,

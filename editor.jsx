@@ -473,7 +473,7 @@ function Editor(){
    <span className="gesture">{moving?'Drag to move · Click Move again to rotate':zoomed?'Drag to rotate · Shift-drag to pan':<><Rotate3d/>Drag to rotate · Scroll to tilt</>}</span>
    <div className="orbit-actions" data-glass-group="row">
     {moveButton}
-    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);pan.current?.();quick(false);rotate(front)}}/>
+    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);zoom(1);quick(false);rotate(front)}}/>
    </div>
   </div>}
   {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">
