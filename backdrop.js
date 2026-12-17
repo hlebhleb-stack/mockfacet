@@ -95,12 +95,12 @@ function drift(data,n,t){
  }
 }
 
-// Dark cherry, coral and apricot. Sample the palette once so each frame
+// Burnt orange, tangerine and apricot. Sample the palette once so each frame
 // only needs to move the broad bands of light through it.
 const warm=[
- [52,87,144,204,245,255,255,255,255],
- [5,8,17,34,67,112,159,198,231],
- [29,39,50,55,59,68,95,148,207]
+ [130,174,216,245,255,255,255,255,255],
+ [47,60,78,101,130,157,184,211,237],
+ [5,6,8,12,24,49,85,142,209]
 ]
 const palette=new Uint8ClampedArray(1024*3)
 for(let i=0;i<1024;i++){

@@ -210,7 +210,7 @@ await run(async(browser,url)=>{
  const [warm]=await Promise.all([page.waitForEvent('download'),page.tap('.export-options button:first-child')])
  const ember=PNG.sync.read(await readFile(await warm.path()))
  const top=4*Math.floor(ember.width/2),bottom=top+4*ember.width*(ember.height-1)
- assert.ok(ember.data[top]>ember.data[top+2]&&ember.data[top+2]>ember.data[top+1],'Ember must have cherry shadows')
+ assert.ok(ember.data[top]>110&&ember.data[top]>ember.data[top+1]&&ember.data[top+1]>ember.data[top+2]+25,'Ember must have burnt orange shadows')
  assert.ok(ember.data[bottom]>240&&ember.data[bottom+1]>175&&ember.data[bottom+1]>ember.data[bottom+2],'Ember must have apricot highlights')
  await page.tap('#background')
  await page.tap('.background-options [data-swatch=transparent]')

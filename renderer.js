@@ -15,7 +15,13 @@ const budget=12_000_000 // 48 MB of RGBA preview pixels, never cache full export
 if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&typeof Worker!=='undefined'){
  const sources=handsetSources.map(src=>new URL(src,location.href).href)
  const url=URL.createObjectURL(new Blob(['const handsetSources=',JSON.stringify(sources),';',document.getElementById('handset-engine').textContent,'\n;',renderSource],{type:'text/javascript'}))
- try{worker=new Worker(url)}catch{}finally{URL.revokeObjectURL(url)}
+ // WebKit can still be fetching the script after the constructor returns.
+ const release=()=>URL.revokeObjectURL(url)
+ try{
+  worker=new Worker(url)
+  worker.addEventListener('message',release,{once:true})
+  worker.addEventListener('error',release,{once:true})
+ }catch{release()}
 }
 const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,sc.photo?null:settings.lightAngle,ratio].join('/')
 async function paint(params){

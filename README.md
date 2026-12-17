@@ -11,13 +11,13 @@ MockFacet is a browser-based studio for creating device mockups from screenshots
 3. Use **Adjust** to change brightness, reflections, or crop position. A source size of 1206 × 2622 matches the current device display.
 4. Choose an export size for a scene or a background for the 3D device, then select **Export**. Editor controls are excluded from the output.
 
-Screenshots and videos are processed in the browser. Refreshing the page clears the imported media and restores the default wallpaper. Saved and recently opened mockup IDs stay in local browser storage.
+Screenshots and videos are processed in the browser. Refreshing the page clears the imported media and restores the default wallpaper. A heart bookmarks a mockup template. Sign in to sync Saved and Recent across devices.
 
 ## Scenes and devices
 
 - **Scenes** include Backlight, Frosted glass, Silver lines, and Noir / Daylight. Silver lines and Noir / Daylight have lighting switches. Scene exports support 3840 × 2160, 1920 × 1080, 1080 × 1350, and 1080 × 1080. Video exports use MP4 when the browser supports the required encoder and fall back to WebM.
 - **Devices** include interactive 360° models of the iPhone 18 Pro (Silver, Black, Glacier, Burgundy) and the iPhone 17 (Lavender, Sage, Mist Blue, White, Black). Each model remembers its own finish during the session. Select a color on the catalog card or in the editor. The default **Transparent** setting exports PNG or WebM with alpha. At 1× with the device centered, transparent exports fit the phone with a small margin.
-- **Background** offers three animated gradients. **Horizon** glows from below in black and white. **Drift** moves a soft silver shadow diagonally across a nearly white background. **Ember** sends broad waves of apricot and coral up through dark cherry. Pause to pick a frame, then choose **Export → Image** for a PNG of the entire stage. **Export → Video** creates a seamless 12-second loop for a still screen or keeps the duration of an uploaded clip. The browser uses MP4 when supported and falls back to WebM.
+- **Background** offers three animated gradients. **Horizon** glows from below in black and white. **Drift** moves a soft silver shadow diagonally across a nearly white background. **Ember** sends waves of tangerine and apricot through burnt orange. Pause to pick a frame, then choose **Export → Image** for a PNG of the entire stage. **Export → Video** creates a seamless 12-second loop for a still screen or keeps the duration of an uploaded clip. The browser uses MP4 when supported and falls back to WebM.
 - **Adjust → Light direction** moves the studio lighting around the 3D device. Tap the ring or drag its white handle. Angles run clockwise from the top. With the dial focused, press an arrow key for 15° steps or hold Shift for 1° steps. The light stays in place as you rotate the phone and carries over to image and video exports. **Reset** in Adjust restores the top-left light (315°) and the other adjustments.
 - **Zoom** ranges from 0.25× to 16×. Drag left from 1× to leave more room around the phone. Each doubling uses the same amount of slider travel. Drag to rotate at any scale. Select **Move device** to drag the phone horizontally or vertically at any scale. Select it again to rotate. Shift-drag also moves the phone. When zoomed, pan with two fingers. PNG and video exports use the visible area. Use **Reset rotation** to restore the centered 1× view.
 - **Rotation** works by dragging across the device. Drag in an arc near the canvas edge, twist with two fingers, or scroll over the device to rotate it in the plane of the screen. On a keyboard, use the arrow keys to change the angle and `[` or `]` to roll the device. Hold Shift for 1° steps instead of 5°. **Reset rotation** centers the device and restores the front view at 1×.
@@ -53,7 +53,9 @@ Set these build environment variables on Vercel, or export them before running t
 3. Enable each provider in Supabase Auth. Use the callback URL shown by Supabase when creating the [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [X](https://supabase.com/docs/guides/auth/social-sign-in/auth-twitter), and [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) applications. Store provider credentials in Supabase.
 4. Rebuild and verify each configured provider against the public domain before publishing the sign-in options.
 
-Supabase Auth stores account identities. Screenshots, videos, favorites, and recent mockups continue to use local browser storage or memory. Contact the address on the Privacy page to request account deletion.
+Supabase Auth stores account identities and small per-card preferences in user metadata. Saved and Recent sync card IDs and timestamps. Each browser queues offline edits for the signed-in account. Open Account to check sync status or retry. The browser remembers the last successful sign-in method.
+
+To bring older favorites into an account, open the site in the browser where you saved them and sign in. Existing account changes take priority over older browser data. Guest history stays on that device. Media and editor settings stay local. Contact the address on the Privacy page to request account deletion.
 
 ## Rendering and assets
 

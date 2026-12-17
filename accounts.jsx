@@ -12,13 +12,21 @@ const providers = [
 ]
 const config = accountConfig
 const enabledProviders = providers.filter(([id]) => config?.methods.includes(id))
-const auth = config && location.protocol !== 'file:' ? createClient(config.url, config.key, {
+export const auth = config && location.protocol !== 'file:' ? createClient(config.url, config.key, {
  auth: {flowType: 'pkce'}
 }).auth : null
 
-export function AccountButton(){
+const lastKey='mockups/last-provider'
+const requestKey='mockups/oauth-provider'
+const callback=new URLSearchParams(location.search).has('code')
+function lastProvider(){
+ try{return localStorage.getItem(lastKey)}catch{return null}
+}
+
+export function AccountButton({library,refresh,onBrowse}){
+ const {user,saved,recent,failed,syncing}=library
  const [open, setOpen] = useState(false)
- const [session, setSession] = useState(null)
+ const [last, setLast] = useState(lastProvider)
  const [mode, setMode] = useState('signup')
  const [email, setEmail] = useState('')
  const [code, setCode] = useState('')
@@ -32,7 +40,21 @@ export function AccountButton(){
 
  useEffect(() => {
   if(!auth) return
-  const {data: {subscription}} = auth.onAuthStateChange((_event, current) => setSession(current))
+  const {data: {subscription}} = auth.onAuthStateChange((event, session) => {
+   if(!session||!['SIGNED_IN','INITIAL_SESSION'].includes(event))return
+   const identities=session.user.identities??[]
+   const latest=identities.slice().sort((a,b)=>Date.parse(b.last_sign_in_at)-Date.parse(a.last_sign_in_at))[0]
+   let method=latest?.provider??session.user.app_metadata?.provider
+   try{
+    const requested=sessionStorage.getItem(requestKey)
+    if(callback&&requested&&identities.some(i=>i.provider===requested))method=requested
+    sessionStorage.removeItem(requestKey)
+   }catch{}
+   if(method==='twitter')method='x'
+   if(!config.methods.includes(method))return
+   setLast(method)
+   try{localStorage.setItem(lastKey,method)}catch{}
+  })
   return () => subscription.unsubscribe()
  }, [])
 
@@ -102,14 +124,17 @@ export function AccountButton(){
   const redirectTo = new URL(location.pathname, location.origin).href
   run(async () => {
    const result = await auth.signInWithOAuth({provider, options:{redirectTo, skipBrowserRedirect:true}})
-   if(result.data?.url) location.assign(result.data.url)
+   if(result.data?.url){
+    try{sessionStorage.setItem(requestKey,provider)}catch{}
+    location.assign(result.data.url)
+   }
    return result
   }, 'Could not open this provider. Try again or choose another sign-in method.')
  }
 
  return <>
-  <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-   {session ? 'Account' : 'Sign up'}
+  <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" disabled={user===undefined} onClick={() => {refresh();setOpen(true)}}>
+   {user ? 'Account' : 'Sign up'}
   </Button>
   {open && <dialog ref={dialog} className="account-dialog frost" aria-labelledby="account-title" onClose={close}
    onClick={event => {
@@ -122,19 +147,25 @@ export function AccountButton(){
    <div className="account-heading">
     <img src={mockfacet} width="40" height="40" alt="" draggable={false}/>
     <h2 ref={title} tabIndex={-1} id="account-title" aria-live="polite">
-     <span key={mode}>{session ? 'Your account' : mode === 'signup' ? 'Create an account' : 'Sign in'}</span>
+     <span key={mode}>{user ? 'Your account' : mode === 'signup' ? 'Create an account' : 'Sign in'}</span>
     </h2>
     <button className="close" type="button" aria-label="Close account" disabled={pending}
      onClick={dismiss}><X aria-hidden="true"/></button>
    </div>
-   {session ? <>
-    <p>{session.user.email || 'Signed in with a connected provider'}</p>
+   {user ? <>
+    <p>{user.email || 'Signed in with a connected provider'}</p>
+    <div className="account-providers library-links">
+     {['Saved','Recent'].map((label,i)=><button type="button" key={label} onClick={()=>{onBrowse(label);dismiss()}}>
+      {label}<span>{library.loading?'…':(i?recent:saved).length}</span>
+     </button>)}
+    </div>
+    <p className="sync-status" role="status">{failed?<>Sync paused. <button onClick={refresh}>Retry</button></>:syncing?'Syncing…':'Library synced'}</p>
     <button type="button" className="account-submit" disabled={pending}
      onClick={() => run(() => auth.signOut({scope:'local'}), 'Could not sign out. Try again.', dismiss)}>Sign out</button>
    </> : <>
     {!sent && enabledProviders.length > 0 && <div className="account-providers">
      {enabledProviders.map(([id, name, Logo]) => <button key={id} type="button" disabled={pending}
-      onClick={() => oauth(id)}><Logo/>Continue with {name}</button>)}
+      onClick={() => oauth(id)}><Logo/><span>Continue with {name}</span>{last===id&&<small>Last used</small>}</button>)}
     </div>}
     {config.methods.includes('email') && <form className="account-form" onSubmit={submit}>
      {sent ? <>
@@ -156,6 +187,7 @@ export function AccountButton(){
       {sent ? 'Request a new code' : mode === 'login' ? 'Sign up' : 'Sign in'}
      </button>
     </div>
+    {!!saved.length&&<p className="sync-status">Signing in adds this browser’s saved mockups to your account.</p>}
    </>}
    {error && <p className="account-error" role="alert">{error}</p>}
   </dialog>}

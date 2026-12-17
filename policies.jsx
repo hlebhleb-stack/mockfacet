@@ -12,10 +12,11 @@ const notices={
    <p>{owner} operates MockFacet and is responsible for how the site handles your information.</p>
    <h2>Files and preferences</h2>
    <p>Your browser creates the mockup on your device. Images and videos you open in the editor stay there. Reloading clears the current project, so download your work before leaving.</p>
-   <p>Search runs locally. Your browser remembers saved and recent mockup IDs and the lighting you chose until you change them or clear site data.</p>
+   <p>Search runs locally. Your browser remembers your lighting choices. As a guest, your saved and recent mockups stay in this browser.</p>
    <h2>Hosting</h2>
    <p>Vercel hosts mockfacet.com. It may process your IP address, approximate location, browser details and request logs. We rely on our legitimate interest in delivering the site, fixing errors and preventing abuse. See <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s privacy notice</a> for details about data transfers and retention.</p>
    <h2>Accounts</h2>
+   <p>When you sign in, saved cards from this browser move to your account. Guest viewing history stays on this device. While signed in, MockFacet stores the IDs and timestamps of cards you save, remove or open in Supabase so Saved and Recent work across devices.</p>
    <p>MockFacet works without an account. If you choose to sign in, Supabase Auth processes your email address, account ID, and sign-in records. A social sign-in provider may share your account identifier and profile details with Supabase. Email the contact below to request deletion of your account.</p>
    <h2>Privacy requests</h2>
    <p>If you email us, we use your address and message to respond and keep the correspondence as needed to resolve your request.</p>
@@ -42,12 +43,13 @@ const notices={
   content:<>
    <p>MockFacet uses browser storage to remember your choices. The editor sets no advertising or analytics cookies.</p>
    <h2>On this device</h2>
-   <p>Saved keeps the IDs of mockups you mark with a heart. Recent keeps the last 24 mockup IDs you opened. For scenes with two lighting options, the browser remembers your last choice.</p>
+   <p>Saved keeps the IDs of mockups you mark with a heart. Recent remembers mockups you opened. For scenes with two lighting options, the browser remembers your last choice.</p>
    <p>These entries contain no images or videos. They stay until you change them or clear site data. If you block storage, your choices may last only for this visit.</p>
    <h2>Sign-in storage</h2>
+   <p>The browser remembers which sign-in method to label “Last used”. It keeps a copy of your account library while signed in. If a change cannot sync, this browser keeps it for the same account to retry.</p>
    <p>If you sign in, MockFacet stores session tokens in your browser’s local storage to keep you signed in. Signing out clears the session from this browser. The sign-in provider may use cookies on its own website.</p>
    <h2>Clearing site data</h2>
-   <p>Tap the heart again to remove a saved mockup. To reset everything, find mockfacet.com in your browser’s site data settings and clear its data. Download work in progress first. Files already on your device won’t be affected.</p>
+   <p>Tap the heart again to remove a saved mockup. Clearing site data for mockfacet.com removes local preferences and pending changes. Your synced library stays in your account. Download work in progress first.</p>
   </>
  }
 }
@@ -138,7 +140,7 @@ export function PolicyDialog({id,onOpen,onDismiss}){
   </header>
   <article>
    <h1 id="policy-title" tabIndex={-1}>{title}</h1>
-   <time dateTime="2026-12-15">December 15, 2026</time>
+   <time dateTime="2026-12-17">December 17, 2026</time>
    {content}
    <address>{owner}<br/><a href={'mailto:'+email}>{email}</a></address>
   </article>

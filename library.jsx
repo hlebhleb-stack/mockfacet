@@ -9,7 +9,8 @@ import {indexCollections} from './collections.mjs'
 import {fadeFinish,fillHeart,showCover} from './motion'
 import {requestFrame} from './renderer'
 import {CatalogFooter} from './policies'
-import {AccountButton} from './accounts'
+import {AccountButton,auth} from './accounts'
+import {createLibrary} from './library-sync'
 import mockfacet from './mockfacet.svg'
 
 const search=indexCatalog(scenes)
@@ -72,25 +73,8 @@ function CatalogFilter({value,onChange,open}){
   </div>
  </div>
 }
-// Keep Recent usable in private windows and file URLs where persistence is denied.
-const transient=new Map()
-function readList(key){
- if(transient.has(key))return transient.get(key)
- try{
-  const ids=JSON.parse(localStorage.getItem('mockups/'+key))
-  if(Array.isArray(ids))return ids.filter(id=>sceneById.has(id))
- }catch{}
- return []
-}
-function store(key,ids){
- try{
-  localStorage.setItem('mockups/'+key,JSON.stringify(ids))
-  transient.delete(key)
- }catch{transient.set(key,ids)}
-}
-export function remember(id){
- store('recent',[id,...readList('recent').filter(n=>cardId(n)!==cardId(id))].slice(0,24))
-}
+const library=createLibrary(auth,accountConfig,cardId,cards(scenes).map(card=>card.id))
+export const remember=library.remember
 
 function DeviceCover({covers,finish,id,onError}){
  const current=useRef(null)
@@ -169,7 +153,15 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
  const [query,type]=useState(''),[scope,filter]=useState('All')
- const [saved,save]=useState(()=>[...new Set(readList('saved').map(cardId))])
+ const collection=useSyncExternalStore(library.subscribe,library.snapshot)
+ const {saved,recent,user,failed,loading}=collection
+ const personal=scope==='Saved'||scope==='Recent'
+ useEffect(()=>{
+  if(!user||!personal||!open)return
+  library.refresh()
+  const timer=setInterval(library.refresh,30000)
+  return ()=>clearInterval(timer)
+ },[user,personal,scope,open])
  const [missing,setMissing]=useState(()=>new Set())
  const [active,highlight]=useState(-1)
  useLayoutEffect(()=>{
@@ -180,17 +172,18 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
  },[open])
  const result=useMemo(()=>search(query),[query])
  const [leaving,holdOrder]=useState(null)
- const savedOrder=scope==='Saved'?leaving??saved:null
+ const savedOrder=scope==='Saved'?(leaving&&leaving.user===user?leaving.order:saved):null
+ const recentOrder=scope==='Recent'?recent:null
  const matchesByCard=useMemo(()=>{
   const matches=result.items
   if(scope==='Scenes')return cards(matches.filter(s=>s.photo))
   if(scope==='Devices')return cards(matches.filter(s=>!s.photo))
   if(scope==='Saved')return cards(matches,savedOrder)
-  if(scope==='Recent')return cards(matches,readList('recent'))
+  if(scope==='Recent')return cards(matches,recentOrder)
   const all=cards(matches)
   if(!query.trim())all.sort((a,b)=>Number(!!a.photo)-Number(!!b.photo))
   return all
- },[scope,result,query,savedOrder,open])
+ },[scope,result,query,savedOrder,recentOrder])
  // An explicit lighting search starts on the matching variant until the user switches it.
  const [override,setOverride]=useState(null)
  const items=useMemo(()=>matchesByCard.map(card=>{
@@ -214,16 +207,15 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
  },[open])
  function toggle(sc,button){
   const saving=!saved.includes(sc.id)
-  const next=saving?[sc.id,...saved]:saved.filter(id=>id!==sc.id)
   const animation=fillHeart(button.querySelector('.heart-fill'),saving)
   // Keep the unsaved card in place just long enough for the fill to recede.
   if(savedOrder&&!saving&&animation){
    const order=savedOrder.slice()
-   holdOrder(order)
-   const release=()=>holdOrder(current=>current===order?null:current)
+   holdOrder({user,order})
+   const release=()=>holdOrder(current=>current?.order===order?null:current)
    animation.onfinish=animation.oncancel=release
   }else if(leaving)holdOrder(null)
-  save(next);store('saved',next)
+  library.favorite(sc.id,saving)
  }
  function select(card){
   if(!card)return
@@ -297,10 +289,11 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
      <span className="upload-label">{uploaded?'Replace':'Add media'}</span>
      {uploaded?<RefreshCw aria-hidden="true"/>:<Plus aria-hidden="true"/>}
     </Button>
-    <AccountButton/>
+    <AccountButton library={collection} refresh={library.refresh} onBrowse={name=>{type('');changeFilter(name)}}/>
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>
+  {personal&&failed&&<p className="sync-status" role="status">Sync paused. <button onClick={library.refresh}>Retry</button></p>}
   <div className="shelf" id="results">
    {items.map((card,i)=>{
     const {id,selected,photo}=card,finish=colors[selected.device]
@@ -343,7 +336,8 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
     </article>
    })}
   </div>
-  {!items.length&&<div className="empty">
+  {!items.length&&personal&&loading&&<div className="empty" role="status">Loading {scope}…</div>}
+  {!items.length&&!(personal&&(loading||failed))&&<div className="empty">
    <strong>{emptyList?(scope==='Saved'?'No saved mockups':'No recent mockups'):'No matching mockups'}</strong>
    {(!mobile||emptyList)&&<p>{emptyList?(scope==='Saved'?'Use the heart to keep a mockup here.':'Mockups you open will appear here.'):limited?'Try searching the whole library.':'Try a device, angle or setting.'}</p>}
    <div className="empty-actions" data-glass-group="row">
