@@ -12,9 +12,10 @@ const providers = [
 ]
 const config = accountConfig
 const enabledProviders = providers.filter(([id]) => config?.methods.includes(id))
-export const auth = config && location.protocol !== 'file:' ? createClient(config.url, config.key, {
+export const client = config && location.protocol !== 'file:' ? createClient(config.url, config.key, {
  auth: {flowType: 'pkce'}
-}).auth : null
+}) : null
+export const auth = client?.auth
 
 const lastKey='mockups/last-provider'
 const requestKey='mockups/oauth-provider'
@@ -23,7 +24,7 @@ function lastProvider(){
  try{return localStorage.getItem(lastKey)}catch{return null}
 }
 
-export function AccountButton({library,refresh,onBrowse}){
+export function AccountButton({library,refresh,onBrowse,onProjects}){
  const {user,saved,recent,failed,syncing}=library
  const [open, setOpen] = useState(false)
  const [last, setLast] = useState(lastProvider)
@@ -37,6 +38,7 @@ export function AccountButton({library,refresh,onBrowse}){
  const title = useRef(null)
  const trigger = useRef(null)
  const busy = useRef(false)
+ const showProjects=useRef(false)
 
  useEffect(() => {
   if(!auth) return
@@ -79,6 +81,8 @@ export function AccountButton({library,refresh,onBrowse}){
   switchMode('signup')
   setEmail('')
   trigger.current?.focus({preventScroll:true})
+  if(showProjects.current&&user)onProjects()
+  showProjects.current=false
  }
 
  function dismiss(){
@@ -155,6 +159,7 @@ export function AccountButton({library,refresh,onBrowse}){
    {user ? <>
     <p>{user.email || 'Signed in with a connected provider'}</p>
     <div className="account-providers library-links">
+     <button type="button" className="project-link" onClick={()=>{showProjects.current=true;dismiss()}}>Projects</button>
      {['Saved','Recent'].map((label,i)=><button type="button" key={label} onClick={()=>{onBrowse(label);dismiss()}}>
       {label}<span>{library.loading?'…':(i?recent:saved).length}</span>
      </button>)}

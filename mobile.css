@@ -104,9 +104,9 @@
  }
  main:not(.expanded) :is(.workspace,.artboard,footer,.screen-actions,.tools){display:contents}
  main:not(.expanded) header{position:static;grid-area:1/1/2/-1;justify-content:start;gap:var(--pair-gap)}
- main:not(.expanded) header :is(.lighting,.playback){margin:0}
+ main:not(.expanded) header :is(.lighting,.playback,.project-save){margin:0}
  main:not(.expanded) header #expand{margin-left:auto}
- main:not(.expanded).device[data-panel=""] .artboard .stage{margin-top:calc(44px + var(--gap))}
+ main:not(.expanded).device[data-panel=""] .artboard .stage-slot{margin-top:calc(44px + var(--gap))}
  /* Keep the glass and slider canvases sized while the sheet has the space. */
  main:not(.expanded) header .zoom-control{
   position:absolute;grid-area:2/1/3/-1;inset:0 0 auto;margin:0;z-index:1;
@@ -120,7 +120,7 @@
   main:not(.expanded)[data-panel]:not([data-panel=""]) .zoom-control{display:none}
  }
  main:not(.expanded) .import{grid-area:1/1/2/-1;justify-self:end;margin-right:calc(44px + var(--pair-gap));z-index:1}
- main:not(.expanded) .artboard .stage{position:relative;inset:auto;grid-area:2/1/3/-1;min-height:0;min-width:0}
+ main:not(.expanded) .artboard .stage-slot{position:relative;inset:auto;grid-area:2/1/3/-1;min-height:0;min-width:0}
  main:not(.expanded) #hero{min-width:0;min-height:0}
  main:not(.expanded)[data-panel=""]:has(.timeline){
   grid-template-rows:44px minmax(0,1fr) auto auto 44px
@@ -172,7 +172,7 @@
 @container editor (max-height:550px) and (orientation:landscape){
  main:not(.expanded){--pad:8px;gap:6px;--control-size:44px}
  main:not(.expanded) .artboard{width:100%;height:100%}
- main:not(.expanded) .artboard .stage{inset:0}
+ main:not(.expanded) .artboard .stage-slot{inset:0}
  main:not(.expanded) .artboard :is(header,footer){inset-inline:0}
  main:not(.expanded) .artboard header{top:0}
  main:not(.expanded) .artboard footer{bottom:0}
@@ -182,11 +182,11 @@
   left:calc(max(8px,env(safe-area-inset-left)) + 58px);
   right:calc(max(8px,env(safe-area-inset-right)) + 162px)
  }
- main:not(.expanded)[data-panel=""]:has(.timeline) .artboard .stage{top:48px}
+ main:not(.expanded)[data-panel=""]:has(.timeline) .artboard .stage-slot{top:48px}
  main:not(.expanded)[data-panel=""]:has(.timeline) .zoom-control{
   position:absolute;top:50px;left:50%;translate:-50% 0;margin:0;width:min(246px,65%)
  }
- main:not(.expanded)[data-panel]:not([data-panel=""]) .artboard .stage{top:48px;bottom:48px}
+ main:not(.expanded)[data-panel]:not([data-panel=""]) .artboard .stage-slot{top:48px;bottom:48px}
  main:not(.expanded) .thumb{width:70px;min-height:44px}
  main:not(.expanded) .rail{gap:14px}
  main:not(.expanded) .orbit-tools{gap:16px}
@@ -197,8 +197,8 @@
  main:not(.expanded) .adjust{display:grid;grid-template-columns:1fr;gap:0}
  main:not(.expanded) .adjust+.adjust{margin-top:0}
  main:not(.expanded) .slider{height:34px}
- main:not(.expanded)[data-panel=adjust] .artboard .stage{left:calc(min(290px,44vw) + 10px)}
- main:not(.expanded)[data-panel=format] .artboard .stage{right:242px}
+ main:not(.expanded)[data-panel=adjust] .artboard .stage-slot{left:calc(min(290px,44vw) + 10px)}
+ main:not(.expanded)[data-panel=format] .artboard .stage-slot{right:242px}
 }
 @media(pointer:coarse){
  .expanded.scene .stage{overflow:hidden;touch-action:none}
@@ -234,4 +234,15 @@
   justify-self:center;align-self:center;inset:auto;padding:0 6px;transform-origin:bottom center
  }
  main:not(.expanded) .export-options button{flex:1;gap:6px;padding:0 10px}
+}
+
+/* A video, a lighting switch and the project action can share seven controls. */
+@container editor (max-width:365px) and (orientation:portrait){
+ main.scene:not(.expanded):has(.project-save):has(.lighting):has(.playback){
+  --pair-gap:2px;--control-size:40px
+ }
+ main.scene:not(.expanded):has(.project-save):has(.lighting):has(.playback) .import{
+  margin-right:calc(var(--control-size) + var(--pair-gap))
+ }
+ main.scene:not(.expanded):has(.project-save):has(.lighting):has(.playback) #pick{width:var(--control-size)}
 }

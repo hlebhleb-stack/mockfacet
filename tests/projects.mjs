@@ -1,0 +1,179 @@
+import {run,zoomValue} from './setup.mjs'
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+// Both clients use the bundled Supabase SDK. Intercept the Data and Storage
+// APIs locally so this suite never needs a real account or private files.
+const files=new Map()
+let uploads=0
+async function storage(req,res){
+ assert.equal(req.headers.authorization,'Bearer test')
+ const bytes=[]
+ for await(const part of req)bytes.push(part)
+ const body=Buffer.concat(bytes)
+ res.setHeader('content-type','application/json')
+ if(req.method==='DELETE'){
+  for(const key of JSON.parse(body).prefixes)files.delete(key)
+  return res.end('[]')
+ }
+ const key=req.url.split('/mockfacet-projects/')[1]
+ assert.ok(key.startsWith('74e85653-65b4-4ba7-8360-2566dc698801/'))
+ if(req.method==='POST'){
+  const form=await new Response(body,{headers:{'content-type':req.headers['content-type']}}).formData()
+  const file=Array.from(form.values()).find(x=>x instanceof Blob)
+  files.set(key,Buffer.from(await file.arrayBuffer()))
+  uploads++
+  return res.end(JSON.stringify({Key:key,Id:crypto.randomUUID()}))
+ }
+ assert.ok(files.has(key))
+ res.setHeader('content-type','application/octet-stream')
+ res.end(files.get(key))
+}
+await run(async(browser,url)=>{
+ const config={url:new URL(url).origin,key:'sb_publishable_test',methods:['google']}
+ const body=(await readFile('web.html','utf8')).replace(/const accountConfig=.*?;const handsetSources=/,
+  'const accountConfig='+JSON.stringify(config)+';const handsetSources=')
+ const rows=new Map()
+ const profile={id:'74e85653-65b4-4ba7-8360-2566dc698801',email:'studio@example.com',user_metadata:{}}
+ const session={user:profile,access_token:'test',refresh_token:'test',expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer'}
+ async function device(viewport){
+  const page=await browser.newPage({viewport,hasTouch:viewport.width<500,reducedMotion:'reduce'})
+  await page.route(url,r=>r.fulfill({contentType:'text/html',body}))
+  await page.route('**/auth/v1/user',route=>{
+   Object.assign(profile.user_metadata,route.request().postDataJSON()?.data)
+   return route.fulfill({json:profile})
+  })
+  await page.route('**/rest/v1/mockfacet_projects*',route=>{
+   const req=route.request()
+   assert.equal(req.headers().authorization,'Bearer test')
+   const filter=new URL(req.url()).searchParams
+   const post=req.postDataJSON()
+   let result=[...rows.values()].filter(row=>['id','owner_id','updated_at'].every(k=>!filter.has(k)||filter.get(k)==='eq.'+row[k]))
+   if(req.method()==='POST'){
+    assert.equal(post.owner_id,profile.id)
+    result=[post]
+   }
+   if(['POST','PATCH'].includes(req.method()))for(const row of result){
+    Object.assign(row,post,{updated_at:new Date().toISOString()})
+    rows.set(row.id,row)
+   }
+   if(req.method()==='DELETE')for(const row of result)rows.delete(row.id)
+   const single=req.headers().accept?.includes('object+json')
+   return route.fulfill({json:single?(result[0]??null):result})
+  })
+  await page.addInitScript(value=>localStorage.setItem('sb-127-auth-token',JSON.stringify(value)),session)
+  await page.goto(url)
+  await page.getByText('Account',{exact:true}).waitFor()
+  return page
+ }
+ let desktop=await device({width:1280,height:800}),phone=await device({width:320,height:680})
+ const dialog=p=>p.locator('.projects')
+ async function save(p,title){
+  await p.click('.project-save:enabled')
+  await p.fill('[aria-label="Project name"]',title)
+  await dialog(p).locator('.account-submit').click()
+  await dialog(p).waitFor({state:'detached'})
+ }
+ async function list(p){
+  await p.click('.account-trigger')
+  await p.click('.project-link')
+  await dialog(p).waitFor()
+ }
+ async function open(p,title){
+  await list(p)
+  await p.locator('.project-open').filter({hasText:title}).click()
+  await p.waitForSelector('main:not([hidden]) #hero[aria-busy=false]',{state:'attached'})
+ }
+ async function header(p){
+  const rects=await p.locator('header button:visible,.import button:visible').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()).sort((a,b)=>a.x-b.x))
+  assert.ok(rects.every((b,i)=>!i||rects[i-1].right<=b.left),JSON.stringify(rects))
+ }
+ await desktop.setInputFiles('#file',{name:'preview.webp',mimeType:'image/webp',buffer:await readFile('assets/preview33.webp')})
+ await desktop.click('#result-42')
+ await desktop.click('#background')
+ await desktop.click('[data-swatch=ember]')
+ await desktop.getByRole('slider',{name:'Zoom'}).fill(zoomValue(2))
+ await desktop.keyboard.press('Tab')
+ await desktop.keyboard.press('ArrowLeft')
+ await desktop.click('.move-device')
+ const box=await desktop.locator('.stage').boundingBox()
+ await desktop.mouse.move(400,300);await desktop.mouse.down()
+ await desktop.mouse.move(480,350);await desktop.mouse.up()
+ await desktop.click('#adjust')
+ await desktop.getByRole('slider',{name:'Reflection'}).fill('77')
+ await desktop.click('[aria-label="Close adjustments"]')
+ assert.equal(uploads,0)
+ await save(desktop,'Studio draft')
+ assert.equal(uploads,1)
+ assert.deepEqual([...files.values()][0],await readFile('assets/preview33.webp'))
+ const original=structuredClone([...rows.values()][0].settings)
+ assert.equal(original.background,'ember')
+ assert.ok(original.view.x>0&&original.view.y>0)
+ await open(phone,'Studio draft')
+ await header(phone)
+ const restored=await phone.locator('.stage').boundingBox()
+ assert.ok(Math.abs(restored.width/restored.height-box.width/box.height)<.01,JSON.stringify(restored))
+ assert.equal(await phone.locator('.zoom-control output').textContent(),'2×')
+ await phone.click('#adjust')
+ assert.equal(await phone.getByRole('slider',{name:'Reflection'}).inputValue(),'77')
+ await phone.getByRole('slider',{name:'Brightness'}).fill('83')
+ await phone.click('[aria-label="Close adjustments"]')
+ await save(phone,'Updated')
+ assert.equal(uploads,1)
+ const second=[...rows.values()][0].settings
+ assert.equal(second.adjust.bright,83)
+ assert.deepEqual(second.rotation,original.rotation)
+ assert.ok(Math.abs(second.view.x-original.view.x)<.001)
+ assert.ok(Math.abs(second.view.y-original.view.y)<.001)
+ await desktop.click('.project-save')
+ await dialog(desktop).locator('.account-submit').click()
+ await dialog(desktop).getByText(/changed on another device/).waitFor()
+ await dialog(desktop).getByRole('button',{name:'Save a copy'}).click()
+ await dialog(desktop).waitFor({state:'detached'})
+ assert.equal(files.size,2)
+ assert.equal(rows.size,2)
+ await desktop.click('.back')
+ await list(desktop)
+ await desktop.click('[aria-label="Delete Studio draft"]')
+ await desktop.click('.danger')
+ await desktop.locator('.project-open').filter({hasText:'Updated'}).waitFor()
+ assert.equal(files.size,1)
+ assert.equal(rows.size,1)
+ console.log('✓ cloud save, original bytes, cross-device framing, update without re-upload, conflict, copy and delete')
+ // Open fresh browser profiles for the second pair to exclude cached media.
+ desktop=await device({width:1280,height:800})
+ phone=await device({width:320,height:680})
+ const bytes=await desktop.evaluate(async()=>{
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
+  canvas.width=180;canvas.height=390
+  const stream=canvas.captureStream(30)
+  const recorder=new MediaRecorder(stream),chunks=[]
+  recorder.ondataavailable=e=>chunks.push(e.data)
+  const done=new Promise(resolve=>recorder.onstop=resolve)
+  recorder.start()
+  for(let i=0;i<18;i++){
+   g.fillStyle=i<8?'red':'blue'
+   g.fillRect(0,0,180,390)
+   await new Promise(resolve=>setTimeout(resolve,45))
+  }
+  recorder.stop();await done
+  return {type:recorder.mimeType.split(';')[0],data:Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()))}
+ })
+ await desktop.setInputFiles('#file',{name:'clip.'+bytes.type.split('/')[1],mimeType:bytes.type,buffer:Buffer.from(bytes.data)})
+ await desktop.waitForSelector('[aria-label="Replace video"]')
+ await desktop.click('#result-36')
+ await desktop.click('main header .lighting')
+ await desktop.click('#format')
+ await desktop.locator('.sizes button').nth(3).click()
+ await desktop.click('[aria-label="Pause video"]')
+ await desktop.waitForTimeout(100)
+ await save(desktop,'Motion')
+ await open(phone,'Motion')
+ await phone.waitForSelector('[aria-label="Play video"]')
+ assert.equal(await phone.locator('#hero').getAttribute('data-frame'),'37')
+ assert.match(await phone.locator('#format').innerText(),/1:1/)
+ await header(phone)
+ await save(phone,'Motion 2')
+ assert.equal(uploads,3)
+ console.log('✓ restored video, paused playback, lighting and output ratio')
+},storage)

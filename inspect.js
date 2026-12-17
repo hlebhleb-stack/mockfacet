@@ -7,7 +7,7 @@ export const minZoom=.25,maxZoom=16
 // Equal travel for each doubling leaves a third of the track below 1×.
 export const zoomStep=scale=>Math.round(Math.log2(scale)*200)
 export const zoomScale=step=>2**(step/200)
-export function useInspection(enabled,stage,hero,dismiss,device){
+export function useInspection(enabled,stage,hero,dismiss,device,initialView){
  const [zoomed,setZoomed]=useState(false)
  const pan=useRef(null),toggle=useRef(null),view=useRef(null)
  const [frame,setFrame]=useState(null)
@@ -33,9 +33,13 @@ export function useInspection(enabled,stage,hero,dismiss,device){
    canvas.style.scale=scale===1?'':String(scale)
    setZoomed(framed)
    if(device){
-    view.current=framed&&side?{scale,x:x/side,y:y/side,aspect:area.clientWidth/area.clientHeight}:null
+    view.current=framed&&side?{scale,x:x/side,y:y/side,aspect:initialView?.aspect??area.clientWidth/area.clientHeight}:null
     setFrame(view.current)
    }
+  }
+  if(device&&initialView){
+   const side=Math.min(canvas.clientWidth,canvas.clientHeight)
+   apply(initialView.scale,initialView.x*side,initialView.y*side)
   }
   toggle.current=value=>{
    // Keep the framing through 1×. Only an explicit reset recenters the phone.
@@ -84,6 +88,6 @@ export function useInspection(enabled,stage,hero,dismiss,device){
    apply(1,0,0)
    toggle.current=null
   }
- },[enabled,stage,hero,dismiss,device])
+ },[enabled,stage,hero,dismiss,device,initialView])
  return [zoomed,value=>toggle.current?.(value),frame,view,pan]
 }

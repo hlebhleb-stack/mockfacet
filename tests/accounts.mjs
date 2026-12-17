@@ -102,7 +102,7 @@ await run(async(browser,url)=>{
  await refresh(phone)
  await phone.click('.account-trigger')
  await phone.getByText('Library synced').waitFor()
- await phone.locator('.library-links button').first().click()
+ await phone.locator('.library-links button').filter({hasText:'Saved'}).click()
  await ids(phone,[36,52])
  console.log('✓ retry after reload and rapid heart changes during an in-flight write')
  await phone.click('.account-trigger')

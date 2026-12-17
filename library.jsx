@@ -73,7 +73,7 @@ function CatalogFilter({value,onChange,open}){
   </div>
  </div>
 }
-const library=createLibrary(auth,accountConfig,cardId,cards(scenes).map(card=>card.id))
+export const library=createLibrary(auth,accountConfig,cardId,cards(scenes).map(card=>card.id))
 export const remember=library.remember
 
 function DeviceCover({covers,finish,id,onError}){
@@ -148,7 +148,7 @@ function usePreviews(grid,open,items,input,settings,demo,missing,colors){
  },[grid,open,items,input,settings,demo,missing,colors])
 }
 
-export function Library({open,onNotice,lighting,setLighting,input,settings,colors,setFinish,pick,uploaded,upload,remove,background}){
+export function Library({open,onNotice,onProjects,lighting,setLighting,input,settings,colors,setFinish,pick,uploaded,upload,remove,background}){
  const mobile=useSyncExternalStore(subscribeLayout,()=>mobileCatalog.matches)
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
@@ -289,7 +289,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
      <span className="upload-label">{uploaded?'Replace':'Add media'}</span>
      {uploaded?<RefreshCw aria-hidden="true"/>:<Plus aria-hidden="true"/>}
     </Button>
-    <AccountButton library={collection} refresh={library.refresh} onBrowse={name=>{type('');changeFilter(name)}}/>
+    <AccountButton library={collection} refresh={library.refresh} onProjects={onProjects} onBrowse={name=>{type('');changeFilter(name)}}/>
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>

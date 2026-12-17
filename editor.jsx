@@ -1,19 +1,21 @@
 import {initialFinishes,standard} from './devices.mjs'
 import {Glass} from './glass'
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo,useSyncExternalStore} from 'react'
 import {createRoot} from 'react-dom/client'
 import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
 import {Button,BackButton,Finishes,Lighting,LightDial} from './controls'
-import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,ZoomIn,ZoomOut} from 'lucide-react'
+import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,CloudUpload,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
 import {fadeFinish,fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
 import {useInspection,minZoom,maxZoom,zoomStep,zoomScale} from './inspect'
 import {useRotation} from './rotation'
 import {PolicyDialog,currentNotice} from './policies'
-import {Library,remember} from './library'
+import {Library,remember,library} from './library'
+import {ProjectDialog,projectThumbnail} from './projects'
+import {decodeFile} from './project-store'
 import {baseId,lightingFor,initialLighting,studioAngle} from './lighting.mjs'
-import {openClip,release,encodeClip} from './video'
+import {release,encodeClip} from './video'
 import {Backdrop,backgrounds,Swatch} from './BackdropLayer'
 import {loopSeconds} from './backdrop'
 import wallpaper from './assets/images.jpeg'
@@ -49,6 +51,9 @@ const start=linkedScene()
 const touchScreen=matchMedia('(pointer:coarse)')
 function Editor(){
  const [catalog,browse]=useState(!start)
+ const user=useSyncExternalStore(library.subscribe,()=>library.snapshot().user)
+ const [project,setProject]=useState(null),[projects,showProjects]=useState(null)
+ const [initialView,setInitialView]=useState(null)
  const [notice,setNotice]=useState(currentNotice)
  function openNotice(id){
   if(notice)history.replaceState(history.state,'','#'+id)
@@ -146,7 +151,11 @@ function Editor(){
    if(catalog)history.pushState({fromGrid:true},'',hashFor(sc))
    else history.replaceState(history.state,'',hashFor(sc))
   }
-  if(catalog)setReady(null)
+  if(catalog){
+   setReady(null)
+   setProject(null)
+   setInitialView(null)
+  }
   browse(false);if(catalog)expand(false);dismiss.current=false
   const next=Number(!sc.photo),i=next?devices.indexOf(sc):photoIndex(sc)
   if(lightingFor(sc.id))setLighting(sc.id)
@@ -176,7 +185,7 @@ function Editor(){
  const [moving,setMoving]=useState(false)
  useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
- const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode)
+ const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView)
  const scale=frame?.scale??1
  const zoomLabel=Number(scale.toFixed(2))+'×'
  const magnified=scale>1
@@ -334,40 +343,53 @@ function Editor(){
  function restore(){
   request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
  }
- async function useFile(file){
-  if(file&&/^video\//.test(file.type)){
-   const id=++request.current
-   setDecoding(true)
-   try{
-    const poster=await openClip(file)
-    if(request.current!==id){release(poster.clip);return}
-    setInput(poster);play(true);notify('');adjust(s=>({...s,pos:50}))
-    expand(false);setPanel('')
-   }catch{if(request.current===id)toast('Video unreadable — try MP4 or WebM')}
-   finally{if(request.current===id)setDecoding(false)}
-   return
+ const previousOwner=useRef(user?.id)
+ useLayoutEffect(()=>{
+  if(previousOwner.current&&previousOwner.current!==user?.id){
+   showProjects(null)
+   restore();setProject(null);setInitialView(null)
+   if(!catalog)openCatalog()
   }
-  if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return toast('Choose PNG, JPEG, WebP or video')
-  const id=++request.current,im=new Image()
+  previousOwner.current=user?.id
+ },[user?.id])
+ function saveSnapshot(){
+  const area=stage.current
+  const box=mode?(view.current??(!alpha?{scale:1,x:0,y:0,aspect:initialView?.aspect??area.clientWidth/area.clientHeight}:null)):null
+  const state={version:1,scene:sc.id,colors,rotation,adjust:settings,angle:lightAngle,format,background,
+   phase:backdropTime.current,paused,playing,videoTime:video?.currentTime??0,view:box,mediaType:input.file?.type}
+  const title=mode?sc.device+' · '+finish:sc.name
+  showProjects({title,settings:state,file:input.file,thumbnail:projectThumbnail(hero.current,state)})
+  setPanel('')
+ }
+ function resume({project:row,input:media}){
+  const next=row.settings
+  const target=scenes.find(item=>item.id===next.scene)
+  request.current++
+  pick(target)
+  setDecoding(false);setInput(media??demo);setMoving(false)
+  setColors(next.colors);rotate(next.rotation);adjust(next.adjust);setLightAngle(next.angle)
+  setBackground(next.background);setPaused(next.paused);play(next.playing)
+  backdropTime.current=next.phase
+  setFormat(next.format);setInitialView(target.photo?null:next.view)
+  setProject({...row,file:media?.file})
+  failRender(false);setDone(null);quick(false);showProjects(null)
+ }
+ async function useFile(file){
+  const clip=file?.type.startsWith('video/')
+  if(!clip&&!/^image\/(png|jpeg|webp)$/.test(file?.type))return toast('Choose PNG, JPEG, WebP or video')
+  const id=++request.current
   setDecoding(true)
   try{
-   im.src=URL.createObjectURL(file)
-   await im.decode()
-   if(request.current!==id)return
-   if(!im.naturalWidth)throw Error()
-   notify('');setInput(im);adjust(s=>({...s,pos:50}))
-   const crop=Math.abs(im.width/im.height/(1206/2622)-1)>.002
-   if(expanded)expand(false)
-   setPanel(!catalog&&crop?'adjust':'')
-
-  }catch{if(id===request.current)toast('File unreadable — try another screenshot')}
-  finally{
-   if(id===request.current)setDecoding(false)
-   if(im.src)URL.revokeObjectURL(im.src)
-  }
+   const media=await decodeFile(file)
+   if(request.current!==id){if(media.clip)release(media.clip);return}
+   notify('');setInput(media);play(true);adjust(s=>({...s,pos:50}))
+   const crop=Math.abs(media.width/media.height/(1206/2622)-1)>.002
+   expand(false);setPanel(!clip&&!catalog&&crop?'adjust':'')
+  }catch{if(id===request.current)toast(clip?'Video unreadable — try MP4 or WebM':'File unreadable — try another screenshot')}
+  finally{if(id===request.current)setDecoding(false)}
  }
  useEffect(()=>{
-  if(notice){
+  if(notice||projects){
    const prevent=e=>e.preventDefault()
    window.addEventListener('dragover',prevent)
    window.addEventListener('drop',prevent)
@@ -423,7 +445,7 @@ function Editor(){
   if(mode&&!alpha){
    // Keep the entire visible stage, including the space around the phone at 1×.
    const area=stage.current
-   const viewBox=view.current??{scale:1,x:0,y:0,aspect:area.clientWidth/area.clientHeight}
+   const viewBox=view.current??{scale:1,x:0,y:0,aspect:initialView?.aspect??area.clientWidth/area.clientHeight}
    exportOpts={...opts,view:viewBox,background,time:backdropTime.current}
   }
   progress(0)
@@ -454,13 +476,17 @@ function Editor(){
  const formatLabel=mode?'Background':'Export size'
  return <>
  {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
- <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={litSettings} colors={colors} setFinish={setFinish} pick={pick}
+ {user&&projects&&<ProjectDialog key={user.id} user={user} snapshot={projects==='list'?null:projects} active={project}
+  onClose={()=>showProjects(null)} onOpen={resume} onDelete={row=>{if(project?.id===row.id)setProject(null)}}
+  onSaved={row=>{setProject(row);showProjects(null);toast(row.warning||'Project saved')}}/>}
+ <Library onProjects={()=>showProjects('list')} open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={litSettings} colors={colors} setFinish={setFinish} pick={pick}
    background={background} uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
  <main data-zoomed={zoomed} data-solid={gradient?true:undefined} hidden={catalog} data-panel={layoutPanel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
    <section className="artboard" data-wide={!mode&&aspect>1} aria-label="Preview">
-   <div className="stage" aria-live="polite" ref={stage}
+   <div className={mode&&initialView?'frame-holder locked stage-slot':'frame-holder'} style={{'--aspect':initialView?.aspect}}>
+   <div className={mode&&initialView?'stage':'stage stage-slot'} aria-live="polite" ref={stage}
     onTouchCancel={()=>{swipe.current=null}}
     onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
@@ -472,9 +498,11 @@ function Editor(){
     {!!mode&&!panel&&!renderFailed&&<div className="guides" aria-hidden="true" data-move={moving}
      data-center-x={!frame?.x} data-center-y={!frame?.y}/>}
     {renderFailed&&<div className="render-error" role="alert">Preview unavailable<Button onClick={()=>reload(v=>v+1)}>Retry</Button></div>}
-   </div>
+   </div></div>
     <header data-glass-group="row">
      {!expanded&&<BackButton label="Catalog" onClick={returnToGrid}/>}
+    {user&&!expanded&&<Button className="project-save" icon={<CloudUpload/>} aria-label="Save project" title="Save project"
+     disabled={saving||!canExport} onClick={saveSnapshot}/>}
     {!expanded&&lightingFor(sc.id)&&<Lighting scene={sc} onChange={id=>pick(scenes.find(s=>s.id===id))}/>}
     {!!mode&&!catalog&&<div className="frost zoom-control" data-glass-host=""
      onPointerDownCapture={e=>e.currentTarget.dataset.pointer='true'}

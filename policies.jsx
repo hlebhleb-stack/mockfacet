@@ -11,7 +11,10 @@ const notices={
   content:<>
    <p>{owner} operates MockFacet and is responsible for how the site handles your information.</p>
    <h2>Files and preferences</h2>
-   <p>Your browser creates the mockup on your device. Images and videos you open in the editor stay there. Reloading clears the current project, so download your work before leaving.</p>
+   <p>Your browser creates the mockup on your device. Opening a file, marking a favorite or exporting a mockup keeps your media on this device. Reloading clears unsaved edits.</p>
+   <h2>Projects</h2>
+   <p>When you save a project, MockFacet stores the project name, settings, preview, modification time and original media in Supabase under your account. This lets you reopen and edit it on another device. Other users cannot browse your projects.</p>
+   <p>You can delete a project and its file under Account → Projects. If you saved a separate copy, delete it separately. Clearing your browser data leaves cloud projects in your account.</p>
    <p>Search runs locally. Your browser remembers your lighting choices. As a guest, your saved and recent mockups stay in this browser.</p>
    <h2>Hosting</h2>
    <p>Vercel hosts mockfacet.com. It may process your IP address, approximate location, browser details and request logs. We rely on our legitimate interest in delivering the site, fixing errors and preventing abuse. See <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s privacy notice</a> for details about data transfers and retention.</p>
@@ -29,7 +32,7 @@ const notices={
    <p>These terms cover the MockFacet editor and the templates you use to make mockups.</p>
    <h2>Your work</h2>
    <p>You keep your rights to your own designs. Only use images, videos and other material you have permission to use. Check your mockup for private information before sharing it.</p>
-   <p>Keep a copy of your originals. Refreshing the page resets the editor, and available export formats depend on your browser.</p>
+   <p>Keep a copy of your originals. Refreshing the page discards unsaved edits, and available export formats depend on your browser.</p>
    <h2>Templates and exports</h2>
    <p>You can combine a scene or device with your content and download the result. Check third-party rights before publishing. Access to the editor does not transfer rights to the underlying templates, models or trademarks.</p>
    <p>MockFacet is independent of Apple. Apple and iPhone are trademarks of Apple Inc. Device renders may differ from the physical product.</p>

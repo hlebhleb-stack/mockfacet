@@ -40,3 +40,4 @@ preview.html
 !/assets/preview42*.webp
 !/assets/preview52*.webp
 .vercel
+/supabase/.temp/

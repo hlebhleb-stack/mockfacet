@@ -575,3 +575,27 @@ header .playback+#expand{margin-left:var(--pair-gap)}
 .library-links span{color:#696970;font-variant-numeric:tabular-nums}
 .sync-status{margin:12px 0;color:#57575e;font-size:13px;text-align:center;line-height:1.45}
 .sync-status button{font-weight:550;text-decoration:underline;text-underline-offset:3px}
+
+.projects{width:min(394px,calc(100% - 32px))}
+.projects .account-heading{margin-bottom:18px}
+.projects .account-heading>svg{width:26px;height:26px;stroke-width:1.55}
+.projects p{color:#55555b;line-height:1.45;font-size:13px}
+.projects .account-error,.projects .danger{color:#ab3029}
+.project-text{min-height:40px;font-weight:500;letter-spacing:-.02em}
+.project-text:hover{text-decoration:underline;text-underline-offset:3px}
+.project-row{display:flex;align-items:center;gap:4px;padding:4px;background:#ffffffb8;border-radius:18px;margin-top:8px}
+.project-row button{min-width:44px;min-height:44px}
+.project-row button:hover{opacity:.7}
+.project-open{display:flex;align-items:center;gap:12px;padding:4px;text-align:left;min-width:0;flex:1}
+.project-open img{width:70px;height:60px;border-radius:12px;background:#eeeef0;object-fit:contain}
+.project-open span{min-width:0}
+.project-open strong,.project-open small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-open strong{font-weight:550;letter-spacing:-.02em}
+.project-open small{font-size:12px;color:#626267;margin-top:3px}
+.library-links .project-link{grid-column:1/-1}
+main header .project-save{margin-left:var(--pair-gap)}
+.frame-holder{display:contents}
+.frame-holder.locked{display:grid;place-items:center;container-type:size;position:absolute;inset:0}
+.frame-holder.locked .stage{
+ position:relative;inset:auto;width:min(100cqw,100cqh * var(--aspect));height:min(100cqh,100cqw / var(--aspect))
+}

@@ -11,7 +11,13 @@ MockFacet is a browser-based studio for creating device mockups from screenshots
 3. Use **Adjust** to change brightness, reflections, or crop position. A source size of 1206 × 2622 matches the current device display.
 4. Choose an export size for a scene or a background for the 3D device, then select **Export**. Editor controls are excluded from the output.
 
-Screenshots and videos are processed in the browser. Refreshing the page clears the imported media and restores the default wallpaper. A heart bookmarks a mockup template. Sign in to sync Saved and Recent across devices.
+The editor runs in your browser. Refreshing the page clears unsaved work. A heart bookmarks a mockup template. Sign in to sync Saved and Recent across devices.
+
+## Continue on another device
+
+1. Sign in before editing. Click the cloud icon in the editor, enter a name and choose **Save project**. This uploads the original file (up to 50 MB), a thumbnail and the editor settings to your private account.
+2. On the other device, sign in to the same account and select **Account → Projects**. Open the project to continue editing. The browser must support the original video codec.
+3. Use **Save changes** to update the project or **Save a copy** for a separate version. If another device updated the project, reopen it or save your edits as a copy. Delete a project from the list with the trash icon.
 
 ## Scenes and devices
 
@@ -51,11 +57,12 @@ Set these build environment variables on Vercel, or export them before running t
 1. In Supabase Auth URL Configuration, set the Site URL to `https://mockfacet.com` and allow `http://localhost:4178/` for local testing.
 2. For email login and registration, enable email confirmations and use the six-digit `{{ .Token }}` in both the **Confirm signup** and **Magic Link** email templates. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before opening registration to the public.
 3. Enable each provider in Supabase Auth. Use the callback URL shown by Supabase when creating the [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [X](https://supabase.com/docs/guides/auth/social-sign-in/auth-twitter), and [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) applications. Store provider credentials in Supabase.
-4. Rebuild and verify each configured provider against the public domain before publishing the sign-in options.
+4. On a new Supabase instance, apply the [projects migration](supabase/migrations/20261217161624_mockfacet_projects.sql) once. It creates a private Storage bucket and a table with per-owner access policies. The browser only needs the publishable key.
+5. Rebuild and verify each configured provider against the public domain before publishing the sign-in options.
 
 Supabase Auth stores account identities and small per-card preferences in user metadata. Saved and Recent sync card IDs and timestamps. Each browser queues offline edits for the signed-in account. Open Account to check sync status or retry. The browser remembers the last successful sign-in method.
 
-To bring older favorites into an account, open the site in the browser where you saved them and sign in. Existing account changes take priority over older browser data. Guest history stays on that device. Media and editor settings stay local. Contact the address on the Privacy page to request account deletion.
+To bring older favorites into an account, open the site in the browser where you saved them and sign in. Existing account changes take priority over older browser data. Guest history stays on that device. Media stays local until you explicitly save a project. Contact the address on the Privacy page to request account deletion.
 
 ## Rendering and assets
 
