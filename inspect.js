@@ -3,7 +3,10 @@ import {useLayoutEffect,useRef,useState} from 'react'
 const clamp=(value,range)=>Math.max(-range,Math.min(range,value))
 const distance=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
 
-export const maxZoom=16
+export const minZoom=.25,maxZoom=16
+// Equal travel for each doubling leaves a third of the track below 1×.
+export const zoomStep=scale=>Math.round(Math.log2(scale)*200)
+export const zoomScale=step=>2**(step/200)
 export function useInspection(enabled,stage,hero,dismiss,device){
  const [zoomed,setZoomed]=useState(false)
  const pan=useRef(null),toggle=useRef(null),view=useRef(null)
@@ -14,18 +17,18 @@ export function useInspection(enabled,stage,hero,dismiss,device){
   let scale=1,x=0,y=0,start=null,rawX=0,rawY=0
   const limit=device?maxZoom:4
   function apply(next,dx,dy,snap=0){
-   scale=Math.min(limit,Math.max(1,next))
+   scale=Math.min(limit,Math.max(device?minZoom:1,next))
    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
    // A transparent device can move over empty space even when it fits the stage.
-   const reach=side*scale*.45
+   const reach=side*Math.max(1,scale)*.45
    // Keep the unsnapped position so a slow drag can leave either guide.
    rawX=clamp(dx,device?reach+(area.clientWidth-side)/2:Math.max(0,(canvas.clientWidth*scale-area.clientWidth)/2))
-   rawY=clamp(dy,device?reach:Math.max(0,(canvas.clientHeight*scale-area.clientHeight)/2))
+   rawY=clamp(dy,device?reach+(area.clientHeight-side)/2:Math.max(0,(canvas.clientHeight*scale-area.clientHeight)/2))
    const nextX=Math.abs(rawX)<=snap?0:rawX,nextY=Math.abs(rawY)<=snap?0:rawY
    if(snap&&nextX===x&&nextY===y)return
    if(device)area.querySelector('.finish-fade')?.remove()
    x=nextX;y=nextY
-   const framed=scale>1||!!(x||y)
+   const framed=scale!==1||!!(x||y)
    canvas.style.translate=framed?x+'px '+y+'px':''
    canvas.style.scale=scale===1?'':String(scale)
    setZoomed(framed)
@@ -35,9 +38,9 @@ export function useInspection(enabled,stage,hero,dismiss,device){
    }
   }
   toggle.current=value=>{
-   const next=typeof value==='number'?value:scale>1?1:2
-   if(next===1)apply(1,0,0)
-   else apply(next,x*next/scale,y*next/scale)
+   // Keep the framing through 1×. Only an explicit reset recenters the phone.
+   if(device&&typeof value==='number')apply(value,x*value/scale,y*value/scale)
+   else apply(device||scale>1?1:2,0,0)
   }
   pan.current={
    move:(dx,dy,snap)=>apply(scale,rawX+dx,rawY+dy,snap),

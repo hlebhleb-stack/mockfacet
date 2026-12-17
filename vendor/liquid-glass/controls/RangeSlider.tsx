@@ -13,9 +13,9 @@ const REST = { w: 132, h: 68 }
 const MARGIN = { x: 80, top: 80, bottom: 80 }
 const unit = 8 / TRACK
 const optics = {...sliderOptics, shadowOpacity: 0}
-type Props = { label: string; value: number; min: number; max: number; onChange: (value: number) => void }
+type Props = { label: string; valueText?: string; value: number; min: number; max: number; onChange: (value: number) => void }
 
-export function RangeSlider({ label, value: current, min, max, onChange: setCurrent }: Props) {
+export function RangeSlider({ label, valueText, value: current, min, max, onChange: setCurrent }: Props) {
   const [areaRef, { width: areaW }] = useElementSize<HTMLDivElement>()
   const length = Math.max(areaW / unit, 1)
   const fraction = max > min ? saturate((current - min) / (max - min)) : 0
@@ -136,7 +136,7 @@ export function RangeSlider({ label, value: current, min, max, onChange: setCurr
         left: -MARGIN.x * unit, top: '50%', marginTop: -MARGIN.top * unit,
         width: areaW + MARGIN.x * 2 * unit, height: (MARGIN.top + MARGIN.bottom) * unit,
       }}/>
-      <input className="slider" type="range" min={min} max={max} value={current} aria-label={label}
+      <input className="slider" type="range" min={min} max={max} value={current} aria-label={label} aria-valuetext={valueText}
         style={{'--progress': fraction * 100 + '%'} as CSSProperties}
         onChange={e=>setCurrent(e.currentTarget.valueAsNumber)}
         onTouchStart={()=>touch(true)} onTouchEnd={e=>touch(e.targetTouches.length>0)} onTouchCancel={()=>touch(false)}

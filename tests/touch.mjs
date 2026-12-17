@@ -1,4 +1,4 @@
-import {run} from './setup.mjs'
+import {run,zoomValue} from './setup.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {PNG} from 'pngjs'
@@ -124,7 +124,7 @@ await run(async(browser,url)=>{
  await frame(42)
  assert.ok(await page.getByRole('radio',{name:'Glacier'}).isChecked())
  const zoomSlider=page.getByRole('slider',{name:'Zoom'})
- await zoomSlider.fill('300')
+ await zoomSlider.fill(zoomValue(3))
  await page.waitForSelector('main[data-zoomed=true]')
  await page.waitForSelector('.detail:visible')
  assert.ok(await page.locator('.detail').evaluate(c=>Math.max(c.width,c.height)>=Math.min(2400,Math.max(c.clientWidth,c.clientHeight)*devicePixelRatio)-1))
@@ -137,17 +137,21 @@ await run(async(browser,url)=>{
  await page.mouse.up()
  await frame(42)
  assert.notEqual(await hero.evaluate(c=>c.toDataURL()),beforeDrag)
- assert.equal(await zoomSlider.inputValue(),'300')
+ assert.equal(await zoomSlider.getAttribute('aria-valuetext'),'3×')
  if(process.env.BROWSER!=='webkit'){
   const cdp=await page.context().newCDPSession(page)
   const pinch=(type,dx,dy=0)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:dx?[{x:midX-dx,y:midY+dy,id:1},{x:midX+dx,y:midY+dy,id:2}]:[]})
   await pinch('touchStart',20)
   await pinch('touchMove',150,48)
   await pinch('touchEnd')
-  assert.equal(await zoomSlider.inputValue(),'300')
+  assert.equal(await zoomSlider.getAttribute('aria-valuetext'),'3×')
   assert.match(await hero.evaluate(c=>c.style.translate),/48px/)
  }
- await zoomSlider.fill('100')
+ await zoomSlider.fill(zoomValue(1))
+ if(process.env.BROWSER!=='webkit')assert.ok(Math.abs(await hero.evaluate(c=>parseFloat(c.style.translate.split(' ')[1]))-16)<.1)
+ await zoomSlider.fill(zoomValue(.5))
+ assert.equal(await zoomSlider.getAttribute('aria-valuetext'),'0.5×')
+ await tap('[aria-label="Reset rotation"]')
  await page.waitForSelector('main[data-zoomed=false]')
  assert.equal(await hero.evaluate(c=>c.style.scale),'')
  // A changing preview must not toggle the disabled style of the export button.

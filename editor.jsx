@@ -8,7 +8,7 @@ import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Ro
 import {requestFrame} from './renderer'
 import {fadeFinish,fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
-import {useInspection,maxZoom} from './inspect'
+import {useInspection,minZoom,maxZoom,zoomStep,zoomScale} from './inspect'
 import {useRotation} from './rotation'
 import {PolicyDialog,currentNotice} from './policies'
 import {Library,remember} from './library'
@@ -176,8 +176,11 @@ function Editor(){
  const [moving,setMoving]=useState(false)
  useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
- const detail=useRef(null)
  const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode)
+ const scale=frame?.scale??1
+ const zoomLabel=Number(scale.toFixed(2))+'×'
+ const magnified=scale>1
+ const detail=useRef(null)
  // Keep the sharp crop visible across finish changes. Only a change of
  // framing, pose or screen makes it unsafe to display the previous pixels.
  useLayoutEffect(()=>{
@@ -187,7 +190,7 @@ function Editor(){
   layer.parentElement.querySelector('.finish-fade')?.remove()
  },[frame,sc,rotation,settings,lightAngle,input,lightweight,catalog,mode])
  useLayoutEffect(()=>{
-  if(!frame||video||lightweight||catalog||!mode)return
+  if(!frame||frame.scale<1||video||lightweight||catalog||!mode)return
   const layer=detail.current
   let stale=false
   async function sharpen(){
@@ -237,7 +240,7 @@ function Editor(){
   let stale=false,warm
   // Keep the current video frame when changing the case, even while paused.
   const liveVideo=mode&&video?.readyState>=2?video:null
-  const w=mode?(lightweight?520:liveVideo?(zoomed?1440:720):expanded?1920:1360):
+  const w=mode?(lightweight?520:liveVideo?(magnified?1440:720):expanded?1920:1360):
     lightweight?(aspect<=1?540:1120):aspect<=1?1080:Math.min(width,touchScreen.matches&&!expanded?1440:Math.max(1920,Math.round(window.innerWidth*devicePixelRatio/16)*16))
   async function preview(){
    let c
@@ -273,7 +276,7 @@ function Editor(){
   }
   preview()
   return ()=>{stale=true;clearTimeout(warm)}
- },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry,mode&&!!video&&zoomed])
+ },[catalog,sc,input,opts,mode,aspect,width,expanded,lightweight,retry,mode&&!!video&&magnified])
  useEffect(()=>{
   if(catalog||mode||lightweight)return
   let stale=false
@@ -306,7 +309,7 @@ function Editor(){
    if(!video.seeking&&video.readyState>=2&&video.currentTime!==last){
     last=video.currentTime
     try{
-     const frame=await requestFrame('motion',sc,video,mode?(zoomed?1440:720):aspect<=1?540:960,opts,aspect)
+     const frame=await requestFrame('motion',sc,video,mode?(magnified?1440:720):aspect<=1?540:960,opts,aspect)
      if(frame&&!stopped){
       const target=hero.current
       if(target.width===frame.width&&target.height===frame.height){
@@ -327,7 +330,7 @@ function Editor(){
    video.removeEventListener('seeked',tick)
    cancelAnimationFrame(animation)
   }
- },[video,composition,catalog,saving,previewReady,lightweight,playing,zoomed])
+ },[video,composition,catalog,saving,previewReady,lightweight,playing,magnified])
  function restore(){
   request.current++;setDecoding(false);setInput(demo);adjust(defaults);setPanel('');notify('')
  }
@@ -478,8 +481,9 @@ function Editor(){
      onKeyDownCapture={e=>delete e.currentTarget.dataset.pointer}
      onBlur={e=>delete e.currentTarget.dataset.pointer}>
      <Glass fixedContent/>
-     <RangeSlider label="Zoom" min={100} max={maxZoom*100} value={Math.round((frame?.scale??1)*100)} onChange={v=>zoom(v/100)}/>
-     <output>{Number((frame?.scale??1).toFixed(2))}×</output>
+     <RangeSlider label="Zoom" valueText={zoomLabel} min={zoomStep(minZoom)} max={zoomStep(maxZoom)}
+      value={zoomStep(scale)} onChange={step=>zoom(zoomScale(step))}/>
+     <output>{zoomLabel}</output>
     </div>}
     {(video||gradient)&&<Button className="playback" disabled={saving} icon={rolling?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>}
      aria-label={(rolling?'Pause ':'Play ')+(video?'video':'background')} onClick={()=>video?play(v=>!v):setPaused(v=>!v)}/>}
@@ -543,7 +547,7 @@ function Editor(){
    </span>
    <div className="orbit-actions" data-glass-group="row">
     {moveButton}
-    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);zoom(1);quick(false);rotate(front)}}/>
+    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);zoom();quick(false);rotate(front)}}/>
    </div>
   </div>}
   {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">

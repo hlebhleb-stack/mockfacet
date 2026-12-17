@@ -27,7 +27,7 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
     stopPan()
     const box=node.getBoundingClientRect()
     center={x:box.left+box.width/2,y:box.top+box.height/2}
-    scale=210/Math.max(240,Math.min(box.width,box.height))/Math.sqrt(view.current?.scale??1)
+    scale=210/Math.max(240,Math.min(box.width,box.height))/Math.sqrt(Math.max(1,view.current?.scale??1))
    }
    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
    node.setPointerCapture(e.pointerId)

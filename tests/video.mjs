@@ -1,5 +1,5 @@
 import {chromium} from 'playwright'
-import {run} from './setup.mjs'
+import {run,zoomValue} from './setup.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 
@@ -92,6 +92,7 @@ await run(async(browser,url)=>{
  await page.waitForFunction(()=>window.keptVideoFrame!==undefined)
  assert.equal(await page.evaluate(()=>window.keptVideoFrame),true)
  console.log('✓ finish change retains the paused frame')
+ await page.getByRole('slider',{name:'Zoom'}).fill(zoomValue(.5))
  const [alpha]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.click('#save')])
  console.log(alpha.suggestedFilename())
  assert.match(alpha.suggestedFilename(),/\.webm$/)
@@ -106,11 +107,16 @@ await run(async(browser,url)=>{
   await new Promise(resolve=>{v.onseeked=resolve;v.currentTime=.15})
   c.width=v.videoWidth;c.height=v.videoHeight
   g.drawImage(v,0,0)
-  return [g.getImageData(0,0,1,1).data[3],g.getImageData(c.width/2,c.height/2,1,1).data[3]]
+  const center=g.getImageData(c.width/2,0,1,c.height).data
+  let rows=0
+  for(let i=3;i<center.length;i+=4)if(center[i]>127)rows++
+  return [g.getImageData(0,0,1,1).data[3],center[4*(c.height/2)+3],rows/Math.min(c.width,c.height)]
  },[...await readFile(await alpha.path())])
  console.log('alpha',pixels)
  await decoder?.close()
  assert.ok(pixels[0]<=2&&pixels[1]>=253)
+ assert.ok(pixels[2]>.41&&pixels[2]<.45,'0.5× WebM must retain the margin')
+ await page.getByRole('slider',{name:'Zoom'}).fill(zoomValue(1))
  await page.click('#background')
  assert.deepEqual(await page.locator('.background-options button').allTextContents(),['Transparent','Horizon','Drift','Ember'])
  const swatches=await page.locator('.background-options canvas').evaluateAll(nodes=>nodes.map(c=>c.toDataURL()))
@@ -140,7 +146,7 @@ await run(async(browser,url)=>{
  assert.equal(new Set(positions).size,1,'Cancel icon moved with progress')
  await page.click('#save')
  await page.waitForSelector('#save[aria-busy=false]')
- await page.getByRole('slider',{name:'Zoom'}).fill('300')
+ await page.getByRole('slider',{name:'Zoom'}).fill(zoomValue(3))
  await page.keyboard.down('Shift')
  await page.waitForSelector('main[data-zoomed=true]')
  const box=await page.locator('.stage').boundingBox()

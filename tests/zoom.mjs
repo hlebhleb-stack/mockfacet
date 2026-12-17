@@ -1,4 +1,4 @@
-import {run} from './setup.mjs'
+import {run,zoomValue} from './setup.mjs'
 import assert from 'node:assert/strict'
 import {PNG} from 'pngjs'
 import {readFile} from 'node:fs/promises'
@@ -23,8 +23,8 @@ await run(async(browser,url)=>{
   }
   await slider.click()
   assert.ok(await slider.evaluate(input=>[input,input.parentElement].every(n=>getComputedStyle(n).outlineStyle==='none')))
-  for(const value of ['100','115','402']){
-   await slider.fill(value)
+  for(const value of [.25,.5,1,1.15,4.02]){
+   await slider.fill(zoomValue(value))
    await page.click('.move-device')
    await page.mouse.move(x,y)
    await page.mouse.down()
@@ -52,9 +52,21 @@ await run(async(browser,url)=>{
    await page.mouse.up()
    assert.equal(await page.locator('.stage[data-panning]').count(),0)
    await page.click('[aria-label="Reset rotation"]')
-   assert.equal(await slider.inputValue(),'100')
+   assert.equal(await slider.getAttribute('aria-valuetext'),'1×')
    assert.equal(await page.locator('.move-device').getAttribute('aria-pressed'),'false')
   }
+  await slider.press('Home')
+  assert.equal(await slider.getAttribute('aria-valuetext'),'0.25×')
+  assert.equal(await page.locator('#hero').evaluate(c=>c.style.scale),'0.25')
+  const [small]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
+  const mini=PNG.sync.read(await readFile(await small.path()))
+  assert.ok(Math.abs(mini.width-mini.height*stage.width/stage.height)<5)
+  let occupied=0
+  for(let row=0;row<mini.height;row++){
+   if(mini.data[4*(row*mini.width+mini.width/2)+3])occupied++
+  }
+  const fraction=occupied/Math.min(mini.width,mini.height)
+  assert.ok(fraction>.20&&fraction<.23,'0.25× export keeps the visible margin')
   await slider.press('End')
   await page.waitForFunction(()=>document.querySelector('#hero').style.scale==='16')
   // Pan the left edge of the phone into the middle of the visible frame.

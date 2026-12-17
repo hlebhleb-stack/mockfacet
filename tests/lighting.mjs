@@ -85,6 +85,15 @@ await run(async(browser,url)=>{
  const dial=page.getByRole('slider',{name:'Light direction'})
  const angle=()=>dial.getAttribute('aria-valuenow')
  assert.equal(await angle(),'315')
+ assert.equal(await dial.getAttribute('title'),null)
+ const rotation=()=>dial.evaluate(node=>parseFloat(node.style.getPropertyValue('--angle')))
+ const startAngle=await rotation()
+ await dial.press('Home')
+ assert.equal(await rotation()-startAngle,45)
+ await dial.press('End')
+ assert.equal(await rotation()-startAngle,44)
+ await page.tap('.controls .reset')
+ assert.equal(await rotation(),startAngle)
  const sample=async()=>{
   await frame()
   return page.locator('#hero').evaluate(c=>{

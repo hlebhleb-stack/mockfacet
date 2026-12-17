@@ -1,4 +1,4 @@
-import {run} from './setup.mjs'
+import {run,zoomValue} from './setup.mjs'
 import assert from 'node:assert/strict'
 
 await run(async(browser,url)=>{
@@ -189,7 +189,7 @@ await run(async(browser,url)=>{
  await color('Black')
  await page.waitForSelector('#hero[aria-busy=false]')
  await page.waitForSelector('.finish-fade',{state:'detached'})
- await page.getByRole('slider',{name:'Zoom'}).fill('400')
+ await page.getByRole('slider',{name:'Zoom'}).fill(zoomValue(4))
  await page.waitForSelector('.detail[data-finish=Black]:visible')
  await page.evaluate(()=>{
   const mutations=new MutationObserver(()=>window.interrupted=true)
@@ -249,7 +249,7 @@ await run(async(browser,url)=>{
  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
  const zoom=page.locator('.zoom-control')
  const input=zoom.locator('input[type=range]')
- await input.fill('225')
+ await input.fill(zoomValue(2.25))
  for(const opening of [true,false]){
   const faded=await zoom.evaluate(async node=>{
    const intermediate=el=>{
@@ -268,7 +268,7 @@ await run(async(browser,url)=>{
   })
   assert.deepEqual(faded,{zoom:true,adjust:true})
   assert.equal(await zoom.isVisible(),!opening)
-  assert.equal(await input.inputValue(),'225')
+  assert.equal(await input.getAttribute('aria-valuetext'),'2.25×')
  }
  console.log('✓ mobile zoom and adjustment sliders fade both ways without resetting scale')
 })

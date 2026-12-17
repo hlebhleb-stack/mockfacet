@@ -99,30 +99,33 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 .light-direction{display:flex;align-items:center;gap:8px;margin:0 -6px 10px 0;letter-spacing:-.01em}
 .light-direction span{margin-left:auto;color:#393939;font-size:13px;font-variant-numeric:tabular-nums}
 .light-dial{
- --orbit:23px;position:relative;display:grid;place-items:center;width:66px;aspect-ratio:1;
+ --orbit:22px;position:relative;display:grid;place-items:center;flex:none;width:66px;aspect-ratio:1;
  touch-action:none;user-select:none;cursor:grab;border-radius:50%;-webkit-tap-highlight-color:transparent
 }
-.light-dial svg{pointer-events:none}
-.light-dial::before,.light-dial::after{content:"";position:absolute;pointer-events:none}
+.light-dial svg{
+ pointer-events:none;position:relative;width:35px;height:35px;padding:8px;border-radius:50%;
+ background:linear-gradient(145deg,#ffffff70,#e9e9ef60);
+ box-shadow:inset 0 1px 1px #fffc,inset 0 -1px 2px #1515240b
+}
+.light-dial::before,.light-dial::after{content:"";position:absolute;pointer-events:none;border-radius:50%}
 .light-dial::before{
- inset:7px;border-radius:50%;transform:rotate(var(--angle));
- background:conic-gradient(#202022,#202022 23deg,#17171929 78deg 282deg,#202022 337deg);
- mask:radial-gradient(closest-side,transparent 19px,black 20px)
+ inset:7px;border:8px solid #17171929;
+ box-shadow:inset 0 1px 1px #fff9,0 1px 1px #fff8
 }
 .light-dial::after{
- width:21px;height:15px;border-radius:10px;
+ width:18px;height:18px;
  transform:rotate(var(--angle)) translateY(calc(-1 * var(--orbit)));
- background:linear-gradient(#fff,#fdfdff);
- box-shadow:inset 0 0 0 1px #1515240b,inset 0 1px 3px #1515240b
+ background:radial-gradient(circle,#262629 2px,transparent 2.6px),linear-gradient(#fff,#f8f8fc);
+ box-shadow:inset 0 0 0 1px #1515240b,inset 0 1px 2px white
 }
 @media(prefers-reduced-motion:no-preference){
  .light-dial svg{transition:scale .2s var(--settle)}
- .light-dial::after{transition:width .18s var(--settle),height .18s var(--settle)}
- .light-dial:active svg{scale:.88}
- .light-dial:active::after{width:24px;height:18px}
+ .light-dial::after{transition:transform .23s var(--settle),width .2s var(--settle),height .2s var(--settle)}
+ .light-dial:active svg{scale:.91}
+ .light-dial:active::after{width:21px;height:21px;transition:transform .055s linear,width .18s var(--settle),height .18s var(--settle)}
 }
 .light-dial:active{cursor:grabbing}
-.light-dial:focus-visible{outline:2px solid #73747a;outline-offset:2px}
+.light-dial:focus-visible{outline:2px solid #2572cf;outline-offset:1px}
 .sizes{right:0;padding:7px;width:232px;transform-origin:bottom right}
 .sizes button{display:flex;align-items:center;padding:0 12px;height:43px;gap:10px;border-radius:17px;width:100%;font-weight:550}
 .close:hover,.reset:hover{background:#0000000c;border-radius:18px}

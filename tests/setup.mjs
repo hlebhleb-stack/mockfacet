@@ -26,3 +26,6 @@ export async function run(test){
   server.kill()
  }
 }
+
+// Drive the logarithmic range using the visible zoom factor.
+export const zoomValue=scale=>String(Math.round(Math.log2(scale)*200))

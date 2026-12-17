@@ -1,4 +1,4 @@
-import {run} from './setup.mjs'
+import {run,zoomValue} from './setup.mjs'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
@@ -266,7 +266,7 @@ await run(async (browser,url)=>{
  await frame(42)
  assert.ok(await snapshot()===before)
  const zoomSlider=page.getByRole('slider',{name:'Zoom'})
- await zoomSlider.fill('300')
+ await zoomSlider.fill(zoomValue(3))
  await page.waitForSelector('.detail:visible')
  assert.equal(await snapshot(),before,'zoom should reuse the base frame beneath the high-resolution crop')
  await page.hover('.stage')
@@ -274,10 +274,10 @@ await run(async (browser,url)=>{
  await page.waitForFunction(()=>document.querySelector('#hero').dataset.moving==='true')
  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]:not([data-moving=true])',{state:'attached'})
  await page.waitForSelector('.detail:visible')
- assert.equal(await zoomSlider.inputValue(),'300')
+ assert.equal(await zoomSlider.getAttribute('aria-valuetext'),'3×')
  assert.notEqual(await snapshot(),before)
  await page.click('[aria-label="Reset rotation"]')
- assert.equal(await zoomSlider.inputValue(),'100')
+ assert.equal(await zoomSlider.getAttribute('aria-valuetext'),'1×')
  await frame(42)
  assert.equal(await hero.evaluate(c=>c.width),1360)
  assert.equal(await snapshot(),before)

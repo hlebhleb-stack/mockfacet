@@ -1,3 +1,4 @@
+import {useLayoutEffect,useRef} from 'react'
 import {ChevronLeft,Sun} from 'lucide-react'
 import {finishes} from './devices.mjs'
 import {lightingFor} from './lighting.mjs'
@@ -31,6 +32,12 @@ export function Slider({min,max,value,onValueChange,...props}){
 const directions=['Top','Top right','Right','Bottom right','Bottom','Bottom left','Left','Top left']
 export function LightDial({value,onChange}){
  const side=directions[Math.round(value/45)%8]
+ const dial=useRef(null),angle=useRef(value)
+ useLayoutEffect(()=>{
+  // Crossing north should only travel a few degrees, including during Reset.
+  angle.current=value+360*Math.round((angle.current-value)/360)
+  dial.current.style.setProperty('--angle',angle.current+'deg')
+ },[value])
  function point(e){
   const rect=e.currentTarget.getBoundingClientRect()
   const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2
@@ -53,8 +60,7 @@ export function LightDial({value,onChange}){
   <span aria-hidden="true">{value}°</span>
   <div className="light-dial" role="slider" aria-label="Light direction" tabIndex={0}
    aria-valuemin={0} aria-valuemax={359} aria-valuenow={value} aria-valuetext={side+', '+value+'°'}
-   title="Drag to move the light" onKeyDown={key}
-   style={{'--angle':value+'deg'}}
+   ref={dial} onKeyDown={key}
    onPointerDown={e=>{
     if(!e.isPrimary||e.button!==0)return
     e.currentTarget.setPointerCapture(e.pointerId)
