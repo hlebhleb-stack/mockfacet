@@ -294,9 +294,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .catalog-bar .primary svg{display:none}
 @media(min-width:1000px){
  .catalog{padding-top:var(--space)}
- .catalog-bar{padding:16px}
- .catalog-bar[data-over=true]+.sr-only+.shelf{margin-top:-72px}
- .catalog-bar[data-over=false]{padding-bottom:20px}
+ .catalog-bar{padding:16px 16px 20px}
 }
 #hero:not([data-frame]),.stage:has(.render-error) #hero{visibility:hidden}
 .render-error{position:absolute;display:flex;align-items:center;gap:12px}

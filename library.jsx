@@ -277,7 +277,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,color
  const limited=scope!=='All'&&result.items.length>0
  const emptyList=!query.trim()&&(scope==='Recent'||scope==='Saved')
  return <section className="catalog" aria-label="Mockup catalog" hidden={!open} ref={grid}>
-  <div className="catalog-bar" data-glass-group="row" data-over={!!items[0]?.photo&&!!items[1]?.photo}>
+  <div className="catalog-bar" data-glass-group="row">
    <button type="button" data-glass-host="" className="catalog-brand frost" aria-label="MockFacet home" onClick={()=>{filter('All');change('')}}>
     <Glass/>
     <img draggable={false} src={mockfacet} alt="" width="32" height="32"/>
