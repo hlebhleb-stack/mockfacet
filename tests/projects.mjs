@@ -37,7 +37,7 @@ await run(async(browser,url)=>{
  const profile={id:'74e85653-65b4-4ba7-8360-2566dc698801',email:'studio@example.com',user_metadata:{}}
  const session={user:profile,access_token:'test',refresh_token:'test',expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer'}
  async function device(viewport){
-  const page=await browser.newPage({viewport,hasTouch:viewport.width<500,reducedMotion:'reduce'})
+  const page=await browser.newPage({viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500,reducedMotion:'reduce'})
   await page.route(url,r=>r.fulfill({contentType:'text/html',body}))
   await page.route('**/auth/v1/user',route=>{
    Object.assign(profile.user_metadata,route.request().postDataJSON()?.data)
@@ -73,6 +73,16 @@ await run(async(browser,url)=>{
  const dialog=p=>p.locator('.projects')
  async function save(p,title){
   await p.click('.project-save:enabled')
+  const field=p.locator('[aria-label="Project name"]')
+  assert.ok(await field.evaluate(n=>document.activeElement===n&&n.selectionStart===0&&n.selectionEnd===n.value.length))
+  assert.doesNotMatch(await field.inputValue(),/·/)
+  if(p===phone){
+   await field.press('ArrowLeft')
+   await field.press('ArrowRight')
+   const caret=await field.evaluate(n=>n.selectionStart)
+   await p.evaluate(()=>visualViewport.dispatchEvent(new Event('resize')))
+   assert.deepEqual(await field.evaluate(n=>[n.selectionStart,n.selectionEnd]),[caret,caret])
+  }
   await p.fill('[aria-label="Project name"]',title)
   await dialog(p).locator('.account-submit').click()
   await dialog(p).waitFor({state:'detached'})
@@ -93,6 +103,24 @@ await run(async(browser,url)=>{
   const rects=await p.locator('header button:visible,.import button:visible').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()).sort((a,b)=>a.x-b.x))
   assert.ok(rects.every((b,i)=>!i||rects[i-1].right<=b.left),JSON.stringify(rects))
  }
+ await phone.emulateMedia({reducedMotion:'no-preference'})
+ await phone.tap('#result-42')
+ await phone.tap('.project-save:enabled')
+ const name=phone.getByRole('textbox',{name:'Project name'})
+ assert.equal(await name.inputValue(),'iPhone 18 Pro Silver')
+ await name.evaluate(async n=>{
+  n.setSelectionRange(2,n.value.length)
+  visualViewport.dispatchEvent(new Event('resize'))
+  await Promise.allSettled(n.closest('dialog').getAnimations().map(a=>a.finished))
+ })
+ assert.deepEqual(await name.evaluate(n=>[n.selectionStart,n.selectionEnd]),[0,'iPhone 18 Pro Silver'.length])
+ await phone.keyboard.type('Mobile')
+ assert.equal(await name.inputValue(),'Mobile')
+ await phone.tap('[aria-label="Close projects"]')
+ await dialog(phone).waitFor({state:'detached'})
+ await phone.tap('.back')
+ await phone.waitForSelector('.catalog:visible')
+ await phone.emulateMedia({reducedMotion:'reduce'})
  await desktop.setInputFiles('#file',{name:'preview.webp',mimeType:'image/webp',buffer:await readFile('assets/preview33.webp')})
  await desktop.click('#result-42')
  await desktop.click('#background')

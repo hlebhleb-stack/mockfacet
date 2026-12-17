@@ -161,8 +161,8 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .strip .thumb:active canvas{transform:scale(.94);transition-duration:85ms}
 .sizes button,.close,.reset{transition:background-color .14s,scale .14s var(--settle)}
 .sizes button:active,.close:active,.reset:active{scale:.95}
-#format .down{transition:rotate .22s var(--settle)}
-#format[aria-expanded=true] .down{rotate:180deg}
+:is(#format,#background) .down{transition:rotate .3s var(--settle)}
+:is(#format,#background)[aria-expanded=true] .down{rotate:180deg}
 #save{min-width:84px}
 .export-progress{display:grid;grid-template-columns:4.5ch 14px;gap:5px;align-items:center;text-align:right;font-variant-numeric:tabular-nums}
 #save .export-progress svg{width:14px;height:14px}
@@ -256,11 +256,11 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  transform-origin:top center;--fold:translateY(-10px) scale(.9,.65)
 }
 /* Grow away from the trigger. Transitions reverse in place on a second tap. */
-.popup{--fold:translateY(12px) scale(.86,.7)}
-.popup,.filter-menu{
+.popup[inert]{pointer-events:none}
+.filter-menu{
  transition:transform .56s cubic-bezier(.21,.88,.25,1.09),opacity .24s ease-out,visibility 0s
 }
-.popup[inert],.filter-menu[inert]{
+.filter-menu[inert]{
  visibility:hidden;opacity:0;pointer-events:none;transform:var(--fold);
  transition:transform .4s cubic-bezier(.32,0,.18,1),opacity .29s ease-in-out,visibility 0s .4s
 }
@@ -271,7 +271,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  opacity:0;translate:0 5px;transition:opacity .18s ease-in-out,translate .22s ease-in-out
 }
 @starting-style{
- .popup:not([inert]){opacity:0;transform:var(--fold)}
  .controls:not([inert]) :is(.adjust-range,.light-dial){opacity:0;translate:0 5px}
 }
 .filter-menu button{
@@ -456,6 +455,8 @@ header .playback+#expand{margin-left:var(--pair-gap)}
  .policy header{font-size:13px}
 }
 
+.account-trigger:focus{outline:none}
+.account-trigger:focus-visible{outline:2px solid #6b7896;outline-offset:3px}
 .account-dialog{
  width:min(364px,calc(100% - 32px));max-height:calc(100dvh - 32px);
  padding:24px clamp(16px,5vw,24px);border:0;border-radius:28px;corner-shape:superellipse(1.38);
@@ -576,6 +577,8 @@ header .playback+#expand{margin-left:var(--pair-gap)}
 .sync-status button{font-weight:550;text-decoration:underline;text-underline-offset:3px}
 
 .projects{width:min(394px,calc(100% - 32px))}
+/* Keep native iOS selection handles aligned while the dialog fades in. */
+.projects[data-naming][open]{transform:none}
 .projects .account-heading{margin-bottom:18px}
 .projects .account-heading>svg{width:26px;height:26px;stroke-width:1.55}
 .projects p{color:#55555b;line-height:1.45;font-size:13px}

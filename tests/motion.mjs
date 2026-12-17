@@ -271,4 +271,29 @@ await run(async(browser,url)=>{
   assert.equal(await input.getAttribute('aria-valuetext'),'2.25×')
  }
  console.log('✓ mobile zoom and adjustment sliders fade both ways without resetting scale')
+ await page.tap('#background')
+ await page.tap('.background-options [data-swatch=drift]')
+ await page.waitForSelector('.sizes',{state:'detached'})
+ for(const [trigger,popup] of [['#background','.sizes'],['#save','.export-options']]){
+  await page.tap(trigger)
+  await page.waitForFunction(selector=>{
+   const node=document.querySelector(selector)
+   return node&&Number(getComputedStyle(node).opacity)>0&&Number(getComputedStyle(node).opacity)<1
+  },popup)
+  await page.waitForFunction(selector=>getComputedStyle(document.querySelector(selector)).opacity==='1',popup)
+  await page.tap(trigger)
+  await page.waitForFunction(selector=>{
+   const node=document.querySelector(selector)
+   return node?.inert&&Number(getComputedStyle(node).opacity)>.1&&Number(getComputedStyle(node).opacity)<.95
+  },popup)
+  await page.evaluate(selector=>document.querySelector(selector).click(),trigger)
+  await page.waitForFunction(selector=>{
+   const node=document.querySelector(selector)
+   return node&&!node.inert&&getComputedStyle(node).opacity==='1'
+  },popup)
+  await page.tap(trigger)
+  await page.waitForSelector(popup,{state:'detached'})
+ }
+ assert.equal(await input.getAttribute('aria-valuetext'),'2.25×')
+ console.log('✓ mobile frame, background and export menus reverse without resetting zoom')
 })

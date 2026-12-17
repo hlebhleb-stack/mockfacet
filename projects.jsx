@@ -27,8 +27,15 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
  const [items,setItems]=useState([]),[more,setMore]=useState(false)
  const [busy,setBusy]=useState(''),[error,setError]=useState('')
  const [confirm,setConfirm]=useState(null)
+ async function dismiss(done=onClose){
+  const dialog=ref.current
+  if(!dialog?.open||dialog.hasAttribute('data-closing'))return
+  dialog.setAttribute('data-closing','')
+  await Promise.allSettled(dialog.getAnimations().map(a=>a.finished))
+  if(alive.current)done()
+ }
  async function run(label,action){
-  if(busy)return
+  if(busy||ref.current?.hasAttribute('data-closing'))return
   setError('');setBusy(label)
   try{await action()}catch(e){
    if(alive.current)setError(e instanceof ProjectError?e.message:'Could not reach your projects. Check your connection and try again.')
@@ -42,8 +49,25 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
  useLayoutEffect(()=>{
   const dialog=ref.current
   dialog.showModal()
-  if(name.current)name.current.select()
-  return ()=>{alive.current=false;dialog.close()}
+  const field=name.current
+  const events=new AbortController()
+  if(field){
+   // Focus within the original tap. WebKit may collapse the range as the
+   // keyboard comes up. Never reselect after the user edits or moves the caret.
+   const initial=field.value
+   const {signal}=events
+   const selectName=()=>{
+    if(!signal.aborted&&document.activeElement===field&&field.value===initial)
+     field.setSelectionRange(0,initial.length)
+   }
+   field.focus({preventScroll:true})
+   for(const event of ['pointerdown','keydown','beforeinput','input','compositionstart','blur'])
+    field.addEventListener(event,()=>events.abort(),{signal})
+   selectName()
+   window.visualViewport?.addEventListener('resize',selectName,{once:true,signal})
+   Promise.allSettled(dialog.getAnimations().map(a=>a.finished)).then(()=>requestAnimationFrame(selectName))
+  }
+  return ()=>{events.abort();alive.current=false;dialog.close()}
  },[])
  useEffect(()=>{if(!snapshot)run('Loading…',()=>refresh())},[])
  function save(copy){
@@ -51,13 +75,13 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
   if(!title){name.current.focus();setError('Enter a project name.');return}
   run('Saving…',async()=>{
    const result=await saveProject(user,copy?null:active,title,snapshot)
-   if(alive.current)onSaved(result)
+   if(alive.current)await dismiss(()=>onSaved(result))
   })
  }
  function open(item){
   run('Opening…',async()=>{
    const result=await loadProject(user,item)
-   if(alive.current)onOpen(result)
+   if(alive.current)await dismiss(()=>onOpen(result))
    else if(result.input?.clip)release(result.input.clip)
   })
  }
@@ -70,20 +94,21 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
   })
  }
  const title=snapshot?'Save project':confirm?'Delete project?':'Projects'
- return <dialog ref={ref} className="account-dialog frost projects" aria-labelledby="project-title"
-  onCancel={e=>{e.preventDefault();if(!busy)confirm?setConfirm(null):onClose()}}
+ return <dialog ref={ref} className="account-dialog frost projects" data-naming={snapshot?'':undefined} aria-labelledby="project-title"
+  onCancel={e=>{e.preventDefault();if(!busy)confirm?setConfirm(null):dismiss()}}
   onClick={e=>{
    if(busy||e.target!==ref.current)return
    const box=ref.current.getBoundingClientRect()
-   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)onClose()
+   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dismiss()
   }}>
   <div className="account-heading">
    {snapshot?<CloudUpload/>:confirm?<Trash2/>:<FolderOpen/>}
    <h2 id="project-title">{title}</h2>
-   <button className="close" aria-label="Close projects" disabled={!!busy} onClick={onClose}><X/></button>
+   <button className="close" aria-label="Close projects" disabled={!!busy} onClick={()=>dismiss()}><X/></button>
   </div>
   {snapshot?<form className="account-form" onSubmit={e=>{e.preventDefault();save(false)}}>
    <input ref={name} aria-label="Project name" maxLength={80} required autoComplete="off"
+    autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="done"
     placeholder="Project name" defaultValue={active?.title??snapshot.title} disabled={!!busy}/>
    <p>{snapshot.file?'Your original file and settings':'Your settings'} will be saved privately to your account.</p>
    <button className="account-submit" disabled={!!busy}>{busy||(active?'Save changes':'Save project')}</button>

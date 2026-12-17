@@ -152,7 +152,7 @@ function Editor(){
  },[group,position])
  const strip=useRail(position,mode,expanded,catalog)
  const layoutPanel=panel==='save'?'':panel
- const display=usePreviewMotion(hero,expanded,layoutPanel,cropped)
+ const display=usePreviewMotion(hero,expanded,layoutPanel,cropped,!!mode,mode?deviceAspect:null)
  const adjustPanel=usePanel(panel==='adjust'),sizePanel=usePanel(panel==='format')
  const savePanel=usePanel(panel==='save')
  function toast(text){clearTimeout(timer.current);notify(text);timer.current=setTimeout(()=>notify(''),3400)}
@@ -393,7 +393,7 @@ function Editor(){
   const state={version:1,scene:sc.id,colors,rotation,adjust:settings,angle:lightAngle,format,background,
    fixedFrame:mode?!!fixedAspect:photoFormat!==null,sourceAspect:mode&&!fixedAspect?originalAspect:undefined,
    phase:backdropTime.current,paused,playing,videoTime:video?.currentTime??0,view:box,mediaType:input.file?.type}
-  const title=mode?sc.device+' · '+finish:sc.name
+  const title=mode?sc.device+' '+finish:sc.name
   showProjects({title,settings:state,file:input.file,thumbnail:projectThumbnail(hero.current,state)})
   setPanel('')
  }

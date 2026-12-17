@@ -211,7 +211,6 @@
  .action>svg{transition:scale .22s var(--settle),rotate .25s var(--settle)}
  .action:active:not(:disabled)>svg{scale:.88;transition-duration:80ms}
  .filter-menu button:active{opacity:.68}
- main:not(.expanded) .orbit-tools{animation:reveal .24s var(--settle)}
 }
 @media(max-width:999px),(max-aspect-ratio:1/1){
  main:not(.expanded) #background>span{display:none}
@@ -235,6 +234,18 @@
   justify-self:center;align-self:center;inset:auto;padding:0 6px;transform-origin:bottom center
  }
  main:not(.expanded) .export-options button{flex:1;gap:6px;padding:0 10px}
+ @media(prefers-reduced-motion:no-preference){
+  /* Let the outgoing tools fade in place without reserving the sheet's row. */
+  main:not(.expanded) :is(.rail,.orbit-tools){
+   transition:opacity .24s ease-out .09s,translate .3s var(--settle) .08s,visibility 0s
+  }
+  main:not(.expanded)[data-panel]:not([data-panel=""]) :is(.rail,.orbit-tools),
+  main:not(.expanded):has(.export-options:not([inert])) .orbit-tools{
+   display:flex;position:absolute;inset:auto 0 0;opacity:0;translate:0 5px;
+   visibility:hidden;pointer-events:none;
+   transition:opacity .14s ease-out,translate .18s ease-out,visibility 0s .16s
+  }
+ }
 }
 
 /* A video, a lighting switch and the project action can share seven controls. */

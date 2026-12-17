@@ -17,22 +17,36 @@ export function fillHeart(icon,saving){
  ],saving?240:190,'cubic-bezier(.33,0,.2,1)')
 }
 
-// Keep the closing glass mounted briefly, without holding focus or intercepting clicks.
+// Reverse the same animation on a quick second tap. The outgoing sheet stays
+// mounted but inert, and its grid row is free for the next panel immediately.
 export function usePanel(active){
  const [present,setPresent]=useState(false)
- const ref=useRef(null)
+ const ref=useRef(null),motion=useRef(null)
  useLayoutEffect(()=>{
-  if(active){setPresent(true);return}
-  if(!present)return
-  if(reduced.matches){setPresent(false);return}
-  const transitions=ref.current?.getAnimations()??[]
-  if(!transitions.length){setPresent(false);return}
-  let cancelled=false
-  Promise.allSettled(transitions.map(animation=>animation.finished)).then(()=>{
-   if(!cancelled)setPresent(false)
-  })
-  return ()=>{cancelled=true}
- },[active,present])
+  const node=ref.current
+  if(active)setPresent(true)
+  if(!node||reduced.matches||!node.animate||(!active&&!motion.current?.currentTime)){
+   motion.current?.cancel()
+   motion.current=null
+   if(!active)setPresent(false)
+   return
+  }
+  if(motion.current?.effect.target!==node){
+   motion.current=node.animate([
+    {opacity:0,transform:'translateY(12px) scale(.955)'},
+    {opacity:1,transform:'none'}
+   ],{duration:340,easing:'cubic-bezier(.3,0,.18,1)',fill:'both'})
+  }
+  const animation=motion.current
+  animation.playbackRate=active?1:-1.4
+  animation.onfinish=()=>{
+   if(active)return
+   motion.current=null
+   setPresent(false)
+  }
+  animation.play()
+  return ()=>{animation.onfinish=null}
+ },[active])
  return active||present?ref:null
 }
 export function useRail(position,mode,expanded,catalog){
@@ -138,32 +152,51 @@ export function fadeThumbnail(node,id){
  }
  node.dataset.frame=id
 }
-export function usePreviewMotion(hero,expanded,panel,cropped){
+export function usePreviewMotion(hero,expanded,panel,cropped,device,aspect){
  const current=useRef(),box=useRef(),moving=useRef(),outgoing=useRef()
+ const layout=useRef()
  // Match the exact previously visible rectangle on expand, collapse and mobile adjustment.
  useLayoutEffect(()=>{
-  const el=hero.current,previous=box.current
-  moving.current?.cancel()
+  // Move the entire 3D frame, including the animated background and sharp
+  // zoom layer. Reversals start at the rectangle visible mid-transition.
+  const el=device?hero.current.parentElement:hero.current
+  const last=layout.current
+  const progress=last?.animation.effect.getComputedTiming().progress
+  let previous=box.current
+  if(last&&progress!=null){
+   previous=Object.fromEntries(['x','y','width','height'].map(key=>
+    [key,last.from[key]+(last.to[key]-last.from[key])*progress]))
+  }
+  last?.animation.cancel()
+  layout.current=null
   const next=el.getBoundingClientRect()
-  if(previous?.width&&next.width&&current.current&&!reduced.matches){
+  if(previous?.width&&next.width&&current.current&&(!current.current.sc.photo)===device&&!reduced.matches){
    const dx=previous.x+previous.width/2-next.x-next.width/2
    const dy=previous.y+previous.height/2-next.y-next.height/2
-   const scale=previous.width/next.width
+   const scale=device?Math.min(previous.width,previous.height)/Math.min(next.width,next.height):previous.width/next.width
    if(Math.abs(dx)+Math.abs(dy)>.5||Math.abs(scale-1)>.001){
     const radius=getComputedStyle(el).borderRadius
-    moving.current=play(el,[{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',borderRadius:expanded?'20px':radius},
-     {transform:'none',borderRadius:radius}],320)
+    const animation=play(el,[{transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')',borderRadius:expanded?'20px':radius},
+     {transform:'none',borderRadius:radius}],340)
+    if(animation){
+     layout.current={animation,from:previous,to:next}
+     animation.onfinish=()=>{
+      if(layout.current?.animation!==animation)return
+      layout.current=null
+      box.current=el.getBoundingClientRect()
+     }
+    }
    }
   }
   box.current=next
   const observer=new ResizeObserver(()=>{
    // Canvas sizing and the entrance animation can land in the same frame.
    // Its temporary scale must never become the next panel's starting size.
-   if(moving.current?.playState!=='running')box.current=el.getBoundingClientRect()
+   if(layout.current?.animation.playState!=='running'&&moving.current?.playState!=='running')box.current=el.getBoundingClientRect()
   })
   observer.observe(el)
   return ()=>observer.disconnect()
- },[expanded,panel,cropped])
+ },[expanded,panel,cropped,device,aspect])
  return function display(frame,{sc,input,aspect,direction,lightweight,finish,rotation},draw){
   const before=current.current,el=hero.current,device=!sc.photo
   const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||(!device&&before.aspect!==aspect))
@@ -189,7 +222,7 @@ export function usePreviewMotion(hero,expanded,panel,cropped){
   }
   draw(el,frame)
   if(!el.dataset.frame||!before||changed){
-   box.current=el.getBoundingClientRect()
+   if(!layout.current)box.current=(device?el.parentElement:el).getBoundingClientRect()
    const cross=before&&sc.photo&&before.sc.photo&&aspect===before.aspect
    if(!lighting)moving.current=play(el,[{opacity:cross?1:0,transform:'translateX('+delta+'px) scale('+(cross?1:.988)+')'},
     {opacity:1,transform:'none'}],235)

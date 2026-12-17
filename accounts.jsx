@@ -37,6 +37,7 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
  const dialog = useRef(null)
  const title = useRef(null)
  const trigger = useRef(null)
+ const keyboard = useRef(false)
  const busy = useRef(false)
  const showProjects=useRef(false)
 
@@ -80,7 +81,8 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
   setOpen(false)
   switchMode('signup')
   setEmail('')
-  trigger.current?.focus({preventScroll:true})
+  if(keyboard.current)trigger.current?.focus({preventScroll:true})
+  else trigger.current?.blur()
   if(showProjects.current&&user)onProjects()
   showProjects.current=false
  }
@@ -137,10 +139,13 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
  }
 
  return <>
-  <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" disabled={user===undefined} onClick={() => {refresh();setOpen(true)}}>
+  <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" disabled={user===undefined}
+   onClick={event => {keyboard.current=event.detail===0;refresh();setOpen(true)}}>
    {user ? 'Account' : 'Sign up'}
   </Button>
   {open && <dialog ref={dialog} className="account-dialog frost" aria-labelledby="account-title" onClose={close}
+   onPointerDown={()=>{keyboard.current=false}}
+   onKeyDown={e=>{if(['Tab','Escape','Enter',' '].includes(e.key))keyboard.current=true}}
    onClick={event => {
     if(pending || event.target !== event.currentTarget) return
     const {left,top,right,bottom} = event.currentTarget.getBoundingClientRect()
