@@ -107,7 +107,7 @@ function Editor(){
  const format=photoFormat??(!mode?autoFormat:0)
  const [fixedAspect,setFixedAspect]=useState(null)
  const automatic=formats[autoFormat][3]
- const originalAspect=project?.settings.sourceAspect??project?.settings.view?.aspect
+ const originalAspect=project?.settings?.sourceAspect??project?.settings?.view?.aspect
  const deviceAspect=fixedAspect??automatic
  const frameLabel=frames.find(([,value])=>value===deviceAspect)?.[0]??'Original'
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)

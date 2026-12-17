@@ -115,7 +115,9 @@ export async function saveProject(user,previous,title,{settings,thumbnail,file})
  if(previous?.media_id&&previous.media_id!==media_id){
   try{await removeFile(user,previous.media_id)}catch{warning='Project saved. Could not remove the previous file.'}
  }
- return {...data,file,warning}
+ // The write only returns identifying fields. Keep the exact snapshot with
+ // the active project, just as when it is loaded from the project list.
+ return {...data,settings,file,warning}
 }
 export async function deleteProject(user,project){
  const {data,error}=await version(client.from(table).delete(),user,project).select('id').maybeSingle()

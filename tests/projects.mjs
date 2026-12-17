@@ -58,6 +58,9 @@ await run(async(browser,url)=>{
     rows.set(row.id,row)
    }
    if(req.method()==='DELETE')for(const row of result)rows.delete(row.id)
+   // PostgREST only returns requested columns. The save response omits settings.
+   const columns=filter.get('select')
+   if(columns&&columns!=='*')result=result.map(row=>Object.fromEntries(columns.split(',').map(key=>[key,row[key]])))
    const single=req.headers().accept?.includes('object+json')
    return route.fulfill({json:single?(result[0]??null):result})
   })
@@ -73,6 +76,8 @@ await run(async(browser,url)=>{
   await p.fill('[aria-label="Project name"]',title)
   await dialog(p).locator('.account-submit').click()
   await dialog(p).waitFor({state:'detached'})
+  await p.waitForSelector('main:not([hidden]) .project-save:enabled',{timeout:3000})
+  assert.ok(await p.locator('.stage').isVisible())
  }
  async function list(p){
   await p.click('.account-trigger')
@@ -157,7 +162,8 @@ await run(async(browser,url)=>{
  assert.equal(files.size,1)
  assert.equal(rows.size,1)
  await dialog(desktop).locator('.project-open').click()
- await desktop.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ await desktop.waitForSelector('#hero[data-frame="42"][aria-busy=false]',{state:'attached'})
+ await desktop.waitForSelector('.detail:visible')
  await checkRatio(desktop,9/16)
  await desktop.click('.back')
  // Old projects have an implicit browser aspect, including nonstandard ratios.
