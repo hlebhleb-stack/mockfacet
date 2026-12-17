@@ -9,7 +9,9 @@ MockFacet is a browser-based studio for creating device mockups from screenshots
 1. Open a scene or a 360° device card in the catalog.
 2. Select **Add media**, drag a file onto the page, or paste a screenshot. Use PNG, JPEG, or WebP for images and MP4 or WebM for video. For Figma designs, use **Copy as PNG**. Start with a screen-only image without a device frame.
 3. Use **Adjust** to change brightness, reflections, or crop position. A source size of 1206 × 2622 matches the current device display.
-4. Choose an export size for a scene or a background for the 3D device, then select **Export**. Editor controls are excluded from the output.
+4. Open the aspect ratio beside **Export**. Choose a frame and, for a 3D device, a background. Select **Export** to download the result without editor controls.
+
+**Auto** uses 4:5 in portrait and 16:9 in landscape. Pick a specific ratio to keep the same framing when you rotate the screen or open a saved project on another device. Older 3D projects open in Auto. If the saved browser proportions differ from the presets, select **Original** to restore them.
 
 The editor runs in your browser. Refreshing the page clears unsaved work. A heart bookmarks a mockup template. Sign in to sync Saved and Recent across devices.
 
@@ -21,8 +23,8 @@ The editor runs in your browser. Refreshing the page clears unsaved work. A hear
 
 ## Scenes and devices
 
-- **Scenes** include Backlight, Frosted glass, Silver lines, and Noir / Daylight. Silver lines and Noir / Daylight have lighting switches. Scene exports support 3840 × 2160, 1920 × 1080, 1080 × 1350, and 1080 × 1080. Video exports use MP4 when the browser supports the required encoder and fall back to WebM.
-- **Devices** include interactive 360° models of the iPhone 18 Pro (Silver, Black, Glacier, Burgundy) and the iPhone 17 (Lavender, Sage, Mist Blue, White, Black). Each model remembers its own finish during the session. Select a color on the catalog card or in the editor. The default **Transparent** setting exports PNG or WebM with alpha. At 1× with the device centered, transparent exports fit the phone with a small margin.
+- **Scenes** include Backlight, Frosted glass, Silver lines, and Noir / Daylight. Silver lines and Noir / Daylight have lighting switches. Scene exports support 3840 × 2160, 1920 × 1080, 1080 × 1350, 1080 × 1080, and 1080 × 1920. Video exports use MP4 when the browser supports the required encoder and fall back to WebM.
+- **Devices** include interactive 360° models of the iPhone 18 Pro (Silver, Black, Glacier, Burgundy) and the iPhone 17 (Lavender, Sage, Mist Blue, White, Black). Each model remembers its own finish during the session. Select a color on the catalog card or in the editor. The default **Transparent** setting exports PNG or WebM with alpha. In Auto at 1× with the device centered, transparent exports fit the phone with a small margin. A fixed format keeps the entire frame.
 - **Background** offers three animated gradients. **Horizon** glows from below in black and white. **Drift** moves a soft silver shadow diagonally across a nearly white background. **Ember** sends waves of tangerine and apricot through burnt orange. Pause to pick a frame, then choose **Export → Image** for a PNG of the entire stage. **Export → Video** creates a seamless 12-second loop for a still screen or keeps the duration of an uploaded clip. The browser uses MP4 when supported and falls back to WebM.
 - **Adjust → Light direction** moves the studio lighting around the 3D device. Tap the ring or drag its white handle. Angles run clockwise from the top. With the dial focused, press an arrow key for 15° steps or hold Shift for 1° steps. The light stays in place as you rotate the phone and carries over to image and video exports. **Reset** in Adjust restores the top-left light (315°) and the other adjustments.
 - **Zoom** ranges from 0.25× to 16×. Drag left from 1× to leave more room around the phone. Each doubling uses the same amount of slider travel. Drag to rotate at any scale. Select **Move device** to drag the phone horizontally or vertically at any scale. Select it again to rotate. Shift-drag also moves the phone. When zoomed, pan with two fingers. PNG and video exports use the visible area. Use **Reset rotation** to restore the centered 1× view.

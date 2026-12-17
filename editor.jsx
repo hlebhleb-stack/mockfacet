@@ -27,7 +27,28 @@ const photos=scenes.filter(s=>s.photo&&s.id===baseId(s.id))
 const photoIndex=s=>photos.findIndex(p=>p.id===baseId(s?.id))
 const formats=[
  ['16:9','3840 × 2160',3840,16/9],['16:9','1920 × 1080',1920,16/9],
- ['4:5','1080 × 1350',1080,4/5],['1:1','1080 × 1080',1080,1]]
+ ['4:5','1080 × 1350',1080,4/5],['1:1','1080 × 1080',1080,1],
+ ['9:16','1080 × 1920',1080,9/16]]
+const frames=[['9:16',9/16],['4:5',4/5],['1:1',1],['16:9',16/9]]
+const portrait=matchMedia('(orientation: portrait)')
+function observeOrientation(change){
+ portrait.addEventListener('change',change)
+ return ()=>portrait.removeEventListener('change',change)
+}
+function FrameOptions({fixed,automatic,original,choose}){
+ const options=[['Auto',null],...frames]
+ if(original&&!frames.some(([,ratio])=>ratio===original))options.push(['Original',original])
+ return <div className="frame-options" role="group" aria-label="Frame size">
+  {options.map(([label,ratio])=>{
+   const shape=ratio??automatic
+   return <button key={label} data-ratio={label} aria-pressed={fixed===ratio}
+    title={ratio?label:'Adapt to screen'} onClick={()=>choose(ratio)}>
+    <i aria-hidden="true" style={{width:20*Math.min(1,shape),height:20/Math.max(1,shape)}}/>
+    {label}
+   </button>
+  })}
+ </div>
+}
 const defaults={bright:100,glass:30,pos:50}
 // Retain the starting direction for legacy links and directional searches.
 const front=[0,0,0]
@@ -80,7 +101,15 @@ function Editor(){
  const [rotation,rotate]=useState(()=>orientation(start?.id))
  const [colors,setColors]=useState(initialFinishes)
  const setFinish=(device,color)=>setColors(old=>({...old,[device]:color}))
- const [format,setFormat]=useState(0)
+ const vertical=useSyncExternalStore(observeOrientation,()=>portrait.matches)
+ const [photoFormat,setFormat]=useState(null)
+ const autoFormat=vertical?2:0
+ const format=photoFormat??(!mode?autoFormat:0)
+ const [fixedAspect,setFixedAspect]=useState(null)
+ const automatic=formats[autoFormat][3]
+ const originalAspect=project?.settings.sourceAspect??project?.settings.view?.aspect
+ const deviceAspect=fixedAspect??automatic
+ const frameLabel=frames.find(([,value])=>value===deviceAspect)?.[0]??'Original'
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
  const [lightAngle,setLightAngle]=useState(studioAngle)
@@ -155,6 +184,8 @@ function Editor(){
    setReady(null)
    setProject(null)
    setInitialView(null)
+   setFixedAspect(null)
+   setFormat(null)
   }
   browse(false);if(catalog)expand(false);dismiss.current=false
   const next=Number(!sc.photo),i=next?devices.indexOf(sc):photoIndex(sc)
@@ -185,7 +216,7 @@ function Editor(){
  const [moving,setMoving]=useState(false)
  useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
- const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView)
+ const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView,deviceAspect)
  const scale=frame?.scale??1
  const zoomLabel=Number(scale.toFixed(2))+'×'
  const magnified=scale>1
@@ -352,10 +383,15 @@ function Editor(){
   }
   previousOwner.current=user?.id
  },[user?.id])
+ function outputView(){
+  // Only Auto trims the empty edges of an untouched transparent cutout.
+  if(!mode||(!view.current&&alpha&&!fixedAspect))return null
+  return {...(view.current??{scale:1,x:0,y:0}),aspect:deviceAspect}
+ }
  function saveSnapshot(){
-  const area=stage.current
-  const box=mode?(view.current??(!alpha?{scale:1,x:0,y:0,aspect:initialView?.aspect??area.clientWidth/area.clientHeight}:null)):null
+  const box=outputView()
   const state={version:1,scene:sc.id,colors,rotation,adjust:settings,angle:lightAngle,format,background,
+   fixedFrame:mode?!!fixedAspect:photoFormat!==null,sourceAspect:mode&&!fixedAspect?originalAspect:undefined,
    phase:backdropTime.current,paused,playing,videoTime:video?.currentTime??0,view:box,mediaType:input.file?.type}
   const title=mode?sc.device+' · '+finish:sc.name
   showProjects({title,settings:state,file:input.file,thumbnail:projectThumbnail(hero.current,state)})
@@ -370,7 +406,11 @@ function Editor(){
   setColors(next.colors);rotate(next.rotation);adjust(next.adjust);setLightAngle(next.angle)
   setBackground(next.background);setPaused(next.paused);play(next.playing)
   backdropTime.current=next.phase
-  setFormat(next.format);setInitialView(target.photo?null:next.view)
+  // Legacy photos already had a deliberate export size. Legacy 3D views
+  // recorded the browser window, which is available as Original in Auto.
+  setFormat(target.photo&&next.fixedFrame!==false?next.format:null)
+  setInitialView(target.photo?null:next.view)
+  setFixedAspect(!target.photo&&next.fixedFrame?next.view?.aspect??null:null)
   setProject({...row,file:media?.file})
   failRender(false);setDone(null);quick(false);showProjects(null)
  }
@@ -441,13 +481,9 @@ function Editor(){
  async function download(asVideo){
   if(saving){controller.current?.abort();return}
   if(!canExport)return
-  let exportOpts=mode&&view.current?{...opts,view:view.current}:opts
-  if(mode&&!alpha){
-   // Keep the entire visible stage, including the space around the phone at 1×.
-   const area=stage.current
-   const viewBox=view.current??{scale:1,x:0,y:0,aspect:initialView?.aspect??area.clientWidth/area.clientHeight}
-   exportOpts={...opts,view:viewBox,background,time:backdropTime.current}
-  }
+  const box=outputView()
+  let exportOpts=box?{...opts,view:box}:opts
+  if(gradient)exportOpts={...exportOpts,background,time:backdropTime.current}
   progress(0)
   controller.current=asVideo?new AbortController():null
   setPanel('');clearTimeout(savedTimer.current);setDone(null);save(true)
@@ -473,7 +509,7 @@ function Editor(){
  const rolling=video?playing:!paused
  const encoding=saving&&!!controller.current
  const formatId=mode?'background':'format'
- const formatLabel=mode?'Background':'Export size'
+ const formatLabel=mode?'Frame size and background':'Export size'
  return <>
  {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
  {user&&projects&&<ProjectDialog key={user.id} user={user} snapshot={projects==='list'?null:projects} active={project}
@@ -484,9 +520,9 @@ function Editor(){
  <main data-zoomed={zoomed} data-solid={gradient?true:undefined} hidden={catalog} data-panel={layoutPanel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
-   <section className="artboard" data-wide={!mode&&aspect>1} aria-label="Preview">
-   <div className={mode&&initialView?'frame-holder locked stage-slot':'frame-holder'} style={{'--aspect':initialView?.aspect}}>
-   <div className={mode&&initialView?'stage':'stage stage-slot'} aria-live="polite" ref={stage}
+   <section className="artboard" data-wide={mode?deviceAspect===16/9:aspect>1} aria-label="Preview">
+   <div className={mode?'frame-holder locked stage-slot':'frame-holder'} style={{'--aspect':deviceAspect}}>
+   <div className={mode?'stage':'stage stage-slot'} aria-live="polite" ref={stage}
     onTouchCancel={()=>{swipe.current=null}}
     onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
@@ -541,14 +577,16 @@ function Editor(){
    </div>
      </div>
    <div className="export" data-glass-group="row">
-    <Button id={formatId} className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={formatLabel} title={mode?backgrounds[background]:pixels}>
-     {mode?<><Swatch value={background}/><span>Background</span></>:format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
+    <Button id={formatId} className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={mode?formatLabel+', '+(fixedAspect?'':'Auto ')+frameLabel+', '+backgrounds[background]:formatLabel} title={mode?formatLabel:pixels}>
+     {mode?<><Swatch value={background}/>{frameLabel}</>:format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
     </Button>
     {sizePanel&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
-     {mode?<div className="background-options">
+     {mode?<><FrameOptions fixed={fixedAspect} automatic={automatic} original={originalAspect}
+      choose={value=>{setFixedAspect(value);setDone(null);setPanel('');document.getElementById('background').focus({preventScroll:true})}}/>
+     <div className="background-options" role="group" aria-label="Background">
       {Object.entries(backgrounds).map(([key,label])=><button key={key} aria-pressed={background===key} onClick={()=>{setBackground(key);setDone(null);setPanel('');document.getElementById(formatId).focus({preventScroll:true})}}>
-       <Swatch value={key}/><span>{label}</span><Check/></button>)}
-     </div>:formats.map(([label,px],i)=><button key={i} aria-pressed={i===format} onClick={()=>{setFormat(i);setPanel('');document.getElementById('format').focus({preventScroll:true})}}>
+       <Swatch value={key}/><span>{label}</span></button>)}
+     </div></>:[...formats,['Auto',formats[autoFormat][1]]].map(([label,px],i)=><button key={i} aria-pressed={i===(photoFormat??formats.length)} onClick={()=>{setFormat(i===formats.length?null:i);setPanel('');document.getElementById('format').focus({preventScroll:true})}}>
       <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
     <Button id="save" className="trigger" aria-label={encoding?'Cancel video export':gradient?'Export':video?'Export video':'Export'}

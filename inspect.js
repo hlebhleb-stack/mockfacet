@@ -7,16 +7,24 @@ export const minZoom=.25,maxZoom=16
 // Equal travel for each doubling leaves a third of the track below 1×.
 export const zoomStep=scale=>Math.round(Math.log2(scale)*200)
 export const zoomScale=step=>2**(step/200)
-export function useInspection(enabled,stage,hero,dismiss,device,initialView){
+export function useInspection(enabled,stage,hero,dismiss,device,initialView,aspect){
  const [zoomed,setZoomed]=useState(false)
  const pan=useRef(null),toggle=useRef(null),view=useRef(null)
  const [frame,setFrame]=useState(null)
+ const ratio=useRef(aspect)
+ useLayoutEffect(()=>{
+  ratio.current=aspect
+  if(device)pan.current?.resize()
+ },[aspect,device])
  useLayoutEffect(()=>{
   if(!enabled)return
   const area=stage.current,canvas=hero.current
   let scale=1,x=0,y=0,start=null,rawX=0,rawY=0
+  // A narrower frame can temporarily clamp a pan. Keep the requested
+  // position until the user actually moves or zooms the device again.
+  let position=device?initialView:null
   const limit=device?maxZoom:4
-  function apply(next,dx,dy,snap=0){
+  function apply(next,dx,dy,snap=0,resizing=false){
    scale=Math.min(limit,Math.max(device?minZoom:1,next))
    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
    // A transparent device can move over empty space even when it fits the stage.
@@ -33,20 +41,19 @@ export function useInspection(enabled,stage,hero,dismiss,device,initialView){
    canvas.style.scale=scale===1?'':String(scale)
    setZoomed(framed)
    if(device){
-    view.current=framed&&side?{scale,x:x/side,y:y/side,aspect:initialView?.aspect??area.clientWidth/area.clientHeight}:null
+    view.current=framed&&side?{scale,x:x/side,y:y/side,aspect:ratio.current}:null
+    if(!resizing)position=view.current
     setFrame(view.current)
    }
   }
-  if(device&&initialView){
-   const side=Math.min(canvas.clientWidth,canvas.clientHeight)
-   apply(initialView.scale,initialView.x*side,initialView.y*side)
-  }
+  if(position)resizeFrame()
   toggle.current=value=>{
    // Keep the framing through 1×. Only an explicit reset recenters the phone.
    if(device&&typeof value==='number')apply(value,x*value/scale,y*value/scale)
    else apply(device||scale>1?1:2,0,0)
   }
   pan.current={
+   resize:resizeFrame,
    move:(dx,dy,snap)=>apply(scale,rawX+dx,rawY+dy,snap),
    end:()=>{rawX=x;rawY=y}
   }
@@ -66,11 +73,13 @@ export function useInspection(enabled,stage,hero,dismiss,device,initialView){
    const next=start.d?Math.min(limit,Math.max(1,start.scale*pt.d/start.d)):scale
    apply(next,pt.x-(start.x-start.tx)*next/start.scale,pt.y-(start.y-start.ty)*next/start.scale)
   }
-  const resize=new ResizeObserver(()=>{
+  function resizeFrame(){
    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
-   if(view.current)apply(scale,view.current.x*side,view.current.y*side)
+   if(!side)return
+   if(position)apply(position.scale,position.x*side,position.y*side,0,true)
    else apply(scale,x,y)
-  })
+  }
+  const resize=new ResizeObserver(resizeFrame)
   resize.observe(area)
   if(!device){
    area.addEventListener('touchstart',begin)

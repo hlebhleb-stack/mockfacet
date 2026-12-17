@@ -135,7 +135,9 @@ await run(async(browser,url)=>{
  await page.mouse.down()
  await page.mouse.move(midX+60,midY+30)
  await page.mouse.up()
- await frame(42)
+ // At 3× the finished detail layer hides the base canvas as soon as it lands.
+ await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]:not([data-moving=true])',{state:'attached'})
+ await page.waitForSelector('.detail:visible')
  assert.notEqual(await hero.evaluate(c=>c.toDataURL()),beforeDrag)
  assert.equal(await zoomSlider.getAttribute('aria-valuetext'),'3×')
  if(process.env.BROWSER!=='webkit'){

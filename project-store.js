@@ -19,7 +19,9 @@ function validate(settings){
    !Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite)||
    !Object.entries(finishes).every(([device,options])=>Object.hasOwn(options,colors?.[device]))||
    !between(adjust?.bright,55,125)||!between(adjust?.glass,0,100)||!between(adjust?.pos,0,100)||
-   !between(angle,0,360)||!Number.isInteger(format)||!between(format,0,3)||
+   !between(angle,0,360)||!Number.isInteger(format)||!between(format,0,4)||
+   (settings.fixedFrame!==undefined&&typeof settings.fixedFrame!=='boolean')||
+   (settings.sourceAspect!==undefined&&!between(settings.sourceAspect,.01,100))||
    !Object.hasOwn(backgrounds,background)||!between(videoTime,0,1e9)||!between(phase,0,1e9)||
    (view&&(!between(view.scale,.25,16)||!between(view.x,-100,100)||!between(view.y,-100,100)||
    !between(view.aspect,.01,100))))problem('This project needs a newer editor.')

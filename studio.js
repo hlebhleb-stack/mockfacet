@@ -326,13 +326,26 @@ function darkWindow(g,w,h,k,left,top){
 }
 export async function render(sc,width,tex,settings,ratio=16/9){
  if(!sc.photo)return orbit(sc.mesh,tex,width,settings,canvas)
+ // In Stories the diagonal Silver lines handset crosses both crop edges.
+ // Roll the complete square plate and its screen together, covering all four corners.
+ if(ratio===9/16&&(sc.id===36||sc.id===37)){
+  const h=Math.round(width/ratio),angle=Math.PI/10
+  const side=Math.ceil(h*Math.cos(angle)+width*Math.sin(angle))+2
+  const plate=await render(sc,side,tex,settings,1)
+  const shot=canvas(width,h),g=ctx(shot)
+  g.translate(width/2,h/2)
+  g.rotate(-angle)
+  g.drawImage(plate,-side/2,-side/2)
+  return shot
+ }
  const [photo,im]=await Promise.all([load(sc.photo),sc.phone&&load(sc.phone)])
  const h=Math.round(width/ratio),can=canvas(width,h),g=ctx(can)
  const ph=850*photo.height/photo.width
  const cropH=Math.min(ph,850/ratio)*(sc.grip?.905:1)
  const cropW=cropH*ratio,k=width/cropW
  const top=Math.max(0,Math.min(ph-cropH,sc.center[1]-cropH*(ratio>1?sc.y:.50)))
- const left=Math.max(0,Math.min(850-cropW,sc.center[0]-cropW*.5))
+ const center=ratio===9/16&&(sc.id===34||sc.id===35)?sc.center[0]-6:sc.center[0]
+ const left=Math.max(0,Math.min(850-cropW,center-cropW*.5))
  g.imageSmoothingQuality='high'
  g.filter='saturate('+sc.sat+') brightness('+sc.light+')'
  const background=sc.id===33?backlight(photo,sc,canvas):sc.id===39?daylight(photo,canvas):

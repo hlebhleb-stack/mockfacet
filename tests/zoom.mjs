@@ -99,6 +99,13 @@ await run(async(browser,url)=>{
   const png=PNG.sync.read(await readFile(await full.path()))
   assert.equal(png.data[3],0)
   assert.ok(png.height>png.width*1.8)
+  // A chosen frame is explicit even on a centered transparent device.
+  await page.click('#background')
+  await page.click('[data-ratio="9:16"]')
+  const [story]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
+  const image=PNG.sync.read(await readFile(await story.path()))
+  assert.deepEqual([image.width,image.height],[1620,2880])
+  assert.equal(image.data[3],0)
   console.log('✓ 16×, pan, PNG and fit',width,height)
   await page.close()
  }

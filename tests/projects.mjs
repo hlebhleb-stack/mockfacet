@@ -111,8 +111,23 @@ await run(async(browser,url)=>{
  assert.ok(original.view.x>0&&original.view.y>0)
  await open(phone,'Studio draft')
  await header(phone)
- const restored=await phone.locator('.stage').boundingBox()
- assert.ok(Math.abs(restored.width/restored.height-box.width/box.height)<.01,JSON.stringify(restored))
+ async function checkRatio(page,ratio){
+  const stage=await page.locator('.stage').boundingBox()
+  assert.ok(Math.abs(stage.width/stage.height-ratio)<.001,JSON.stringify(stage))
+ }
+ assert.equal(original.fixedFrame,false)
+ assert.equal(original.view.aspect,16/9)
+ assert.ok(Math.abs(box.width/box.height-16/9)<.001)
+ await checkRatio(phone,4/5)
+ await phone.setViewportSize({width:680,height:320})
+ await phone.waitForFunction(()=>document.querySelector('#background').textContent.includes('16:9'))
+ await checkRatio(phone,16/9)
+ await phone.setViewportSize({width:320,height:680})
+ await phone.waitForFunction(()=>document.querySelector('#background').textContent.includes('4:5'))
+ await checkRatio(phone,4/5)
+ await phone.click('#background')
+ await phone.click('[data-ratio="9:16"]')
+ await checkRatio(phone,9/16)
  assert.equal(await phone.locator('.zoom-control output').textContent(),'2×')
  await phone.click('#adjust')
  assert.equal(await phone.getByRole('slider',{name:'Reflection'}).inputValue(),'77')
@@ -121,6 +136,8 @@ await run(async(browser,url)=>{
  await save(phone,'Updated')
  assert.equal(uploads,1)
  const second=[...rows.values()][0].settings
+ assert.equal(second.fixedFrame,true)
+ assert.equal(second.view.aspect,9/16)
  assert.equal(second.adjust.bright,83)
  assert.deepEqual(second.rotation,original.rotation)
  assert.ok(Math.abs(second.view.x-original.view.x)<.001)
@@ -139,6 +156,19 @@ await run(async(browser,url)=>{
  await desktop.locator('.project-open').filter({hasText:'Updated'}).waitFor()
  assert.equal(files.size,1)
  assert.equal(rows.size,1)
+ await dialog(desktop).locator('.project-open').click()
+ await desktop.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ await checkRatio(desktop,9/16)
+ await desktop.click('.back')
+ // Old projects have an implicit browser aspect, including nonstandard ratios.
+ const legacy=[...rows.values()][0].settings
+ delete legacy.fixedFrame
+ legacy.view.aspect=2.17
+ await open(desktop,'Updated')
+ await checkRatio(desktop,16/9)
+ await desktop.click('#background')
+ await desktop.click('[data-ratio="Original"]')
+ await checkRatio(desktop,2.17)
  console.log('✓ cloud save, original bytes, cross-device framing, update without re-upload, conflict, copy and delete')
  // Open fresh browser profiles for the second pair to exclude cached media.
  desktop=await device({width:1280,height:800})

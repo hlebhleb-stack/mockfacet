@@ -137,7 +137,7 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 .notice{position:absolute;left:50%;transform:translateX(-50%);top:100px;z-index:4;width:max-content;max-width:90%;pointer-events:none;text-align:center}
 
 .artboard[data-wide=false]{width:min(100cqw,max(680px,110cqh));height:100cqh}
-.device .artboard{width:100%}
+.device .artboard[data-wide=false]{width:100%}
 .artboard[data-wide=false] .stage{inset:56px 0}
 .artboard[data-wide=false] :is(header,footer){inset-inline:0}
 .artboard[data-wide=false] header{top:0}
@@ -385,7 +385,6 @@ header .playback+#expand{margin-left:var(--pair-gap)}
 }
 [data-swatch=transparent]{background:#fafafa conic-gradient(#d2d2d6 25%,transparent 0 50%,#d2d2d6 0 75%,transparent 0) 0 0/10px 10px}
 .background-options [data-swatch]{width:28px;height:24px;border-radius:8px}
-.background-options button{gap:9px}
 
 /* Keep the footer at the foot of short result lists and after the last card. */
 .catalog{display:flex;flex-direction:column}
@@ -598,4 +597,25 @@ main header .project-save{margin-left:var(--pair-gap)}
 .frame-holder.locked{display:grid;place-items:center;container-type:size;position:absolute;inset:0}
 .frame-holder.locked .stage{
  position:relative;inset:auto;width:min(100cqw,100cqh * var(--aspect));height:min(100cqh,100cqw / var(--aspect))
+}
+.device .sizes{width:324px;padding:10px}
+.frame-options{
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;
+ padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid #16161b18
+}
+.device .sizes .frame-options button{
+ display:grid;grid-template-rows:24px auto;place-items:center;align-content:center;
+ gap:3px;height:60px;padding:0;font-size:12px;font-weight:500;letter-spacing:-.02em;color:#525258
+}
+.frame-options i{border:1.6px solid currentColor;border-radius:4px}
+.frame-options [data-ratio=Auto] i{border-style:dashed}
+.background-options{display:grid;grid-template-columns:1.26fr 1fr 1fr 1fr;gap:2px}
+.device .sizes .background-options button{
+ flex-direction:column;justify-content:center;height:64px;gap:6px;padding:0;
+ font-size:12px;font-weight:500;letter-spacing:-.02em;color:#525258
+}
+.background-options span{min-width:0}
+.device .sizes button[aria-pressed=true]{background:#fff;color:#16161a;box-shadow:0 2px 6px #10102b0b}
+@media(hover:hover){
+ .device .sizes button[aria-pressed=false]:hover{background:#16161b09}
 }

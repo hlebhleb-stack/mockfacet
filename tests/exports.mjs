@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises'
 // Validate downloaded pixels, including transparent padding on every edge of the device.
 await run(async (browser,url)=>{
  const page=await browser.newPage({reducedMotion:'reduce'})
- const formats=[[3840,2160],[1920,1080],[1080,1350],[1080,1080]]
+ const formats=[[3840,2160],[1920,1080],[1080,1350],[1080,1080],[1080,1920]]
  for(const device of [false,true]){
   await page.goto(url+(device?'#front':'#backlight'))
   await page.waitForSelector('main:visible')
@@ -32,7 +32,7 @@ await run(async (browser,url)=>{
    }else if(target===35||target===39||target===37)await page.click('header .lighting')
    else await page.click('#thumb'+target)
    await page.waitForSelector('#hero[data-frame="'+(device?42:target)+'"][aria-busy=false]')
-   const cases=device?[[0,'Silver']]:[[0],[1],[2],[3]]
+   const cases=device?[[0,'Silver']]:formats.map((_,i)=>[i])
    if(device&&target[0]===180)cases.push([0,'Black'],[0,'Glacier'],[0,'Burgundy'])
    for(const [i,finish] of cases){
     if(device)await page.getByRole('radio',{name:finish}).check()
@@ -103,7 +103,7 @@ await run(async (browser,url)=>{
       const backlit=target===33
       const scale=backlit?h/2160:h/941
       const center=backlit?283.82125:593.627392
-      const offset=i<2?0:w/2-center*(backlit?3840:1672)/850*scale
+      const offset=i<2?0:w/2-(center-(i===4&&!backlit?6:0))*(backlit?3840:1672)/850*scale
       const pixel=(x,y)=>4*(Math.floor(y*scale)*w+Math.floor(offset+x*scale))
       if(backlit){
        assert.ok(data[pixel(1584,1450)]<50,'window leaking under charging port')

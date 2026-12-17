@@ -149,11 +149,11 @@
  main:not(.expanded) .export:has(.sizes){display:contents}
  main:not(.expanded) .export:has(.sizes) :is(#format,#background){grid-area:-2/2;justify-self:end;margin-right:calc(var(--save-width,102px) + var(--pair-gap))}
  main:not(.expanded) #save{grid-area:-2/2;justify-self:end;width:var(--save-width,102px);padding-inline:10px;min-width:0}
- main:not(.expanded) .background-options{display:flex}
- main:not(.expanded) .background-options button{position:relative;flex-direction:column;justify-content:center;height:auto;min-height:68px;gap:5px;padding:8px 0;font-size:13px}
- main:not(.expanded) .background-options span{min-width:0}
- main:not(.expanded) .background-options svg{position:absolute;top:14px;left:calc(50% + 19px)}
  main:not(.expanded) .sizes small{color:#5d5d61}
+ main:not(.expanded).scene .sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+ main:not(.expanded).scene .sizes button{display:grid;grid-template-columns:1fr auto;gap:2px;height:56px;padding:7px 12px;text-align:left}
+ main:not(.expanded).scene .sizes small{grid-area:2/1;font-size:12px}
+ main:not(.expanded).scene .sizes svg{grid-area:1/2/3/3}
  main:not(.expanded) .sizes button{gap:14px}
 }
 /* Keep the arrow hit areas in sync with the strip during rotation. */
@@ -199,6 +199,7 @@
  main:not(.expanded) .slider{height:34px}
  main:not(.expanded)[data-panel=adjust] .artboard .stage-slot{left:calc(min(290px,44vw) + 10px)}
  main:not(.expanded)[data-panel=format] .artboard .stage-slot{right:242px}
+ main:not(.expanded).device[data-panel=format] .artboard .stage-slot{right:334px}
 }
 @media(pointer:coarse){
  .expanded.scene .stage{overflow:hidden;touch-action:none}

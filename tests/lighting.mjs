@@ -14,6 +14,13 @@ await run(async (browser,url)=>{
  await page.waitForSelector('#result-38[data-lighting="39"]')
  await page.waitForSelector('#result-34[data-lighting="35"] img[data-scene="35"][data-ready=true]')
  await page.tap('#result-34')
+ // Probe fixed coordinates on the original, uncropped plates.
+ async function fullPlate(){
+  await page.tap('#format')
+  await page.locator('.sizes button').first().tap()
+  await page.waitForFunction(()=>document.querySelector('#hero').width/document.querySelector('#hero').height>1.7)
+ }
+ await fullPlate()
  const frame=id=>page.waitForSelector('#hero[data-frame="'+id+'"][aria-busy=false]')
  await frame(35)
  const windowPixels=()=>page.locator('#hero').evaluate(c=>[.42,.70].map(x=>
@@ -31,6 +38,7 @@ await run(async (browser,url)=>{
  await page.tap('.back')
  await page.waitForSelector('#result-34[data-lighting="34"]')
  await page.tap('#result-36')
+ await fullPlate()
  await frame(37)
  const sample=()=>page.locator('#hero').evaluate(c=>{
   const ctx=c.getContext('2d')
