@@ -242,3 +242,33 @@ await run(async(browser,url)=>{
  assert.equal(await page.locator('.gesture [aria-hidden=false]').evaluate(n=>getComputedStyle(n).opacity),'1')
  console.log('✓ move and rotate hints fade without shifting controls')
 })
+
+await run(async(browser,url)=>{
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'})
+ await page.goto(url+'#front')
+ await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ const zoom=page.locator('.zoom-control')
+ const input=zoom.locator('input[type=range]')
+ await input.fill('225')
+ for(const opening of [true,false]){
+  const faded=await zoom.evaluate(async node=>{
+   const intermediate=el=>{
+    const opacity=el&&Number(getComputedStyle(el).opacity)
+    return opacity>0&&opacity<1
+   }
+   let zoom=false,adjust=false
+   document.querySelector('#adjust').click()
+   const start=performance.now()
+   do{
+    await new Promise(requestAnimationFrame)
+    zoom ||= intermediate(node)
+    adjust ||= intermediate(document.querySelector('.controls .adjust-range'))
+   }while(performance.now()-start<500)
+   return {zoom,adjust}
+  })
+  assert.deepEqual(faded,{zoom:true,adjust:true})
+  assert.equal(await zoom.isVisible(),!opening)
+  assert.equal(await input.inputValue(),'225')
+ }
+ console.log('✓ mobile zoom and adjustment sliders fade both ways without resetting scale')
+})

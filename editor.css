@@ -260,8 +260,15 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
  visibility:hidden;opacity:0;pointer-events:none;transform:var(--fold);
  transition:transform .4s cubic-bezier(.32,0,.18,1),opacity .29s ease-in-out,visibility 0s .4s
 }
+.controls :is(.adjust-range,.light-dial){
+ transition:opacity .24s ease-out .06s,translate .34s var(--settle) .06s
+}
+.controls[inert] :is(.adjust-range,.light-dial){
+ opacity:0;translate:0 5px;transition:opacity .18s ease-in-out,translate .22s ease-in-out
+}
 @starting-style{
  .popup:not([inert]){opacity:0;transform:var(--fold)}
+ .controls:not([inert]) :is(.adjust-range,.light-dial){opacity:0;translate:0 5px}
 }
 .filter-menu button{
  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;
