@@ -13,7 +13,7 @@ const server=createServer(async(req,res)=>{
  try{
   const path=req.url.slice(1)
   if(path){
-   if(!['assets/iphone.glb','model/studio.hdr','favicon.svg'].includes(path)&&!/^assets\/(?:(?:photo|device|preview)[0-9]+|preview42-(?:Black|Glacier|Burgundy))\.(?:jpg|png|webp)$/.test(path))return fail(404)
+   if(!['assets/iphone.glb','assets/iphone17.glb','model/studio.hdr','favicon.svg'].includes(path)&&!/^assets\/(?:(?:photo|device|preview)[0-9]+|preview42-(?:Black|Glacier|Burgundy)|preview52-(?:Sage|MistBlue|Black|White))\.(?:jpg|png|webp)$/.test(path))return fail(404)
    const allowed=JSON.parse(await readFile(assetList,'utf8'))
    if(!allowed.includes(path))return fail(404)
   }

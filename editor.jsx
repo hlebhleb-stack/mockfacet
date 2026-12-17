@@ -1,3 +1,4 @@
+import {initialFinishes,standard} from './devices.mjs'
 import {Glass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -28,7 +29,7 @@ const formats=[
 const defaults={bright:100,glass:30,pos:50}
 // Retain the starting direction for legacy links and directional searches.
 const front=[0,0,0]
-const orientation=id=>({41:[33,0,0],43:[-32,0,0],44:[22,-32,-30],45:[-25,-24,24],46:[8,-59,-38]})[id]||front
+const orientation=id=>({41:[33,0,0],43:[-32,0,0],44:[22,-32,-30],45:[-25,-24,24],46:[8,-59,-38]})[id>=51?id-10:id]||front
 const shortcut=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl V'
 function draw(target,c){
  if(target.width!==c.width)target.width=c.width
@@ -72,7 +73,8 @@ function Editor(){
  const litPhotos=useMemo(()=>photos.map(p=>scenes.find(s=>s.id===lighting[p.id])??p),[lighting])
  const [selected,select]=useState(()=>[Math.max(0,photoIndex(start)),Math.max(0,devices.indexOf(start))])
  const [rotation,rotate]=useState(()=>orientation(start?.id))
- const [finish,setFinish]=useState('Silver')
+ const [colors,setColors]=useState(initialFinishes)
+ const setFinish=(device,color)=>setColors(old=>({...old,[device]:color}))
  const [format,setFormat]=useState(0)
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
@@ -92,14 +94,14 @@ function Editor(){
  const [decoding,setDecoding]=useState(false)
  const [saving,save]=useState(false),[message,notify]=useState(''),[ready,setReady]=useState(null)
  const dismiss=useRef(false),hero=useRef(),picker=useRef(),request=useRef(0),timer=useRef(),swipe=useRef(null)
- const group=mode?devices:litPhotos,position=selected[mode],sc=group[position]
+ const group=mode?devices:litPhotos,position=selected[mode],sc=group[position],finish=colors[sc.device]
  const [ratio,pixels,width,aspect]=formats[format]
  const direction=useRef(0),savedTimer=useRef()
  const [done,setDone]=useState(null)
  const focusSearch=useRef(false),wasCatalog=useRef(catalog)
  const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
  // Keep a fixed camera frame while rotating. Only covers and downloads trim transparent margins.
- const setup=useMemo(()=>mode?{...litSettings,finish}:settings,[settings,litSettings,mode,finish])
+ const setup=useMemo(()=>mode?{...litSettings,device:sc.device,finish}:settings,[settings,litSettings,mode,sc.device,finish])
  const opts=useMemo(()=>({...setup,rotation:mode?rotation:null}),[setup,mode,rotation])
  const [lightweight,quick]=useState(false)
  // A fast gesture frame is not the final render of the same pose.
@@ -436,7 +438,7 @@ function Editor(){
    if(c.silent)toast('Saved without audio — unsupported audio codec')
    const a=document.createElement('a')
    a.href=URL.createObjectURL(c.blob??c.png)
-   a.download=(mode?'iPhone-3D-'+finish:sc.name.replaceAll(' ','-'))+'-'+c.width+'x'+c.height+'.'+(c.ext??'png')
+   a.download=(mode?(sc.device===standard?'iPhone-17-3D-':'iPhone-3D-')+finish.replaceAll(' ','-'):sc.name.replaceAll(' ','-'))+'-'+c.width+'x'+c.height+'.'+(c.ext??'png')
    document.body.append(a);a.click();a.remove();setDone(composition);savedTimer.current=setTimeout(()=>setDone(null),1150);setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }catch(e){if(!controller.current?.signal.aborted){console.error(e);toast(asVideo?'Video export failed — try Chrome or a smaller size':'Export failed — try another size')}}
   finally{save(false)}
@@ -449,7 +451,7 @@ function Editor(){
  const formatLabel=mode?'Background':'Export size'
  return <>
  {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
- <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={litSettings} finish={finish} setFinish={setFinish} pick={pick}
+ <Library open={catalog} onNotice={openNotice} lighting={lighting} setLighting={setLighting} input={input} settings={litSettings} colors={colors} setFinish={setFinish} pick={pick}
    background={background} uploaded={input!==demo} upload={()=>picker.current.click()} remove={restore}/>
  <main data-zoomed={zoomed} data-solid={gradient?true:undefined} hidden={catalog} data-panel={layoutPanel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
@@ -533,7 +535,7 @@ function Editor(){
   </div>
   {video&&!catalog&&!expanded&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
   {!!mode&&!expanded&&<div className="orbit-tools">
-   <Finishes group="editor-finish" value={finish} onChange={setFinish}/>
+   <Finishes device={sc.device} group="editor-finish" value={finish} onChange={setFinish}/>
    <span className="gesture">
     <span aria-hidden={moving||zoomed}><Rotate3d/>Drag to rotate · Scroll to tilt</span>
     <span aria-hidden={moving||!zoomed}><Rotate3d/>Drag to rotate · Shift-drag to pan</span>

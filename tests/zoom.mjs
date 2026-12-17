@@ -17,6 +17,7 @@ await run(async(browser,url)=>{
    return (style.backdropFilter||style.webkitBackdropFilter).includes('blur(')
   }))
   if(viewport.width>1000){
+   assert.ok(stage.width>=viewport.width-60,'desktop stage fills the available width')
    const back=await page.locator('.back').boundingBox(),zoom=await page.locator('.zoom-control').boundingBox()
    assert.ok(Math.abs(zoom.x-back.x-back.width-5)<.1)
   }

@@ -134,6 +134,7 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 .notice{position:absolute;left:50%;transform:translateX(-50%);top:100px;z-index:4;width:max-content;max-width:90%;pointer-events:none;text-align:center}
 
 .artboard[data-wide=false]{width:min(100cqw,max(680px,110cqh));height:100cqh}
+.device .artboard{width:100%}
 .artboard[data-wide=false] .stage{inset:56px 0}
 .artboard[data-wide=false] :is(header,footer){inset-inline:0}
 .artboard[data-wide=false] header{top:0}

@@ -34,7 +34,7 @@ async function paint(params){
  if(!sc.photo&&!worker){
   const result=await renderHandset(input,width,settings,output)
   if(result){result.gpu=true;return result}
-  sc={...sc,mesh:await softwareMesh()}
+  sc={...sc,mesh:await softwareMesh(sc.device)}
  }
  if(worker){
   try{

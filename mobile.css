@@ -59,7 +59,15 @@
  .cutout .open-result{padding-bottom:50px}
  .cutout .finishes{left:13px;bottom:9px}
  .cutout .finishes label span{width:21px}
- .cutout .model-tag{top:10px;left:10px}
+ .cutout .model-tag{top:10px;left:10px;align-items:center;flex-direction:row;gap:7px}
+ @container (max-width:330px){
+  .cutout .angle-count svg{display:none}
+  .cutout .model-tag{padding-inline:8px;gap:5px}
+ }
+ @container (max-width:255px){
+  .cutout .model-tag{flex-direction:column;gap:2px}
+  .cutout .finishes{left:6px}
+ }
 }
 @media(max-height:550px) and (orientation:landscape) and (max-width:999px){
  .catalog{--space:10px;scroll-padding-top:64px}

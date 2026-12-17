@@ -1,4 +1,5 @@
 // Searchable properties stay separate from the renderer. Never infer a device from a photo.
+import {pro,standard,finishes} from './devices.mjs'
 const descriptors={
  33:'backlight silhouette shoulder dark left onehand minimal soft contrast blur indoor',
  34:'frosted glass window right onehand soft cool shoulder bright blur indoor',
@@ -11,6 +12,11 @@ const descriptors={
  44:'left lean diagonal angle',45:'right lean diagonal angle',46:'low bottom angle perspective'
 }
 export function describe(id){
- if(!descriptors[id])throw Error('Missing library metadata for '+id)
- return {device:'iPhone 18 Pro',tags:[...descriptors[id].split(' '),...(id>=40?['silver','metal']:[]),id>=40||id===36||id===37?'nohands':'hand']}
+ const device=id>=51&&id<=56?standard:pro
+ const pose=device===standard?id-10:id
+ if(!descriptors[pose])throw Error('Missing library metadata for '+id)
+ const tags=descriptors[pose].split(' ')
+ if(pose>=40)tags.push('metal','nohands',...Object.keys(finishes[device]).join(' ').toLowerCase().split(' '))
+ else tags.push(id===36||id===37?'nohands':'hand')
+ return {device,tags}
 }

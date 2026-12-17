@@ -87,7 +87,7 @@ function satin(mat,body){
 export function studioMaterial(mat){
  const key=mat.name.slice(0,7)
  if(metal.has(key))satin(mat,key==='vUgmkmb')
- if(key==='LcWrUUj'){
+ if(key==='LcWrUUj'||key==='fYsaJyI'){
   mat.onBeforeCompile=shader=>{
    lightFrame(shader)
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -101,7 +101,9 @@ export function studioMaterial(mat){
   }
   mat.toneMapped=false
  }
- if(key==='obqsXOw'){
+ if(key==='obqsXOw'||key==='XccLaGn'){
+  const dual=key==='XccLaGn'
+  mat.customProgramCacheKey=()=>dual?'dual-lens':'pro-lens'
   // Subtle moving reflection of the softbox across the camera cover.
   mat.depthWrite=false
   mat.forceSinglePass=true
@@ -110,8 +112,9 @@ export function studioMaterial(mat){
    shader.vertexShader='varying vec3 lensMM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\nlensMM=position*1000.;')
    shader.fragmentShader='varying vec3 lensMM;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 delta = lensMM.xy - vec2(21.54,51.);
-    vec2 uv = (delta.x < -9. ? delta+vec2(18.11,0.) : delta-vec2(0.,sign(delta.y)*9.615))/6.43;
+    ${dual?`vec2 delta = lensMM.xy - vec2(22.07,52.39);
+    vec2 uv = (delta-vec2(0.,sign(delta.y)*8.87))/6.52;`:`vec2 delta = lensMM.xy - vec2(21.54,51.);
+    vec2 uv = (delta.x < -9. ? delta+vec2(18.11,0.) : delta-vec2(0.,sign(delta.y)*9.615))/6.43;`}
     vec3 ray = reflect(-normalize(vViewPosition),normal);
     uv = inStudio(uv);
     vec2 shift = inStudio(ray.xy)*.21;
@@ -158,4 +161,49 @@ export function opticalWells(mesh){
    }
   `)
  }
+}
+
+// Apple's iPhone 17 eSIM USDZ only supplies Lavender. Preserve its geometry,
+// normal maps and glass. Match the other finishes to Apple's back-view photos.
+export const backs={Lavender:0xeee3f3,Sage:0xc7d1ac,'Mist Blue':0xbbcbe2,White:0xf7f7f5,Black:0x353839}
+const frame17=new Set(['SSCOTRO','GSJgRpZ','sWPfdEw','ttTjyns','lBQHEyA','qctyujh','QHnEMQT','ThlRTlI','BZMPiKc'])
+const glass17=new Set(['KChxKES','NWVRqxS','botRksr','oKEipcl','EbFQbFE','TeFnKcO','kqZbamR'])
+export function standardMaterials(model,swatches){
+ const changed=new Map(),variants=new Map(),names=Object.keys(swatches)
+ model.scene.traverse(mesh=>{
+  if(!mesh.isMesh)return
+  const source=mesh.material,key=source.name.slice(0,7)
+  const metal=frame17.has(key)
+  if(!metal&&!glass17.has(key)){
+   studioMaterial(source)
+   return
+  }
+  if(!variants.has(source)){
+   const options={}
+   for(const name of names){
+    const material=source.clone()
+    if(name!=='Lavender'){
+     const tint=material.color.clone().set(metal?swatches[name]:backs[name])
+     if(source.map){
+      // Keep local shading in the texture without carrying over the purple hue.
+      material.color.copy(tint)
+      material.onBeforeCompile=shader=>{
+       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec4 sampleColor=texture2D(map,vMapUv);
+        diffuseColor *= vec4(vec3(dot(sampleColor.rgb,vec3(.2126,.7152,.0722))/.86),sampleColor.a);
+       `)
+      }
+     }else{
+      const gain=source.color.g/(metal?.61:.79)
+      material.color.copy(tint).multiplyScalar(gain)
+     }
+    }
+    if(metal)satin(material,false)
+    options[name]=material
+   }
+   variants.set(source,options)
+  }
+  changed.set(mesh,variants.get(source))
+ })
+ return {...model,names,changed}
 }

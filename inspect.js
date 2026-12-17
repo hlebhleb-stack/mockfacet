@@ -19,7 +19,7 @@ export function useInspection(enabled,stage,hero,dismiss,device){
    // A transparent device can move over empty space even when it fits the stage.
    const reach=side*scale*.45
    // Keep the unsnapped position so a slow drag can leave either guide.
-   rawX=clamp(dx,device?reach:Math.max(0,(canvas.clientWidth*scale-area.clientWidth)/2))
+   rawX=clamp(dx,device?reach+(area.clientWidth-side)/2:Math.max(0,(canvas.clientWidth*scale-area.clientWidth)/2))
    rawY=clamp(dy,device?reach:Math.max(0,(canvas.clientHeight*scale-area.clientHeight)/2))
    const nextX=Math.abs(rawX)<=snap?0:rawX,nextY=Math.abs(rawY)<=snap?0:rawY
    if(snap&&nextX===x&&nextY===y)return

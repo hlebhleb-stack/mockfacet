@@ -107,7 +107,7 @@ function DeviceCover({covers,finish,id,onError}){
 }
 
 // Rasterize uploaded screens near the viewport.
-function usePreviews(grid,open,items,input,settings,demo,missing,finish){
+function usePreviews(grid,open,items,input,settings,demo,missing,colors){
  const painted=useRef(new WeakMap())
  useLayoutEffect(()=>{
   for(const target of grid.current.querySelectorAll('canvas[data-scene]')){
@@ -127,12 +127,12 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
     const target=queue.values().next().value
     queue.delete(target)
     const sc=sceneById.get(Number(target.dataset.scene))
-    const color=sc.photo?null:finish
+    const color=sc.photo?null:colors[sc.device]
     const previous=painted.current.get(target)
     if(previous?.settings===settings&&previous.color===color)continue
     try{
      const width=sc.photo?Math.min(1440,Math.ceil(target.clientWidth*devicePixelRatio/160)*160):960
-     const c=await requestFrame('library',sc,input,Math.max(640,width),{...settings,cover:true,rotation:sc.photo?null:coverRotation,finish:color})
+     const c=await requestFrame('library',sc,input,Math.max(640,width),{...settings,device:sc.device,cover:true,rotation:sc.photo?null:coverRotation,finish:color})
      if(stopped)return
      if(!c)continue
      if(!visible.has(target)||!target.isConnected)continue
@@ -161,10 +161,10 @@ function usePreviews(grid,open,items,input,settings,demo,missing,finish){
   },{root:grid.current,rootMargin:'280px'})
   for(const canvas of grid.current.querySelectorAll('canvas[data-scene]'))obs.observe(canvas)
   return ()=>{stopped=true;obs.disconnect()}
- },[grid,open,items,input,settings,demo,missing,finish])
+ },[grid,open,items,input,settings,demo,missing,colors])
 }
 
-export function Library({open,onNotice,lighting,setLighting,input,settings,finish,setFinish,pick,uploaded,upload,remove,background}){
+export function Library({open,onNotice,lighting,setLighting,input,settings,colors,setFinish,pick,uploaded,upload,remove,background}){
  const mobile=useSyncExternalStore(subscribeLayout,()=>mobileCatalog.matches)
  const [shortSearch,compact]=useState(false)
  const field=useRef(),grid=useRef(),position=useRef(0),last=useRef(),press=useRef()
@@ -188,7 +188,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   if(scope==='Saved')return cards(matches,savedOrder)
   if(scope==='Recent')return cards(matches,readList('recent'))
   const all=cards(matches)
-  if(!query.trim())all.sort((a,b)=>Number(b.id===42)-Number(a.id===42))
+  if(!query.trim())all.sort((a,b)=>Number(!!a.photo)-Number(!!b.photo))
   return all
  },[scope,result,query,savedOrder,open])
  // An explicit lighting search starts on the matching variant until the user switches it.
@@ -200,7 +200,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   return {...card,selected:sceneById.get(id)}
  }),[matchesByCard,result,lighting,override])
  const demo=!uploaded&&settings.bright===100&&settings.glass===30&&settings.pos===50
- usePreviews(grid,open,items,input,settings,demo,missing,finish)
+ usePreviews(grid,open,items,input,settings,demo,missing,colors)
  useLayoutEffect(()=>{
   if(!open)return
   grid.current.scrollTop=position.current
@@ -303,7 +303,7 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
   <div className="sr-only" role="status">{items.length} mockups</div>
   <div className="shelf" id="results">
    {items.map((card,i)=>{
-    const {id,selected,photo}=card
+    const {id,selected,photo}=card,finish=colors[selected.device]
     const name=photo?selected.name:selected.device
     const label=photo?name+', '+selected.device:name+', rotate 360°'
     // Keep both lighting layers mounted so reversing a fade never clears the card.
@@ -332,11 +332,11 @@ export function Library({open,onNotice,lighting,setLighting,input,settings,finis
       })}
      </button>
      {(!mobile||!photo)&&<div data-glass-host="" className="frost model-tag" aria-hidden="true"><Glass still/>
-      {!mobile&&<span>{selected.device}</span>}
+      <span>{mobile?selected.device.replace('iPhone ',''):selected.device}</span>
       {!photo&&<span className="angle-count"><Rotate3d/>360°</span>}
      </div>}
      {pair&&<Lighting scene={selected} onChange={id=>{setOverride(old=>({...old,[pair.cover]:result}));setLighting(id)}}/>}
-     {!photo&&<Finishes group={'catalog-finish-'+id} value={finish} onChange={setFinish}/>}
+     {!photo&&<Finishes device={selected.device} group={'catalog-finish-'+id} value={finish} onChange={setFinish}/>}
      <div data-glass-host="" className="frost heart" data-saved={saved.includes(id)}><Glass/>
       <button aria-pressed={saved.includes(id)} title={saved.includes(id)?'Remove from saved':'Save mockup'} aria-label={(saved.includes(id)?'Remove from saved: ':'Save ')+name} onClick={e=>toggle(card,e.currentTarget)}><Heart/><Heart className="heart-fill"/></button>
      </div>

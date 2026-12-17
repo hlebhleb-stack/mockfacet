@@ -19,7 +19,7 @@
     "start": "node serve.mjs",
     "test": "node --test *.test.mjs",
     "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs",
-    "test:exports": "node tests/exports.mjs && node tests/zoom.mjs",
+    "test:exports": "node tests/exports.mjs && node tests/zoom.mjs && node tests/iphone17.mjs",
     "build:vercel": "node build.mjs --web && node build-static.mjs",
     "test:video": "node tests/video.mjs",
     "test:mobile": "node tests/mobile.mjs && node tests/touch.mjs && node tests/motion.mjs"

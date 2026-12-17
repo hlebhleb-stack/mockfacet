@@ -1,4 +1,5 @@
 import {ChevronLeft,Sun} from 'lucide-react'
+import {finishes} from './devices.mjs'
 import {lightingFor} from './lighting.mjs'
 import {Glass} from './glass'
 import {DarkSide} from './dark-side'
@@ -65,12 +66,11 @@ export function LightDial({value,onChange}){
  </div>
 }
 
-const finishes={Silver:'#d4d4d2',Black:'#262629',Glacier:'#a8b8ce',Burgundy:'#542a32'}
-export function Finishes({value,onChange,group}){
+export function Finishes({device,value,onChange,group}){
  return <div className="finishes" role="radiogroup" aria-label="iPhone color">
-  {Object.entries(finishes).map(([name,color])=><label key={name} title={name} style={{'--swatch':color}}>
+  {Object.entries(finishes[device]).map(([name,color])=><label key={name} title={name} style={{'--swatch':color}}>
    <input type="radio" name={group} value={name} aria-label={name}
-    checked={value===name} onChange={()=>onChange(name)}/>
+    checked={value===name} onChange={()=>onChange(device,name)}/>
    <span/>
   </label>)}
  </div>

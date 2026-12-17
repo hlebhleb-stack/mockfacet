@@ -100,6 +100,8 @@ await run(async(browser,url)=>{
  await page.tap('main [aria-label="Remove screenshot"]')
  await page.tap('.back')
  await page.waitForSelector('.catalog:visible')
+ await page.tap('#result-52');await frame(52)
+ await inspect('iPhone 17')
  assert.deepEqual(issues,[])
  console.log('✓',checked,'mobile layouts')
 })

@@ -14,7 +14,7 @@ self.onmessage=async({data})=>{
   let canvas
   if(!sc.photo){
    canvas=await handset.renderHandset(input,width,settings,false)
-   if(!canvas)sc.mesh??=await handset.softwareMesh()
+   if(!canvas)sc.mesh??=await handset.softwareMesh(sc.device)
   }
   const gpu=!!canvas
   if(!gpu&&(!tex||lastPos!==settings.pos)){

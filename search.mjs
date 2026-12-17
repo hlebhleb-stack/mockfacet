@@ -82,6 +82,7 @@ function intents(raw,words){
   const choices=new Map()
   if(wordMap.has(t))choices.set(wordMap.get(t),9)
   if(words.has(t))choices.set(words.get(t),10)
+  if(t==='black')choices.set('black',10)
   if(!choices.size&&!/^\d+$/.test(t)){
    for(const [w,concept] of words){
     if(w.startsWith(t)&&t.length>=2)choices.set(concept,Math.max(6,choices.get(concept)||0))

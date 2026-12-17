@@ -17,6 +17,7 @@ experiments
 /assets/*
 !/assets/images.jpeg
 !/assets/iphone.glb
+!/assets/iphone17.glb
 !/assets/pose33.json
 !/assets/pose34.json
 !/assets/pose36.json
@@ -36,4 +37,5 @@ experiments
 !/assets/preview38.webp
 !/assets/preview39.webp
 !/assets/preview42*.webp
+!/assets/preview52*.webp
 .vercel

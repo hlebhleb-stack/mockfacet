@@ -1,9 +1,10 @@
 import {baseId} from './lighting.mjs'
+import {finishes,previewFile} from './devices.mjs'
 import {describe} from './catalog.mjs'
 import fs from 'node:fs'
 const read=f=>fs.readFileSync(f,'utf8')
 const attachments=new Map()
-const modelFiles=['assets/iphone.glb','model/studio.hdr']
+const modelFiles=['assets/iphone.glb','model/studio.hdr','assets/iphone17.glb']
 function url(f,type='png'){
  const data='data:image/'+type+';base64,'+fs.readFileSync(f).toString('base64')
  attachments.set(data,f)
@@ -30,11 +31,13 @@ const data=[
  [41,'Left edge',.985],[42,'Front',.985],[43,'Right edge',.985],
  [44,'Lean left',.985],[45,'Lean right',.985],[46,'Low angle',.985]
 ]
+for(const [id,name] of data.filter(([id])=>id>=40))data.push([id+10,id===42?'iPhone 17':'iPhone 17 '+name,.985])
 const scenes=data.filter(([id])=>id>=40||!process.env.PREVIEW||fs.existsSync('assets/'+(baseId(id)===36?'photo':'device')+baseId(id)+'.png')).map(([id,name,white,cut])=>{
  if(id>=40){
   const covers={}
-  if(id===42&&!process.env.NO_THUMBS)for(const finish of ['Silver','Black','Glacier','Burgundy']){
-   const file='assets/preview42'+(finish==='Silver'?'':'-'+finish)+'.webp'
+  const {device}=describe(id)
+  if((id===42||id===52)&&!process.env.NO_THUMBS)for(const finish of Object.keys(finishes[device])){
+   const file=previewFile(id,device,finish)
    if(fs.existsSync(file))covers[finish]=url(file,'webp')
   }
   return {id,name,...describe(id),photo:null,covers}

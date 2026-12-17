@@ -9,7 +9,7 @@ function pixels(tex){
  }
  return screen
 }
-function project(vertices,[yaw,pitch,roll]){
+function project(vertices,[yaw,pitch,roll],pivot){
  const rad=Math.PI/180
  const a=Math.cos(yaw*rad),b=Math.sin(yaw*rad),c=Math.cos(pitch*rad),d=Math.sin(pitch*rad)
  const e=Math.cos(roll*rad),f=Math.sin(roll*rad)
@@ -17,7 +17,7 @@ function project(vertices,[yaw,pitch,roll]){
  // Camera faces +Z, positive Y down, pivot at the centre of the frame.
  for(let i=0;i<vertices.length;i+=7){
   for(let j=i;j<=i+3;j+=3){
-   const x=vertices[j],y=vertices[j+1],z=vertices[j+2]-(j===i?4.375:0)
+   const x=vertices[j],y=vertices[j+1],z=vertices[j+2]-(j===i?pivot:0)
    const u=a*x-b*z,v=c*y-d*(b*x+a*z),w=d*y+c*(b*x+a*z)
    const scale=j===i?470/(470+w):1
    out[j]=(e*u-f*v)*scale
@@ -77,8 +77,8 @@ function recolor(samples,data,tint){
  }
 }
 function raster(tile,depth,p,mesh,tex,settings,offset,materials){
- const {width,height,data}=tile,src=pixels(tex),{vertices,indices,colors,flash}=mesh
- const tint=colors[settings.finish]??colors.Silver
+ const {width,height,data}=tile,src=pixels(tex),{vertices,indices,colors,flash,basePhone}=mesh
+ const tint=colors[settings.finish]??colors.Silver??colors.Lavender
  const end=offset+height,brightness=settings.bright/100
  const boost=Math.max(0,(settings.glass-30)/70)
  // Screen coordinates have Y down. Rotate the shading frame, leaving the
@@ -95,7 +95,7 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
   if(Math.abs(det)<1e-8)continue
   const du=(cy-y)/det,dv=(y-by)/det,eu=(x-cx)/det,ev=(bx-x)/det
   const kind=p[a+6]
-  const bias=kind===1?1e-6:kind===10?2e-6:kind===11?3e-6:0
+  const bias=kind===1?1e-6:kind===10?2e-6:kind===11?3e-6:basePhone&&kind===4?1e-6:0
   for(let row=lo;row<=hi;row++){
    let u=(left-x)*du+(row-y)*eu,v=(left-x)*dv+(row-y)*ev
    for(let col=left,j=(row-offset)*width+left;col<=right;col++,j++,u+=du,v+=dv){
@@ -108,8 +108,8 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
     const i=j*4
     data[i+3]=255
     if(kind===1){
-     const s=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q/66.5+.5
-     const r=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q/144.68+.5
+     const s=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q/(basePhone?66.48:66.5)+.5
+     const r=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q/(basePhone?144.91:144.68)+.5
      const tx=Math.max(0,Math.min(tex.width-1.001,s*tex.width-.5))
      const ty=Math.max(0,Math.min(tex.height-1.001,r*tex.height-.5))
      const ix=tx|0,iy=ty|0,fx=tx-ix,fy=ty-iy,k=4*(ix+iy*tex.width),l=k+4*tex.width
@@ -130,10 +130,11 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      }
     }else if(kind===8){
      // The software path has a single opaque depth layer. Shade the
-     // aperture and reflection inside the three original glass windows.
+     // aperture and reflection inside the original glass windows.
      const x=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q
      const y=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q+51
-     const dx=(x-(x<12?3.43:21.54))/6.43,dy=(x<12?y:Math.abs(y)-9.615)/6.43
+     const dx=basePhone?(x-22.07)/6.52:(x-(x<12?3.43:21.54))/6.43
+     const dy=basePhone?(Math.abs(y+1.39)-8.87)/6.52:(x<12?y:Math.abs(y)-9.615)/6.43
      const r=dx*dx+dy*dy
      const lx=cs*dx-sn*dy,ly=sn*dx+cs*dy
      const highlight=85/(1+fourth((lx+.24*p[a+3])*10)+fourth((ly-.17+.19*p[a+4])*16))
@@ -141,8 +142,8 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      data[i]=base+highlight;data[i+1]=base+highlight;data[i+2]=base+highlight+(r<.6?9:0)
     }else if(kind===12){
      // Sample the original diffuser on the outer cover in the opaque rasterizer.
-     const x=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q+22.08
-     const y=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q+61.17
+     const x=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q+(basePhone?-5.31:22.08)
+     const y=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q+(basePhone?52.39:61.17)
      const fx=Math.max(0,Math.min(flash.width-1,Math.floor((.5-x/6)*flash.width)))
      const fy=Math.max(0,Math.min(flash.height-1,Math.floor((.5+y/6)*flash.height)))
      const k=4*(fy*flash.width+fx),shade=x*x+y*y>8.95?.54:.95
@@ -163,23 +164,28 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
       const pz=(A*vertices[a+2]+B*vertices[b+2]+C*vertices[c+2])/q
       let hash=Math.imul(Math.floor(px*22),73856093)^Math.imul(Math.floor(py*22),19349663)^Math.imul(Math.floor(pz*22),83492791)
       hash=Math.imul(hash^(hash>>>16),0x45d9f3b)
-      const grain=((hash&65535)/65535-.5)*(10+15*tint[1])
-      const r=Math.min((px-21.54)**2+(Math.abs(py+51)-9.615)**2,(px-3.43)**2+(py+51)**2)
-      const shadow=kind===2&&pz<11.6&&r<205?.64+.36*Math.min(1,Math.max(0,(r-68)/95)):1
+      // The iPhone 17 back is matte glass, with less grain than the metal rails.
+      const glassBack=basePhone&&(kind===4||kind===6||kind===7)
+      const noise=((hash&65535)/65535-.5)*(glassBack?.16:1)
+      const grain=noise*(10+15*tint[1])
+      const r=basePhone?(px-22.07)**2+(Math.abs(py+52.39)-8.87)**2:Math.min((px-21.54)**2+(Math.abs(py+51)-9.615)**2,(px-3.43)**2+(py+51)**2)
+      const shadow=(basePhone?kind===4&&pz<10:kind===2&&pz<11.6)&&r<205?.64+.36*Math.min(1,Math.max(0,(r-68)/95)):1
+      const diffuse=glassBack?value*(1.09-sy*.07):value*(1-sy*.24)
+      const glint=(light+Math.max(0,value-191)*.44)*(glassBack?.38:1)
       if(materials){
        // Before antialiasing, alpha is either 0 or 255. Use 1…254 for
        // grain and the RGB bytes for two 12-bit lighting coefficients.
-       const base=Math.round(value*(1-sy*.24)*shadow*4)
-       const specular=Math.round((light+Math.max(0,value-191)*.44)*shadow*8)
+       const base=Math.round(diffuse*shadow*4)
+       const specular=Math.round(glint*shadow*8)
        data[i]=base>>4
        data[i+1]=((base&15)<<4)|(specular>>8)
        data[i+2]=specular&255
-       data[i+3]=1+(hash&65535)*253/65535
+       data[i+3]=127.5+noise*253
        continue
       }
       for(let ch=0;ch<3;ch++){
-       const base=value*tint[ch]*(1-sy*.24)
-       data[i+ch]=(base+light+Math.max(0,value-191)*.44)*shadow+grain
+       const base=diffuse*tint[ch]
+       data[i+ch]=(base+glint)*shadow+grain
       }
      }else data[i]=data[i+1]=data[i+2]=value
     }
@@ -194,11 +200,11 @@ export async function orbit(mesh,tex,width,settings,canvas){
  const aa=size>650&&(exporting||size<1360)?2:1
  const frame=viewport(size,settings.view),n=frame.full*aa
  const slot=settings.view?'detail':'base'
- const key=[width,settings.cover,settings.rotation,settings.bright,settings.glass,settings.pos,settings.lightAngle,
+ const key=[settings.device,width,settings.cover,settings.rotation,settings.bright,settings.glass,settings.pos,settings.lightAngle,
   frame.width,frame.height,frame.left,frame.top,frame.full].join('/')
  const cache=settings.cacheFinish&&surfaces.get(tex)
  const hit=cache?.[slot]?.key===key?cache[slot]:null
- const p=hit?null:project(mesh.vertices,settings.rotation)
+ const p=hit?null:project(mesh.vertices,settings.rotation,mesh.basePhone?3.975:4.375)
  let left=n,right=0,top=n,bottom=0
  for(let i=0;p&&i<p.length;i+=7){
   const x=p[i]=n*(.5+p[i]/176)-.5,y=p[i+1]=n*(.5+p[i+1]/176)-.5
@@ -228,7 +234,7 @@ export async function orbit(mesh,tex,width,settings,canvas){
    raster(tile,depth,p,mesh,tex,settings,row*aa,!!materials)
    if(part)part.set(tile.data.subarray(0,part.length))
   }
-  if(part)recolor(part,tile.data,mesh.colors[settings.finish]??mesh.colors.Silver)
+  if(part)recolor(part,tile.data,mesh.colors[settings.finish]??mesh.colors.Silver??mesh.colors.Lavender)
   ctx.putImageData(tile,0,0)
   g.drawImage(strip,0,row,w,rows)
  }

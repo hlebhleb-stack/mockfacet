@@ -1,3 +1,4 @@
+import {standard,finishes} from './devices.mjs'
 import {viewport} from './viewport.mjs'
 import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
 import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
@@ -5,11 +6,11 @@ import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRender
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {texture} from './studio'
-import {studioMaterial,opticalWells,lightFrame,studioTurn} from './materials'
+import {backs,standardMaterials,studioMaterial,opticalWells,lightFrame,studioTurn} from './materials'
 import {lightTurn} from './lighting.mjs'
 
 // These coplanar faces need the same drawing order in both renderers.
-const glassLayers={KSynYqG:1,xTzzeAL:2,vHOOXzH:3}
+const glassLayers={KSynYqG:1,xTzzeAL:2,vHOOXzH:3,iqSsZrz:1,ZjKSojS:2,EIyjztd:3}
 const threaded=typeof document==='undefined'
 const makeCanvas=(width,height)=>threaded?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height})
 async function bytes(url){
@@ -18,7 +19,7 @@ async function bytes(url){
  if(!response.ok)throw Error('Missing 3D asset')
  return response.arrayBuffer()
 }
-let parsed,packed
+const models=new Map()
 // GLTFLoader does not apply KHR_materials_variants automatically. Resolve
 // each material once, with the same UV/normal handling as the default.
 async function loadFinishes(model){
@@ -47,13 +48,22 @@ async function loadFinishes(model){
  await Promise.all(pending)
  return {...model,changed,names}
 }
-function modelData(){
- return parsed??=bytes(handsetSources[0]).then(data=>new GLTFLoader().parseAsync(data,'')).then(loadFinishes).catch(e=>{parsed=null;throw e})
+function modelData(device){
+ const base=device===standard
+ if(!models.has(device)){
+  const loading=bytes(handsetSources[base?2:0])
+   .then(data=>new GLTFLoader().parseAsync(data,''))
+   .then(model=>base?standardMaterials(model,finishes[standard]):loadFinishes(model))
+   .catch(error=>{models.delete(device);throw error})
+  models.set(device,loading)
+ }
+ return models.get(device)
 }
 // Use the exact same GLB on machines without WebGL2. Only the shading is simpler.
-export async function softwareMesh(){
- if(packed)return packed
- const model=await modelData()
+export async function softwareMesh(device){
+ const model=await modelData(device)
+ if(model.packed)return model.packed
+ const basePhone=device===standard
  const meshes=[]
  let count=0,total=0
  model.scene.traverse(o=>{
@@ -63,12 +73,13 @@ export async function softwareMesh(){
   total+=o.geometry.index.count
  })
  const vertices=new Float32Array(count*7),indices=new Uint32Array(total)
- const body=meshes.find(o=>o.name.startsWith('tOqBb'))
+ const body=meshes.find(o=>o.name.startsWith(basePhone?'qgFOQlZ':'tOqBb'))
  const colors=Object.fromEntries(model.names.map(name=>{
+  if(basePhone)return [name,[16,8,0].map(shift=>((backs[name]>>shift)&255)/255)]
   const rgb=model.changed.get(body)[name].color.toArray()
   return [name,rgb.map(v=>Math.pow(v,.56))]
  }))
- const diffuser=meshes.find(o=>o.material.name.startsWith('LcWrUUj')).material.map.image
+ const diffuser=meshes.find(o=>o.material.name.startsWith(basePhone?'fYsaJyI':'LcWrUUj')).material.map.image
  const ctx=makeCanvas(diffuser.width,diffuser.height).getContext('2d')
  ctx.drawImage(diffuser,0,0)
  const flash=ctx.getImageData(0,0,diffuser.width,diffuser.height)
@@ -76,7 +87,11 @@ export async function softwareMesh(){
  for(const o of meshes){
   const {attributes:{position:p,normal:n},index}=o.geometry
   const key=o.material.name.slice(0,7)
-  const finish=key==='xTzzeAL'?10:key==='vHOOXzH'?11:o.name==='Display'?1:o.name.startsWith('nWyRniY')?7:({
+  const finish=basePhone?({
+   iqSsZrz:1,EIyjztd:11,ZjKSojS:10,SSCOTRO:2,GSJgRpZ:2,sWPfdEw:3,
+   ttTjyns:3,lBQHEyA:3,qctyujh:3,KChxKES:4,NWVRqxS:6,botRksr:4,
+   oKEipcl:4,EbFQbFE:7,TeFnKcO:7,XccLaGn:8,jRmiBEo:12,HktMNKN:9,fYsaJyI:9
+  })[key]??0:key==='xTzzeAL'?10:key==='vHOOXzH'?11:o.name==='Display'?1:o.name.startsWith('nWyRniY')?7:({
    vUgmkmb:2,NTEUvFZ:2,vmHtEpz:3,crYYDRb:3,ZKYcumT:4,Dodbyqh:4,
    IxiedJE:6,WElbLmM:6,obqsXOw:8,nUqwlgV:5,EHAmTpu:12,fREYAZa:9,VHayjpc:9,
    LcWrUUj:9,JledLPX:5,rWTUuVc:5,hGSiEIN:3,mEyfsug:3
@@ -89,7 +104,7 @@ export async function softwareMesh(){
   for(let i=0;i<index.count;i++)indices[t++]=base+index.getX(i)
   base+=p.count
  }
- return packed={vertices,indices,colors,flash}
+ return model.packed={vertices,indices,colors,flash,basePhone}
 }
 // The same front glass spans the OLED, the black border and the camera island.
 // In view space the softbox stays put as the user turns the phone.
@@ -134,10 +149,7 @@ async function create(){
  if(!context)return null
  const renderer=new WebGLRenderer({canvas,context,alpha:true,antialias:true})
  const scene=new Scene(),camera=new PerspectiveCamera(2*Math.atan(88/470)*180/Math.PI,1,.25,.7)
- const [model,studio]=await Promise.all([
-  modelData(),
-  bytes(handsetSources[1]).then(data=>new HDRLoader().parse(data))
- ])
+ const studio=new HDRLoader().parse(await bytes(handsetSources[1]))
  // White-balance the HDR lights without touching the imported display image.
  const hdr=studio.data
  for(let i=0;i<hdr.length;i+=4){
@@ -174,82 +186,102 @@ async function create(){
  camera.position.z=.47
  const pivot=new Group()
  scene.add(pivot)
- pivot.add(model.scene)
- model.scene.position.z=.004375
- const display=model.scene.getObjectByName('Display')
- const position=display.geometry.attributes.position
- const uv=new Float32Array(position.count*2)
- for(let i=0;i<position.count;i++){
-  uv[i*2]=.5+position.getX(i)/.0665
-  uv[i*2+1]=.5+position.getY(i)/.14468
- }
- display.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
- const map=new CanvasTexture(makeCanvas(1206,2622))
- map.colorSpace=SRGBColorSpace
- map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
- // Keep Apple's glass and clearcoat. Replace only the emissive wallpaper.
- display.material.emissiveMap=map
- const reflection={value:0}
- const points=[]
- model.scene.traverse(o=>{
-  if(!o.isMesh)return
-  const p=o.geometry.attributes.position
-  for(let i=0;i<p.count;i++)points.push(new Vector3().fromBufferAttribute(p,i))
-  // The screen, bezel and island share a plane in USD. Bias depth only.
-  const key=o.material.name.slice(0,7)
-  const layer=glassLayers[key]
-  if(o.name.startsWith('kDyuTBD'))opticalWells(o)
-  if(layer){
-   o.material.polygonOffset=true
-   o.material.polygonOffsetUnits=-4*layer
+ // Bind both models lazily to one renderer, HDR and studio rig.
+ const views=new Map()
+ let active
+ function prepare(model,device){
+  const basePhone=device===standard
+  model.scene.position.z=basePhone?.003975:.004375
+  const [screenW,screenH]=basePhone?[.06648,.14491]:[.0665,.14468]
+  const display=model.scene.getObjectByName('Display')
+  const position=display.geometry.attributes.position
+  const uv=new Float32Array(position.count*2)
+  for(let i=0;i<position.count;i++){
+   uv[i*2]=.5+position.getX(i)/screenW
+   uv[i*2+1]=.5+position.getY(i)/screenH
   }
-  if(layer||key==='bjwbzXN'){
-   coverGlass(o.material,reflection)
-  }
- })
- let last
- return (input,width,settings)=>{
-  if(context.isContextLost())throw Error('3D context lost')
-  const {rotation,pos,bright,glass}=settings
-  const turn=lightTurn(settings.lightAngle)
-  rig.rotation.z=-turn
-  scene.environmentRotation.z=-.14-turn
-  studioTurn.value[0]=Math.cos(turn)
-  studioTurn.value[1]=Math.sin(turn)
-  for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options.Silver
-  if((!threaded&&(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement))||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
-   const g=map.image.getContext('2d')
-   g.drawImage(texture(input,pos),0,0)
-   display.material.emissiveIntensity=(bright*.00955)**2.2
-   reflection.value=glass/100
-   map.needsUpdate=true;last={input,pos,bright,glass}
-  }
-  const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
-  pivot.rotation.set(pitch,yaw,-roll,'ZXY')
-  const n=width||2880
-  const frame=viewport(n,settings.view)
-  if(canvas.width!==frame.width||canvas.height!==frame.height)renderer.setSize(frame.width,frame.height,false)
-  if(settings.view)camera.setViewOffset(frame.full,frame.full,frame.left,frame.top,frame.width,frame.height)
-  else if(camera.view?.enabled)camera.clearViewOffset()
-  renderer.render(scene,camera)
-  let x=0,y=0,w=frame.width,h=frame.height
-  if(!settings.view&&(!width||settings.cover)){
-   const v=new Vector3()
-   let right=0,bottom=0
-   x=y=n
-   for(const point of points){
-    v.copy(point).applyMatrix4(model.scene.matrixWorld).project(camera)
-    const px=(1+v.x)*n/2,py=(1-v.y)*n/2
-    x=Math.min(x,px);right=Math.max(right,px);y=Math.min(y,py);bottom=Math.max(bottom,py)
+  display.geometry.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  const map=new CanvasTexture(makeCanvas(1206,2622))
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+  // Keep Apple's glass and clearcoat. Replace only the emissive wallpaper.
+  display.material.emissiveMap=map
+  const reflection={value:0}
+  const points=[]
+  model.scene.traverse(o=>{
+   if(!o.isMesh)return
+   const p=o.geometry.attributes.position
+   for(let i=0;i<p.count;i++)points.push(new Vector3().fromBufferAttribute(p,i))
+   // The screen, bezel and island share a plane in USD. Bias depth only.
+   const key=o.material.name.slice(0,7)
+   const layer=glassLayers[key]
+   if(o.name.startsWith('kDyuTBD'))opticalWells(o)
+   if(layer){
+    o.material.polygonOffset=true
+    o.material.polygonOffsetUnits=-4*layer
    }
-   const pad=Math.ceil(n*.023)
-   x=Math.floor(x)-pad;y=Math.floor(y)-pad
-   w=Math.ceil(right)+pad-x
-   h=Math.ceil(bottom)+pad-y
+   if(layer||key==='bjwbzXN'){
+    coverGlass(o.material,reflection)
+   }
+  })
+  let last
+  return (input,width,settings)=>{
+   if(context.isContextLost())throw Error('3D context lost')
+   const {rotation,pos,bright,glass}=settings
+   const turn=lightTurn(settings.lightAngle)
+   rig.rotation.z=-turn
+   scene.environmentRotation.z=-.14-turn
+   studioTurn.value[0]=Math.cos(turn)
+   studioTurn.value[1]=Math.sin(turn)
+   for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options[model.names[0]]
+   if((!threaded&&(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement))||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
+    const g=map.image.getContext('2d')
+    g.drawImage(texture(input,pos),0,0)
+    display.material.emissiveIntensity=(bright*.00955)**2.2
+    reflection.value=glass/100
+    map.needsUpdate=true;last={input,pos,bright,glass}
+   }
+   const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
+   pivot.rotation.set(pitch,yaw,-roll,'ZXY')
+   const n=width||2880
+   const frame=viewport(n,settings.view)
+   if(canvas.width!==frame.width||canvas.height!==frame.height)renderer.setSize(frame.width,frame.height,false)
+   if(settings.view)camera.setViewOffset(frame.full,frame.full,frame.left,frame.top,frame.width,frame.height)
+   else if(camera.view?.enabled)camera.clearViewOffset()
+   renderer.render(scene,camera)
+   let x=0,y=0,w=frame.width,h=frame.height
+   if(!settings.view&&(!width||settings.cover)){
+    const v=new Vector3()
+    let right=0,bottom=0
+    x=y=n
+    for(const point of points){
+     v.copy(point).applyMatrix4(model.scene.matrixWorld).project(camera)
+     const px=(1+v.x)*n/2,py=(1-v.y)*n/2
+     x=Math.min(x,px);right=Math.max(right,px);y=Math.min(y,py);bottom=Math.max(bottom,py)
+    }
+    const pad=Math.ceil(n*.023)
+    x=Math.floor(x)-pad;y=Math.floor(y)-pad
+    w=Math.ceil(right)+pad-x
+    h=Math.ceil(bottom)+pad-y
+   }
+   const result=makeCanvas(w,h)
+   result.getContext('2d').drawImage(canvas,-x,-y)
+   return result
   }
-  const result=makeCanvas(w,h)
-  result.getContext('2d').drawImage(canvas,-x,-y)
-  return result
+ }
+ return async (input,width,settings)=>{
+  const device=settings.device
+  if(!views.has(device)){
+   const model=await modelData(device)
+   views.set(device,{root:model.scene,draw:prepare(model,device)})
+  }
+  const view=views.get(device)
+  if(active!==view){
+   if(active)pivot.remove(active.root)
+   pivot.add(view.root)
+   active=view
+  }
+  return view.draw(input,width,settings)
  }
 }
 
@@ -259,7 +291,7 @@ export async function renderHandset(input,width,settings,output){
  const draw=await ready
  if(!draw)return null
  let result
- try{result=draw(input,width,settings)}catch(error){
+ try{result=await draw(input,width,settings)}catch(error){
   console.warn("Using software 3D",error)
   return null
  }
