@@ -1,4 +1,5 @@
 import {Glass} from './glass'
+import {usePanel} from './motion'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {BackButton} from './controls'
 import {GitHubLogo,XLogo} from './provider-logos'
@@ -123,7 +124,13 @@ export function CatalogFooter({onOpen}){
 }
 
 export function PolicyDialog({id,onOpen,onDismiss}){
- const modal=useRef(null)
+ const modal=usePanel(!!id)
+ const previous=useRef(id)
+ useLayoutEffect(()=>{if(id)previous.current=id},[id])
+ return modal?<PolicySheet modal={modal} id={id||previous.current} onOpen={onOpen} onDismiss={onDismiss}/>:null
+}
+
+function PolicySheet({modal,id,onOpen,onDismiss}){
  useLayoutEffect(()=>{
   const dialog=modal.current
   dialog.showModal()
@@ -141,7 +148,7 @@ export function PolicyDialog({id,onOpen,onDismiss}){
    <BackButton label="Back to catalog" onClick={onDismiss}/>
    <Links active={id} onOpen={onOpen}/>
   </header>
-  <article>
+  <article key={id}>
    <h1 id="policy-title" tabIndex={-1}>{title}</h1>
    <time dateTime="2026-12-17">December 17, 2026</time>
    {content}

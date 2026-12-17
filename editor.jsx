@@ -6,7 +6,7 @@ import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
 import {Button,BackButton,Finishes,Lighting,LightDial} from './controls'
 import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,CloudUpload,ZoomIn,ZoomOut} from 'lucide-react'
 import {requestFrame} from './renderer'
-import {fadeFinish,fadeThumbnail,usePanel,usePreviewMotion,useRail} from './motion'
+import {fadeFinish,fadeThumbnail,useFormatMotion,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
 import {useInspection,minZoom,maxZoom,zoomStep,zoomScale} from './inspect'
 import {useRotation} from './rotation'
@@ -152,9 +152,11 @@ function Editor(){
  },[group,position])
  const strip=useRail(position,mode,expanded,catalog)
  const layoutPanel=panel==='save'?'':panel
- const display=usePreviewMotion(hero,expanded,layoutPanel,cropped,!!mode,mode?deviceAspect:null)
  const adjustPanel=usePanel(panel==='adjust'),sizePanel=usePanel(panel==='format')
  const savePanel=usePanel(panel==='save')
+ const dropping=usePanel(!!drag),status=decoding?'Opening media…':message
+ const toastPanel=usePanel(!!status),lastStatus=useRef('')
+ useLayoutEffect(()=>{if(status)lastStatus.current=status},[status])
  function toast(text){clearTimeout(timer.current);notify(text);timer.current=setTimeout(()=>notify(''),3400)}
  function toggle(name){setPanel(panel===name?'':name)}
  useLayoutEffect(()=>{
@@ -213,10 +215,12 @@ function Editor(){
  function step(dir){choose(position+dir)}
  const turn=useCallback(value=>{rotate(value);quick(true)},[])
  const stage=useRef(null)
+ const captureControls=useFormatMotion(stage)
  const [moving,setMoving]=useState(false)
  useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
  const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView,deviceAspect)
+ const display=usePreviewMotion(hero,expanded,layoutPanel,cropped,!!mode,mode?deviceAspect:aspect,pan)
  const scale=frame?.scale??1
  const zoomLabel=Number(scale.toFixed(2))+'×'
  const magnified=scale>1
@@ -511,7 +515,7 @@ function Editor(){
  const formatId=mode?'background':'format'
  const formatLabel=mode?'Frame size and background':'Export size'
  return <>
- {notice&&<PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>}
+ <PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>
  {user&&projects&&<ProjectDialog key={user.id} user={user} snapshot={projects==='list'?null:projects} active={project}
   onClose={()=>showProjects(null)} onOpen={resume} onDelete={row=>{if(project?.id===row.id)setProject(null)}}
   onSaved={row=>{setProject(row);showProjects(null);toast(row.warning||'Project saved')}}/>}
@@ -521,8 +525,8 @@ function Editor(){
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
    <section className="artboard" data-wide={mode?deviceAspect===16/9:aspect>1} aria-label="Preview">
-   <div className={mode?'frame-holder locked stage-slot':'frame-holder'} style={{'--aspect':deviceAspect}}>
-   <div className={mode?'stage':'stage stage-slot'} aria-live="polite" ref={stage}
+   <div className="frame-holder stage-slot" style={{'--aspect':mode?deviceAspect:aspect}}>
+   <div className="stage" aria-live="polite" ref={stage}
     onTouchCancel={()=>{swipe.current=null}}
     onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
@@ -582,11 +586,11 @@ function Editor(){
     </Button>
     {sizePanel&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
      {mode?<><FrameOptions fixed={fixedAspect} automatic={automatic} original={originalAspect}
-      choose={value=>{setFixedAspect(value);setDone(null);setPanel('');document.getElementById('background').focus({preventScroll:true})}}/>
+      choose={value=>{captureControls();setFixedAspect(value);setDone(null);setPanel('');document.getElementById('background').focus({preventScroll:true})}}/>
      <div className="background-options" role="group" aria-label="Background">
       {Object.entries(backgrounds).map(([key,label])=><button key={key} aria-pressed={background===key} onClick={()=>{setBackground(key);setDone(null);setPanel('');document.getElementById(formatId).focus({preventScroll:true})}}>
        <Swatch value={key}/><span>{label}</span></button>)}
-     </div></>:[...formats,['Auto',formats[autoFormat][1]]].map(([label,px],i)=><button key={i} aria-pressed={i===(photoFormat??formats.length)} onClick={()=>{setFormat(i===formats.length?null:i);setPanel('');document.getElementById('format').focus({preventScroll:true})}}>
+     </div></>:[...formats,['Auto',formats[autoFormat][1]]].map(([label,px],i)=><button key={i} aria-pressed={i===(photoFormat??formats.length)} onClick={()=>{captureControls();setFormat(i===formats.length?null:i);setPanel('');document.getElementById('format').focus({preventScroll:true})}}>
       <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
     <Button id="save" className="trigger" aria-label={encoding?'Cancel video export':gradient?'Export':video?'Export video':'Export'}
@@ -626,8 +630,8 @@ function Editor(){
    <Button className="next" icon={<ChevronRight/>} title="Next (→)" aria-label="Next mockup" onClick={()=>step(1)}/>
   </nav>}
  </main>
-  {drag&&<div className="drop"><div data-glass-host="" className="frost"><Glass still/>Drop screenshot or video</div></div>}
-  {(message||decoding)&&<div data-glass-host="" className="frost notice" role="status"><Glass still/>{decoding?"Opening media…":message}</div>}
+  {dropping&&<div ref={dropping} className="drop"><div data-glass-host="" className="frost"><Glass still/>Drop screenshot or video</div></div>}
+  {toastPanel&&<div ref={toastPanel} data-glass-host="" className="frost notice" role="status"><Glass still/>{status||lastStatus.current}</div>}
  </>
 }
 demo.decode().then(()=>createRoot(document.getElementById('root')).render(<Editor/>))

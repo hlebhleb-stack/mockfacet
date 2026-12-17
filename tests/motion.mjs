@@ -23,6 +23,43 @@ await run(async(browser,url)=>{
 })
 
 await run(async(browser,url)=>{
+ for(const device of [false,true]){
+  const page=await browser.newPage({viewport:device?{width:390,height:844}:{width:1440,height:844},
+   isMobile:device,hasTouch:device,reducedMotion:'no-preference'})
+  await page.goto(url+(device?'#front':'#frosted-glass'))
+  await page.waitForSelector('#hero[data-frame][aria-busy=false]')
+  await page.click(device?'#background':'#format')
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.sizes')).opacity==='1')
+  const samples=await page.evaluate(async device=>{
+   const stage=document.querySelector('.stage'),popup=document.querySelector('.sizes')
+   const measure=()=>{
+    const r=stage.getBoundingClientRect()
+    return {ratio:r.width/r.height,menu:popup.getBoundingClientRect().right,opacity:Number(getComputedStyle(popup).opacity)}
+   }
+   const frames=[measure()]
+   const choice=device?popup.querySelector('[data-ratio="9:16"]'):popup.querySelectorAll('button')[2]
+   choice.click()
+   do{
+    await new Promise(requestAnimationFrame)
+    frames.push(measure())
+   }while(stage.hasAttribute('data-reframing')&&frames.length<150)
+   return frames
+  },device)
+  const start=samples[0],end=samples.at(-1),ratio=device?9/16:4/5
+  assert.ok(Math.abs(end.ratio-ratio)<.001)
+  assert.ok(samples.some(s=>s.ratio<start.ratio-.01&&s.ratio>ratio+.01&&s.opacity>0&&s.opacity<1),
+   'the actual crop should resize while the menu fades')
+  assert.ok(Math.abs(samples[1].menu-start.menu)<10,'the outgoing menu must stay with its trigger')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.click(device?'#background':'#format')
+  await page.click(device?'[data-ratio=Auto]':'.sizes button:last-child')
+  assert.equal(await page.locator('.stage[data-reframing],.popup').count(),0)
+  await page.close()
+ }
+ console.log('✓ photo and 3D framing interpolate with the menu and respect reduced motion')
+})
+
+await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
  await page.goto(url)
  // Align a card heart with the search edge, then bring the upper row

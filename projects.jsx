@@ -1,3 +1,4 @@
+import {animateSurface,useDialogHeight} from './motion'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {CloudUpload,FolderOpen,Trash2,X} from 'lucide-react'
 import {deleteProject,listProjects,loadProject,ProjectError,saveProject} from './project-store'
@@ -31,7 +32,7 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
   const dialog=ref.current
   if(!dialog?.open||dialog.hasAttribute('data-closing'))return
   dialog.setAttribute('data-closing','')
-  await Promise.allSettled(dialog.getAnimations().map(a=>a.finished))
+  await animateSurface(dialog,false)?.finished.catch(()=>{})
   if(alive.current)done()
  }
  async function run(label,action){
@@ -49,6 +50,7 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
  useLayoutEffect(()=>{
   const dialog=ref.current
   dialog.showModal()
+  animateSurface(dialog,true)
   const field=name.current
   const events=new AbortController()
   if(field){
@@ -69,6 +71,7 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
   }
   return ()=>{events.abort();alive.current=false;dialog.close()}
  },[])
+ useDialogHeight(ref,[items.length,confirm?.id,busy,error].join(':'))
  useEffect(()=>{if(!snapshot)run('Loading…',()=>refresh())},[])
  function save(copy){
   const title=name.current.value.trim()
@@ -103,7 +106,7 @@ export function ProjectDialog({user,snapshot,active,onSaved,onOpen,onClose,onDel
   }}>
   <div className="account-heading">
    {snapshot?<CloudUpload/>:confirm?<Trash2/>:<FolderOpen/>}
-   <h2 id="project-title">{title}</h2>
+   <h2 key={title} id="project-title">{title}</h2>
    <button className="close" aria-label="Close projects" disabled={!!busy} onClick={()=>dismiss()}><X/></button>
   </div>
   {snapshot?<form className="account-form" onSubmit={e=>{e.preventDefault();save(false)}}>

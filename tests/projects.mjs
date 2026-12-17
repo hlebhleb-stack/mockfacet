@@ -106,6 +106,13 @@ await run(async(browser,url)=>{
  await phone.emulateMedia({reducedMotion:'no-preference'})
  await phone.tap('#result-42')
  await phone.tap('.project-save:enabled')
+ const fading=closing=>phone.waitForFunction(closing=>{
+  const panel=document.querySelector('dialog.projects[open]')
+  if(!panel||panel.hasAttribute('data-closing')!==closing)return false
+  const style=getComputedStyle(panel)
+  return Number(style.opacity)>0&&Number(style.opacity)<1&&style.scale==='none'&&style.translate==='none'
+ },closing)
+ await fading(false)
  const name=phone.getByRole('textbox',{name:'Project name'})
  assert.equal(await name.inputValue(),'iPhone 18 Pro Silver')
  await name.evaluate(async n=>{
@@ -117,6 +124,7 @@ await run(async(browser,url)=>{
  await phone.keyboard.type('Mobile')
  assert.equal(await name.inputValue(),'Mobile')
  await phone.tap('[aria-label="Close projects"]')
+ await fading(true)
  await dialog(phone).waitFor({state:'detached'})
  await phone.tap('.back')
  await phone.waitForSelector('.catalog:visible')

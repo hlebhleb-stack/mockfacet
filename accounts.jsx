@@ -1,4 +1,5 @@
-import {useEffect, useRef, useState} from 'react'
+import {animateSurface,useDialogHeight} from './motion'
+import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {X} from 'lucide-react'
 import {createClient} from '@supabase/supabase-js'
 import {Button} from './controls'
@@ -61,12 +62,14 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
   return () => subscription.unsubscribe()
  }, [])
 
- useEffect(() => {
+ useLayoutEffect(() => {
   if(open && !dialog.current.open){
    dialog.current.showModal()
+   animateSurface(dialog.current,true)
    title.current.focus({preventScroll:true})
   }
  }, [open])
+ useDialogHeight(dialog,[open,user?.id,mode,sent,error].join(':'))
 
  if(!auth) return null
 
@@ -91,9 +94,9 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
   const panel = dialog.current
   if(!panel?.open || panel.hasAttribute('data-closing')) return
   panel.setAttribute('data-closing', '')
-  // Wait for the actual transition, including a reversed or reduced-motion entry.
-  const transitions = panel.getAnimations().map(animation => animation.finished)
-  Promise.allSettled(transitions).then(() => panel.close())
+  const exit=animateSurface(panel,false)
+  if(exit)exit.onfinish=()=>panel.close()
+  else panel.close()
  }
 
  async function run(action, message, done){

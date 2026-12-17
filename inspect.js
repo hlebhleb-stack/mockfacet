@@ -76,6 +76,12 @@ export function useInspection(enabled,stage,hero,dismiss,device,initialView,aspe
   function resizeFrame(){
    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
    if(!side)return
+   // During a format transition only the preview changes size. Keep export
+   // coordinates in the destination frame and avoid starting a render per tick.
+   if(device&&area.hasAttribute('data-reframing')){
+    if(view.current)canvas.style.translate=view.current.x*side+'px '+view.current.y*side+'px'
+    return
+   }
    if(position)apply(position.scale,position.x*side,position.y*side,0,true)
    else apply(scale,x,y)
   }

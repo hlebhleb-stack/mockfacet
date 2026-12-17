@@ -138,11 +138,11 @@ main .popup{position:absolute;bottom:calc(100% + 12px);border-radius:22px;z-inde
 
 .artboard[data-wide=false]{width:min(100cqw,max(680px,110cqh));height:100cqh}
 .device .artboard[data-wide=false]{width:100%}
-.artboard[data-wide=false] .stage{inset:56px 0}
+:where(.scene) .artboard[data-wide=false] .stage-slot{inset:56px 0}
 .artboard[data-wide=false] :is(header,footer){inset-inline:0}
 .artboard[data-wide=false] header{top:0}
 .artboard[data-wide=false] footer{bottom:0}
-main.expanded .artboard .stage{inset:0}
+main.expanded .artboard .stage-slot{inset:0}
 main.expanded .artboard header{inset:var(--space) var(--space) auto}
 /* Evaluate the layout against the editor box on rotation and window resize. */
 #root:has(>main:not([hidden])){height:100dvh;overflow:clip;container:editor / size}
@@ -167,7 +167,6 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .export-progress{display:grid;grid-template-columns:4.5ch 14px;gap:5px;align-items:center;text-align:right;font-variant-numeric:tabular-nums}
 #save .export-progress svg{width:14px;height:14px}
 #save span:not([class]),.reset{animation:confirm .19s var(--settle)}
-.drop>div,.notice{--lift:8px;animation:open .24s var(--settle)}
 .notice{transform-origin:bottom}
 @keyframes confirm{from{opacity:0;translate:0 3px}}
 @keyframes open{from{opacity:0;translate:0 var(--lift);scale:.94}}
@@ -253,7 +252,7 @@ main.expanded .artboard header{inset:var(--space) var(--space) auto}
 .filter-menu{
  position:absolute;top:calc(100% + 8px);left:0;width:100%;padding:6px;border-radius:20px;z-index:2;
  max-height:calc(100dvh - 82px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;
- transform-origin:top center;--fold:translateY(-10px) scale(.9,.65)
+ transform-origin:top center;--fold:translateY(-10px) scale(.96)
 }
 /* Grow away from the trigger. Transitions reverse in place on a second tap. */
 .popup[inert]{pointer-events:none}
@@ -427,6 +426,8 @@ header .playback+#expand{margin-left:var(--pair-gap)}
  margin:0;padding:0 max(20px,env(safe-area-inset-right)) max(52px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
  border:0;color:#181818;background:#fff
 }
+.policy::backdrop{background:transparent}
+.policy article{animation:reveal .28s var(--settle)}
 .policy header{
  position:sticky;top:0;background:#fff;display:flex;align-items:center;margin:auto;
  padding:max(10px,env(safe-area-inset-top)) 0 10px;max-width:760px;font-size:14px
@@ -461,22 +462,17 @@ header .playback+#expand{margin-left:var(--pair-gap)}
  width:min(364px,calc(100% - 32px));max-height:calc(100dvh - 32px);
  padding:24px clamp(16px,5vw,24px);border:0;border-radius:28px;corner-shape:superellipse(1.38);
  color:#161616;text-align:center;overscroll-behavior:contain;
- box-shadow:0 12px 48px #0002;
- transition:opacity .24s ease-out,transform .34s var(--settle)
+ box-shadow:0 12px 48px #0002
 }
-.account-dialog::backdrop{background:rgb(12 12 16 / .28);transition:opacity .26s ease-out}
-.account-dialog[data-closing]{
- opacity:0;transform:translateY(6px) scale(.97);pointer-events:none;
- transition:opacity .18s ease-in,transform .2s ease-in
+.account-dialog[data-closing]{pointer-events:none}
+.account-dialog::backdrop{background:rgb(12 12 16 / .28)}
+@media(prefers-reduced-motion:no-preference){
+ .account-dialog::backdrop{animation:dim .32s ease-out both}
+ .account-dialog[data-closing]::backdrop{animation:undim .265s ease-in-out both}
+ .projects :is(.project-row,h2,.library-links),.account-dialog>p{animation:reveal .26s var(--settle)}
 }
-.account-dialog[data-closing]::backdrop{opacity:0;transition-duration:.2s}
-@media(prefers-reduced-motion:reduce){
- .account-dialog::backdrop{transition:none!important}
-}
-@starting-style{
- .account-dialog[open]{opacity:0;transform:translateY(10px) scale(.955)}
- .account-dialog[open]::backdrop{opacity:0}
-}
+@keyframes dim{from{opacity:0}}
+@keyframes undim{to{opacity:0}}
 /* WebKit can skip backdrop blur on native dialogs. The modal stays in the top layer. */
 .catalog{transition:filter .2s ease-out}
 .catalog:has(.account-dialog[open]:not([data-closing])){filter:blur(7px);transition-duration:.28s}
@@ -596,11 +592,17 @@ header .playback+#expand{margin-left:var(--pair-gap)}
 .project-open small{font-size:12px;color:#626267;margin-top:3px}
 .library-links .project-link{grid-column:1/-1}
 main header .project-save{margin-left:var(--pair-gap)}
-.frame-holder{display:contents}
-.frame-holder.locked{display:grid;place-items:center;container-type:size;position:absolute;inset:0}
-.frame-holder.locked .stage{
+.frame-holder{display:grid;grid-template:100% / 100%;place-items:center;container-type:size;position:absolute;inset:0}
+.frame-holder .stage{
  position:relative;inset:auto;width:min(100cqw,100cqh * var(--aspect));height:min(100cqh,100cqw / var(--aspect))
 }
+.scene:not(.expanded) .stage :is(#hero,.previous-crop){
+ grid-area:1/1;width:100%;height:100%;object-fit:cover;border-radius:var(--radius)
+}
+.previous-crop{pointer-events:none}
+.expanded.scene .frame-holder .stage{width:100%;height:100%}
+.device .stage[data-reframing] .detail{visibility:hidden}
+.device .stage[data-reframing]:has(.detail:not([hidden])) #hero{visibility:visible}
 .device .sizes{width:324px;padding:10px}
 .frame-options{
  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;
