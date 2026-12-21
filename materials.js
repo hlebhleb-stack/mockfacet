@@ -29,9 +29,8 @@ float contact(vec3 p){
 }
 `
 
-function satin(mat,body,pro=false){
- const backPanel=mat.name.startsWith('WElbLmM')
- mat.customProgramCacheKey=()=>body?'aluminium':backPanel?'back-panel':pro?'pro-satin':'satin'
+function satin(mat,body){
+ mat.customProgramCacheKey=()=>body?'aluminium':'satin'
  mat.onBeforeCompile=shader=>{
   lightFrame(shader)
   shader.vertexShader='varying vec3 localMM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -40,9 +39,8 @@ function satin(mat,body,pro=false){
    .replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
     // The finer of the two scales is the bead-blasted finish of the metal.
-    float grainScale = ${body?'1.+4.*smoothstep(70.,73.,localMM.y)':'1.'};
-    float fine = grain(floor(localMM * (23.*grainScale))) - .5;
-    float broad = grain(floor(localMM * (9.*grainScale))) - .5;
+    float fine = grain(floor(localMM * 23.)) - .5;
+    float broad = grain(floor(localMM * 9.)) - .5;
     roughnessFactor = clamp(roughnessFactor + .034 * broad, .04, 1.);
    `)
    .replace('#include <opaque_fragment>',`
@@ -71,17 +69,6 @@ function satin(mat,body,pro=false){
     float bevel = exp(-24.*pow(abs(panel.x-.32),2.))*smoothstep(.62,.95,panel.z);
     float highlights = key*(.055+.54*upper) + .48*rim + .082*strip + .064*bevel + .17*top;
     outgoingLight += highlights * mix(vec3(1.),tint,.74) * falloff;
-    ${pro?`
-    // Let the key fall away across the back and below the camera plateau.
-    float fill = smoothstep(-.044,.034,world.x-.53*world.y);
-    float back = smoothstep(4.,8.,-localMM.z);
-    outgoingLight *= 1.-.40*fill*back;
-    // Broad bounced light keeps the anodized finish visible away from the key.
-    // Use the material colour so the fill doesn't bleach blue or burgundy.
-    float chroma = 1.-min(min(tint.r,tint.g),tint.b);
-    vec3 bounce = diffuseColor.rgb*.30 + tint*tint*(.019+.061*chroma);
-    outgoingLight += bounce*(.98+.24*upper-.32*fill+.15*clamp(world.y/.075,-1.,1.));
-    ${backPanel?'outgoingLight += tint*(.012+.009*upper);':''}
     ${body?`
     outgoingLight *= contact(localMM);
     // Let the glass mesh define both ends of the receiver. The channel
@@ -90,31 +77,14 @@ function satin(mat,body,pro=false){
      * smoothstep(72.82,73.30,localMM.y)*(1.-smoothstep(74.14,74.20,localMM.y))
      * smoothstep(.135,.22,-localMM.z-.65*max(0.,localMM.y-73.94))
      * (1.-smoothstep(2.,2.2,-localMM.z));
-    // Keep the side strip visible below the key and shade the lower rail.
-    float rail = smoothstep(32.,35.,abs(localMM.x));
-    outgoingLight += tint * rail * .031 * (1.-smoothstep(-.018,.032,world.x));
-    outgoingLight *= 1.-.32*smoothstep(73.9,75.,abs(localMM.y));
-    // The frontal strip peaks just above the opening and rolls off
-    // towards the top edge. Fade it out when the key or phone turns.
-    float crown = smoothstep(73.68,73.83,localMM.y)*(1.-smoothstep(23.,31.,abs(localMM.x)));
-    // Fit the narrow highlight from Apple's Dynamic Island close-up.
-    // The light fades faster on the inside of the rounded frame.
-    float distanceMM = localMM.y-73.985;
-    float glint = exp(-pow(abs(distanceMM)*(distanceMM<0.?11.:5.35),2.));
-    float frontal = smoothstep(.050,.069,world.y)*(1.-smoothstep(.004,.023,abs(world.z-.003)));
-    vec3 fillLight = .01+1.33*diffuseColor.rgb/(1.+2.5*peak);
-    vec3 stripLight = .59*mix(tint*tint,vec3(1.),.235)*glint;
-    vec3 litEdge = (fillLight+stripLight)*smoothstep(73.79,73.94,localMM.y);
-    outgoingLight = mix(outgoingLight,litEdge,crown*frontal);
     outgoingLight = mix(outgoingLight,vec3(.0012),cavity);
-    `:''}
     `:''}
     #include <opaque_fragment>
    `)
    .replace('#include <dithering_fragment>',`
     #include <dithering_fragment>
     float lum = dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
-    gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(lum),${pro?'.07':'.23'});
+    gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(lum),.23);
     float sigma = mix(2.,5.4,smoothstep(.065,.24,lum)) * (1.-smoothstep(.85,1.,lum)*.65);
     gl_FragColor.rgb += (fine*2.85+broad*1.78)*sigma/255.;
    `)
@@ -125,18 +95,7 @@ function satin(mat,body,pro=false){
 // The unlit torch should show the Fresnel rings even when facing a dark flag.
 export function studioMaterial(mat){
  const key=mat.name.slice(0,7)
- if(metal.has(key))satin(mat,key==='vUgmkmb',true)
- if(key==='yPeTOPa'){
-  // The polished emblem reflects the fill through the tinted rear glass.
-  mat.onBeforeCompile=shader=>{
-   lightFrame(shader)
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 ray = inStudio(reflect(-normalize(vViewPosition),normal).xy);
-    outgoingLight += (.135+.24*diffuseColor.rgb)*(.63+.37*smoothstep(-1.,1.,-ray.x+ray.y));
-    #include <opaque_fragment>
-   `)
-  }
- }
+ if(metal.has(key))satin(mat,key==='vUgmkmb')
  if(key==='LcWrUUj'||key==='fYsaJyI'){
   mat.onBeforeCompile=shader=>{
    lightFrame(shader)
