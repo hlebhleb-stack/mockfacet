@@ -3,11 +3,11 @@ import {viewport} from './viewport.mjs'
 import {project} from './orbit'
 import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
 import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
- Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial,Euler,Quaternion,CatmullRomCurve3} from 'three'
+ Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial,PlaneGeometry,Euler,Quaternion,CatmullRomCurve3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {texture} from './studio'
-import {backs,standardMaterials,studioMaterial,opticalWells,lightFrame,studioTurn} from './materials'
+import {backs,standardMaterials,studioMaterial,opticalWells,lightFrame,studioTurn,receiverMaterial} from './materials'
 import {lightTurn} from './lighting.mjs'
 
 // These coplanar faces need the same drawing order in both renderers.
@@ -60,6 +60,21 @@ function modelData(device){
     return model
    })
    .then(model=>base?standardMaterials(model,finishes[standard]):loadFinishes(model))
+   .then(model=>{
+    if(!base){
+     // Recess the grille behind both the glass and the frame. Bake its
+     // position into the vertices for the software renderer and body layer.
+     const grille=new PlaneGeometry(.0283,.00047,96).translate(0,.073605,-.00038)
+     // Tuck both ends under the curved lip, including at a grazing angle.
+     const p=grille.attributes.position
+     for(let i=0;i<p.count;i++){
+      const end=Math.max(0,(Math.abs(p.getX(i))-.01325)/.0009)
+      if(p.getY(i)>.0736)p.setY(i,p.getY(i)-.00019*end*end)
+     }
+     model.scene.add(new Mesh(grille,receiverMaterial()))
+    }
+    return model
+   })
    .catch(error=>{models.delete(device);throw error})
   models.set(device,loading)
  }
@@ -229,7 +244,7 @@ export async function softwareMesh(device,layer){
    ttTjyns:3,lBQHEyA:3,qctyujh:3,KChxKES:4,NWVRqxS:6,botRksr:4,
    oKEipcl:4,EbFQbFE:7,TeFnKcO:7,XccLaGn:8,jRmiBEo:12,HktMNKN:9,fYsaJyI:9
   })[key]??0:key==='xTzzeAL'?10:key==='vHOOXzH'?11:o.name==='Display'?1:o.name.startsWith('nWyRniY')?7:({
-   bjwbzXN:13,vUgmkmb:2,NTEUvFZ:2,vmHtEpz:3,crYYDRb:3,ZKYcumT:4,Dodbyqh:4,
+   Grille:14,bjwbzXN:13,vUgmkmb:2,NTEUvFZ:2,vmHtEpz:3,crYYDRb:3,ZKYcumT:4,Dodbyqh:4,
    IxiedJE:6,WElbLmM:6,obqsXOw:8,nUqwlgV:5,EHAmTpu:12,fREYAZa:9,VHayjpc:9,
    LcWrUUj:9,JledLPX:5,rWTUuVc:5,hGSiEIN:3,mEyfsug:3
   })[key]??0

@@ -1,3 +1,5 @@
+import {MeshBasicMaterial} from 'three'
+
 // All coordinates below are in millimetres in the original handset frame.
 // The three camera surrounds sit above the aluminium plateau. Approximate
 // local occlusion in object space so the shadows turn with the device.
@@ -13,6 +15,32 @@ export function lightFrame(shader){
    return mat2(studioTurn,vec2(-studioTurn.y,studioTurn.x))*v;
   }
  `+shader.fragmentShader
+}
+// The imported shell has an empty receiver channel. Resolve individual
+// perforations only when their pitch spans several pixels.
+export function receiverMaterial(){
+ const mat=new MeshBasicMaterial({name:'Grille',toneMapped:false})
+ mat.onBeforeCompile=shader=>{
+  lightFrame(shader)
+  shader.vertexShader='varying vec2 grille;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\ngrille=position.xy*1000.-vec2(0.,73.605);')
+  shader.fragmentShader='varying vec2 grille;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec2 grid = grille/vec2(.105,.09);
+   float footprint = max(length(dFdx(grid)),length(dFdy(grid)));
+   grid.x += .5*mod(floor(grid.y+.5),2.);
+   vec2 p = fract(grid+.5)-.5;
+   float radius = length(p);
+   float aa = max(.035,footprint*.45);
+   float rim = smoothstep(.34-aa,.34+aa,radius);
+   float glint = clamp(dot(inStudio(p),vec2(.8,-.95)),0.,.6);
+   float detail = rim*(.009+.027*glint);
+   float metal = mix(detail,.007,smoothstep(.19,.42,footprint));
+   float ao = (1.-smoothstep(.055,.225,abs(grille.y)))*(1.-smoothstep(12.1,13.8,abs(grille.x)));
+   outgoingLight = vec3(.001)+vec3(.95,.97,1.)*ao*metal;
+   #include <opaque_fragment>
+  `)
+ }
+ return mat
 }
 const surface = `
 varying vec3 localMM;
@@ -92,7 +120,10 @@ function satin(mat,body,pro=false){
     float crown = smoothstep(73.80,73.94,localMM.y)*(1.-smoothstep(20.,27.,abs(localMM.x)));
     float glint = exp(-pow(abs(localMM.y-73.99)*4.5,2.));
     float frontal = smoothstep(.058,.073,world.y)*smoothstep(.002,.004,world.z);
-    outgoingLight *= mix(1.,.24+1.65*glint,crown*frontal);
+    // Compress the softbox on bright finishes before tone mapping.
+    float specular = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+    float rolloff = 1./(1.+max(0.,specular-.2)*1.6);
+    outgoingLight *= mix(1.,(.44+1.04*glint)*rolloff,crown*frontal);
     `:''}
     `:''}
     #include <opaque_fragment>
