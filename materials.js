@@ -1,5 +1,3 @@
-import {MeshBasicMaterial} from 'three'
-
 // All coordinates below are in millimetres in the original handset frame.
 // The three camera surrounds sit above the aluminium plateau. Approximate
 // local occlusion in object space so the shadows turn with the device.
@@ -15,32 +13,6 @@ export function lightFrame(shader){
    return mat2(studioTurn,vec2(-studioTurn.y,studioTurn.x))*v;
   }
  `+shader.fragmentShader
-}
-// The imported shell has an empty receiver channel. Resolve individual
-// perforations only when their pitch spans several pixels.
-export function receiverMaterial(){
- const mat=new MeshBasicMaterial({name:'Grille',toneMapped:false})
- mat.onBeforeCompile=shader=>{
-  lightFrame(shader)
-  shader.vertexShader='varying vec2 grille;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-   '#include <begin_vertex>\ngrille=position.xy*1000.-vec2(0.,73.605);')
-  shader.fragmentShader='varying vec2 grille;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec2 grid = grille/vec2(.105,.09);
-   float footprint = max(length(dFdx(grid)),length(dFdy(grid)));
-   grid.x += .5*mod(floor(grid.y+.5),2.);
-   vec2 p = fract(grid+.5)-.5;
-   float radius = length(p);
-   float aa = max(.035,footprint*.45);
-   float rim = smoothstep(.34-aa,.34+aa,radius);
-   float glint = clamp(dot(inStudio(p),vec2(.8,-.95)),0.,.6);
-   float detail = rim*(.009+.027*glint);
-   float metal = mix(detail,.007,smoothstep(.19,.42,footprint));
-   float ao = (1.-smoothstep(.055,.225,abs(grille.y)))*(1.-smoothstep(12.1,13.8,abs(grille.x)));
-   outgoingLight = vec3(.001)+vec3(.95,.97,1.)*ao*metal;
-   #include <opaque_fragment>
-  `)
- }
- return mat
 }
 const surface = `
 varying vec3 localMM;
@@ -68,8 +40,9 @@ function satin(mat,body,pro=false){
    .replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
     // The finer of the two scales is the bead-blasted finish of the metal.
-    float fine = grain(floor(localMM * 23.)) - .5;
-    float broad = grain(floor(localMM * 9.)) - .5;
+    float grainScale = ${body?'1.+4.*smoothstep(70.,73.,localMM.y)':'1.'};
+    float fine = grain(floor(localMM * (23.*grainScale))) - .5;
+    float broad = grain(floor(localMM * (9.*grainScale))) - .5;
     roughnessFactor = clamp(roughnessFactor + .034 * broad, .04, 1.);
    `)
    .replace('#include <opaque_fragment>',`
@@ -106,24 +79,29 @@ function satin(mat,body,pro=false){
     ${backPanel?'outgoingLight += tint*(.016+.009*upper);':''}
     ${body?`
     outgoingLight *= contact(localMM);
-    // Keep the speaker opening dark behind the polished frame.
-    float cavity = (1.-smoothstep(13.45,14.4,abs(localMM.x)))
-     * smoothstep(72.82,73.30,localMM.y)*(1.-smoothstep(73.84,74.18,localMM.y))
-     * smoothstep(.14,.46,-localMM.z)*(1.-smoothstep(2.,2.2,-localMM.z));
-    outgoingLight = mix(outgoingLight,vec3(.0012),cavity);
+    // Let the glass mesh define both ends of the receiver. The channel
+    // continues under the glass, so never end the shadow in the opening.
+    float cavity = (1.-smoothstep(20.,24.,abs(localMM.x)))
+     * smoothstep(72.82,73.30,localMM.y)*(1.-smoothstep(74.14,74.20,localMM.y))
+     * smoothstep(.135,.22,-localMM.z-.65*max(0.,localMM.y-73.94))
+     * (1.-smoothstep(2.,2.2,-localMM.z));
     // Keep the side strip visible below the key and shade the lower rail.
     float rail = smoothstep(32.,35.,abs(localMM.x));
     outgoingLight += tint * rail * .031 * (1.-smoothstep(-.018,.032,world.x));
     outgoingLight *= 1.-.52*smoothstep(73.9,75.,abs(localMM.y));
     // The frontal strip peaks just above the opening and rolls off
     // towards the top edge. Fade it out when the key or phone turns.
-    float crown = smoothstep(73.80,73.94,localMM.y)*(1.-smoothstep(20.,27.,abs(localMM.x)));
-    float glint = exp(-pow(abs(localMM.y-73.99)*4.5,2.));
-    float frontal = smoothstep(.058,.073,world.y)*smoothstep(.002,.004,world.z);
-    // Compress the softbox on bright finishes before tone mapping.
-    float specular = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
-    float rolloff = 1./(1.+max(0.,specular-.2)*1.6);
-    outgoingLight *= mix(1.,(.44+1.04*glint)*rolloff,crown*frontal);
+    float crown = smoothstep(73.68,73.83,localMM.y)*(1.-smoothstep(23.,31.,abs(localMM.x)));
+    // Fit the narrow highlight from Apple's Dynamic Island close-up.
+    // The light fades faster on the inside of the rounded frame.
+    float distanceMM = localMM.y-73.985;
+    float glint = exp(-pow(abs(distanceMM)*(distanceMM<0.?11.:5.35),2.));
+    float frontal = smoothstep(.050,.069,world.y)*(1.-smoothstep(.004,.023,abs(world.z-.003)));
+    vec3 fillLight = .01+1.33*diffuseColor.rgb/(1.+2.5*peak);
+    vec3 stripLight = .59*mix(tint*tint,vec3(1.),.235)*glint;
+    vec3 litEdge = (fillLight+stripLight)*smoothstep(73.79,73.94,localMM.y);
+    outgoingLight = mix(outgoingLight,litEdge,crown*frontal);
+    outgoingLight = mix(outgoingLight,vec3(.0012),cavity);
     `:''}
     `:''}
     #include <opaque_fragment>

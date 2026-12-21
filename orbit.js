@@ -159,16 +159,7 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      const dx=(col+p.x0)/p.size-.5,dy=(row+p.y0)/p.size-.5
      const sx=cs*dx+sn*dy,sy=-sn*dx+cs*dy
      const value=finish(kind,nx,ny,nz,sx*.38,sy*.38)
-     if(kind===14){
-      const x=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q
-      const y=-(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q-73.605
-      const ao=Math.max(0,Math.min(1,(.225-Math.abs(y))/.17,(13.8-Math.abs(x))/1.7))
-      const row=Math.round(y/.09),u=x/.105+.5*row
-      const r=Math.hypot(u-Math.round(u),y/.09-row)
-      const detail=Math.min(1,Math.max(0,(p.size/176-27)/30))
-      const shade=4+ao*(18+detail*(Math.min(1,Math.max(0,(r-.26)*6))*27-18))
-      data[i]=data[i+1]=data[i+2]=shade
-     }else if(kind===13){
+     if(kind===13){
       // Pro glass at the earpiece, using the same falloff in display space.
       const y=-(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q
       let shade=value
@@ -190,7 +181,7 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
       const pz=(A*vertices[a+2]+B*vertices[b+2]+C*vertices[c+2])/q
       // Same recessed receiver as in the Pro aluminium shader. The rear
       // housing projects into this strip too, so restrict it by depth.
-      if(!basePhone&&kind===2&&Math.abs(px)<14.4&&py< -73.3&&py> -74.18&&pz>.2&&pz<2.2){
+      if(!basePhone&&kind===2&&Math.abs(px)<22&&py< -73.3&&py> -74.18&&pz>.165+.65*Math.max(0,-py-73.94)&&pz<2.2){
        data[i]=data[i+1]=data[i+2]=6
        continue
       }
