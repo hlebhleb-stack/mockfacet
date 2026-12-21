@@ -558,6 +558,14 @@ header .playback+#expand{margin-left:var(--pair-gap)}
 .export-options button{display:flex;align-items:center;justify-content:space-between;width:100%;height:44px;padding:0 12px;border-radius:14px;font-weight:500;transition:opacity .2s}
 .export-options small{color:#606065;font-weight:400;font-variant-numeric:tabular-nums}
 .export-options button:hover{opacity:.68}
+.layer-tools{position:relative}
+.layer-options{left:0;width:228px;padding:7px;transform-origin:bottom left}
+.layer-options button{display:flex;align-items:center;width:100%;height:44px;border-radius:16px;padding:0 12px;gap:10px;font-weight:500;transition:background-color .2s}
+.layer-options button:is(:hover,:focus-visible){background:#1313170a}
+.layer-options small{margin-left:auto;color:#65656b;font-size:12px}
+.layer-options svg,#layers svg{width:17px;height:17px;stroke-width:1.75}
+#layers[aria-busy=true] svg{animation:layer-pulse .7s ease-in-out infinite alternate}
+@keyframes layer-pulse{to{opacity:.35}}
 
 .account-providers:has(small) button{justify-content:flex-start;padding-inline:16px 12px;gap:10px}
 .account-providers small{

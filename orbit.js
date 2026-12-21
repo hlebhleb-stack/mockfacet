@@ -9,7 +9,7 @@ function pixels(tex){
  }
  return screen
 }
-function project(vertices,[yaw,pitch,roll],pivot){
+export function project(vertices,[yaw,pitch,roll],pivot){
  const rad=Math.PI/180
  const a=Math.cos(yaw*rad),b=Math.sin(yaw*rad),c=Math.cos(pitch*rad),d=Math.sin(pitch*rad)
  const e=Math.cos(roll*rad),f=Math.sin(roll*rad)
@@ -106,6 +106,11 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
     if(z<=depth[j])continue
     depth[j]=z
     const i=j*4
+    // Occlude the internals without sampling artwork, including at the rim.
+    if(kind===1&&settings.layer==='body'){
+     data[i]=data[i+1]=data[i+2]=data[i+3]=0
+     continue
+    }
     data[i+3]=255
     if(kind===1){
      const s=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q/(basePhone?66.48:66.5)+.5

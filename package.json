@@ -1,8 +1,10 @@
 {
   "name": "mockfacet",
   "dependencies": {
+    "@figit/fig-kiwi": "^0.2.0",
     "@supabase/supabase-js": "2.120.1",
     "esbuild": "0.28.2",
+    "fflate": "^0.8.4",
     "lucide-react": "1.91.0",
     "mediabunny": "^1.66.7",
     "react": "19.3.1",
@@ -19,7 +21,7 @@
     "start": "node serve.mjs",
     "test": "node --test *.test.mjs",
     "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs && node tests/accounts.mjs && node tests/projects.mjs",
-    "test:exports": "node tests/exports.mjs && node tests/zoom.mjs && node tests/iphone17.mjs",
+    "test:exports": "node tests/exports.mjs && node tests/zoom.mjs && node tests/iphone17.mjs && node tests/layers.mjs",
     "build:vercel": "node build.mjs --web && node build-static.mjs",
     "test:video": "node tests/video.mjs",
     "test:mobile": "node tests/mobile.mjs && node tests/touch.mjs && node tests/motion.mjs"

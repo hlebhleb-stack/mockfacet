@@ -15,6 +15,15 @@ MockFacet is a browser-based studio for creating device mockups from screenshots
 
 The editor runs in your browser. Refreshing the page clears unsaved work. A heart bookmarks a mockup template. Sign in to sync Saved and Recent across devices.
 
+## Edit a layered mockup
+
+Turn the 3D device so its screen is visible. Choose **Layers** beside **Adjust**. MockFacet renders the body, display and front camera separately from the same 3D pose, with your zoom, lighting and finish. Pause a video or animated background to choose a still.
+
+- **Copy to Figma** fits the phone frame and each layer to their visible pixels. If you choose a background, a full-size scene frame holds the gradient and the phone. Paste into Figma Design, expand **Screen** and replace **Artwork** above **Screen mask**. Toggle **Dynamic Island** independently. The mask clips new artwork to the display. Align the perspective yourself if replacing artwork on an angled phone.
+- **Download layers** creates a ZIP of transparent PNGs with identical dimensions. In After Effects, center the layers at 100% scale. Use **Screen.png** as an alpha matte, with **Body** underneath and **Dynamic Island** on top. The included text file lists the four Corner Pin coordinates for a full-frame precomp.
+
+An optional **Background** layer holds the selected gradient. Layers are rendered images of a single pose. You can change the angle in MockFacet before exporting again.
+
 ## Continue on another device
 
 1. Sign in before editing. Click the cloud icon in the editor, enter a name and choose **Save project**. This uploads the original file (up to 50 MB), a thumbnail and the editor settings to your private account.

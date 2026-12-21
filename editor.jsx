@@ -4,8 +4,9 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo,useSyncExt
 import {createRoot} from 'react-dom/client'
 import {RangeSlider} from './vendor/liquid-glass/controls/RangeSlider'
 import {Button,BackButton,Finishes,Lighting,LightDial} from './controls'
-import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,CloudUpload,ZoomIn,ZoomOut} from 'lucide-react'
+import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Rotate3d,RotateCcw,Play,SlidersHorizontal,Plus,RefreshCw,Download,CloudUpload,ZoomIn,ZoomOut,Layers,Copy} from 'lucide-react'
 import {requestFrame} from './renderer'
+import {exportLayers} from './layers'
 import {fadeFinish,fadeThumbnail,useFormatMotion,usePanel,usePreviewMotion,useRail} from './motion'
 import {Timeline} from './timeline'
 import {useInspection,minZoom,maxZoom,zoomStep,zoomScale} from './inspect'
@@ -154,6 +155,8 @@ function Editor(){
  const layoutPanel=panel==='save'?'':panel
  const adjustPanel=usePanel(panel==='adjust'),sizePanel=usePanel(panel==='format')
  const savePanel=usePanel(panel==='save')
+ const layersPanel=usePanel(panel==='layers')
+ const [layerTarget,setLayerTarget]=useState('')
  const dropping=usePanel(!!drag),status=decoding?'Opening media…':message
  const toastPanel=usePanel(!!status),lastStatus=useRef('')
  useLayoutEffect(()=>{if(status)lastStatus.current=status},[status])
@@ -482,6 +485,24 @@ function Editor(){
   for(let name in events)window.addEventListener(name,events[name])
   return ()=>{for(let name in events)window.removeEventListener(name,events[name])}
  })
+ function stillSource(){
+  if(!video)return input
+  const source=Object.assign(document.createElement('canvas'),{width:video.videoWidth,height:video.videoHeight})
+  source.getContext('2d').drawImage(video,0,0)
+  return source
+ }
+ async function layers(target){
+  if(!mode||!canExport||saving)return
+  const viewBox=outputView()??{scale:1,x:0,y:0,aspect:deviceAspect}
+  controller.current=null;setPanel('');setLayerTarget(target);save(true)
+  document.getElementById('layers').focus({preventScroll:true})
+  try{
+   toast(await exportLayers(target,{sc,source:stillSource(),options:{...opts,view:viewBox},background,time:backdropTime.current}))
+  }catch(error){
+   toast(error.message==='hidden'?'Turn the screen toward you and keep it in frame':
+    error.message==='clipboard'?'Clipboard unavailable. Download the layers as ZIP.':'Could not export layers. Try again.')
+  }finally{setLayerTarget('');save(false)}
+ }
  async function download(asVideo){
   if(saving){controller.current?.abort();return}
   if(!canExport)return
@@ -492,11 +513,7 @@ function Editor(){
   controller.current=asVideo?new AbortController():null
   setPanel('');clearTimeout(savedTimer.current);setDone(null);save(true)
   try{
-   let source=input
-   if(video&&!asVideo){
-    source=Object.assign(document.createElement('canvas'),{width:video.videoWidth,height:video.videoHeight})
-    source.getContext('2d').drawImage(video,0,0)
-   }
+   const source=asVideo?input:stillSource()
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
    const c=asVideo?await encodeClip({...composition,opts:exportOpts},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,source,mode?0:width,exportOpts,aspect)
    if(!c.png&&!c.blob)throw Error()
@@ -511,7 +528,7 @@ function Editor(){
  const toggleFocus=()=>{setPanel('');expand(!expanded)}
  const isAdjust=panel==='adjust',isSize=panel==='format'
  const rolling=video?playing:!paused
- const encoding=saving&&!!controller.current
+ const exporting=saving&&!layerTarget,encoding=exporting&&!!controller.current
  const formatId=mode?'background':'format'
  const formatLabel=mode?'Frame size and background':'Export size'
  return <>
@@ -579,6 +596,16 @@ function Editor(){
     </div>}
 
    </div>
+   {!!mode&&!expanded&&<div className="layer-tools">
+    <Button id="layers" className="trigger" onClick={()=>toggle('layers')} aria-label="Export layers" title="Export layers for Figma or After Effects"
+     disabled={saving||!canExport} aria-expanded={panel==='layers'} aria-busy={!!layerTarget}>
+     <Layers/><span>{layerTarget?'Preparing…':'Layers'}</span>
+    </Button>
+    {layersPanel&&<div ref={layersPanel} inert={panel!=='layers'} className="frost popup layer-options" role="group" aria-label="Layer export">
+     <button onClick={()=>layers('figma')}><Copy/>Copy to Figma</button>
+     <button onClick={()=>layers('zip')}><Download/>Download layers<small>ZIP</small></button>
+    </div>}
+   </div>}
      </div>
    <div className="export" data-glass-group="row">
     <Button id={formatId} className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={mode?formatLabel+', '+(fixedAspect?'':'Auto ')+frameLabel+', '+backgrounds[background]:formatLabel} title={mode?formatLabel:pixels}>
@@ -594,10 +621,10 @@ function Editor(){
       <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
     <Button id="save" className="trigger" aria-label={encoding?'Cancel video export':gradient?'Export':video?'Export video':'Export'}
-     disabled={saving?!encoding:!canExport} aria-expanded={gradient?panel==='save':undefined} aria-busy={saving}
+     disabled={saving?!encoding:!canExport} aria-expanded={gradient?panel==='save':undefined} aria-busy={exporting}
      onClick={()=>gradient&&!saving?toggle('save'):download(!!video)}
      title={encoding?'Cancel video export':gradient?'Export image or video':video?mode?'Export transparent WebM':'Export video':'Download PNG'}>
-      {!saving&&(done===composition?<Check className="mobile-icon"/>:<Download className="mobile-icon"/>)}<span aria-live="polite" key={saving?"busy":done===composition?"done":"ready"}>{saving?encoding?<span className="export-progress">{percent}%<X aria-hidden="true"/></span>:"Saving":done===composition?"Saved":video&&mode&&alpha?'WebM':'Export'}</span>
+      {!exporting&&(done===composition?<Check className="mobile-icon"/>:<Download className="mobile-icon"/>)}<span aria-live="polite" key={exporting?"busy":done===composition?"done":"ready"}>{exporting?encoding?<span className="export-progress">{percent}%<X aria-hidden="true"/></span>:"Saving":done===composition?"Saved":video&&mode&&alpha?'WebM':'Export'}</span>
     </Button>
     {savePanel&&gradient&&<div ref={savePanel} inert={panel!=='save'} className="frost popup export-options" role="group" aria-label="Export as">
      <button onClick={()=>download(false)}>Image<small>PNG</small></button>

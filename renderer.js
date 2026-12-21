@@ -39,8 +39,12 @@ async function paint(params){
  }
  if(!sc.photo&&!worker){
   const result=await renderHandset(input,width,settings,output)
-  if(result){result.gpu=true;return result}
-  sc={...sc,mesh:await softwareMesh(sc.device)}
+  if(result){
+   result.gpu=true
+   if(settings.layer==='screen')result.layout=await handset.screenLayout(settings)
+   return result
+  }
+  sc={...sc,mesh:await softwareMesh(sc.device,settings.layer)}
  }
  if(worker){
   try{
@@ -70,7 +74,9 @@ async function paint(params){
  const tex=cached&&cached.pos===settings.pos?cached.tex:texture(input,settings.pos)
  if(settings.cacheFinish&&cached?.tex!==tex)stillTextures.set(input,{pos:settings.pos,tex})
  const c=await render(sc,width,tex,settings,ratio)
- return output?{png:await new Promise(resolve=>c.toBlob(resolve,'image/png')),width:c.width,height:c.height}:c
+ if(!output)return c
+ return {png:await new Promise(resolve=>c.toBlob(resolve,'image/png')),width:c.width,height:c.height,
+  layout:settings.layer==='screen'?await handset.screenLayout(settings):undefined}
 }
 function discard(key){
  const frame=cache.get(key)

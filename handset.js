@@ -1,8 +1,9 @@
 import {standard,finishes} from './devices.mjs'
 import {viewport} from './viewport.mjs'
+import {project} from './orbit'
 import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
 import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
- Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils} from 'three'
+ Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {texture} from './studio'
@@ -59,30 +60,83 @@ function modelData(device){
  }
  return models.get(device)
 }
+// Shared triangle edges cancel. The display has two closed boundary loops:
+// an outer bezel (counterclockwise) and a clockwise Dynamic Island cutout.
+function displayShape(model){
+ if(model.shape)return model.shape
+ const {attributes:{position:p},index}=model.scene.getObjectByName('Display').geometry
+ const indices=Array.from(index.array),edges=new Set()
+ for(let i=0;i<indices.length;i++){
+  const a=indices[i],b=indices[i%3===2?i-2:i+1]
+  if(!edges.delete(b*p.count+a))edges.add(a*p.count+b)
+ }
+ const next=new Map(Array.from(edges,key=>[Math.floor(key/p.count),key%p.count]))
+ while(next.size){
+  const first=next.keys().next().value,loop=[]
+  let i=first,area=0
+  do{
+   const j=next.get(i)
+   if(j===undefined)throw Error('Open display boundary')
+   area+=p.getX(i)*p.getY(j)-p.getX(j)*p.getY(i)
+   loop.push(i)
+   next.delete(i)
+   i=j
+  }while(i!==first)
+  if(area>=0)continue
+  // Both the OLED and the depth-only opening need a continuous surface.
+  for(let k=2;k<loop.length;k++)indices.push(first,loop[k],loop[k-1])
+  return model.shape={indices,z:-p.getZ(first)*1000}
+ }
+ throw Error('Display has no camera cutout')
+}
+const displaySize=base=>base?[66.48,144.91]:[66.5,144.68]
+export async function screenLayout(settings){
+ const {z}=displayShape(await modelData(settings.device))
+ const base=settings.device===standard
+ const [w,h]=displaySize(base).map(n=>n/2)
+ const points=[[-w,h],[w,h],[-w,-h],[w,-h]]
+ const vertices=points.flatMap(([x,y])=>[x,-y,z,0,0,-1,1])
+ const p=project(vertices,settings.rotation,base?3.975:4.375)
+ const {full,left,top}=viewport(2880,settings.view)
+ const xy=points.map((_,i)=>[full*(.5+p[i*7]/176)-left,full*(.5+p[i*7+1]/176)-top])
+ return {corners:xy}
+}
+// Both GLBs use metres in the same local space. The front camera assembly
+// shares materials with the bezel, so identify its meshes by location.
+function phonePart(o){
+ if(o.name==='Display')return 'screen'
+ if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+ const {min,max}=o.geometry.boundingBox
+ return min.x>-.011&&max.x<.011&&min.y>.063&&max.y<.071&&max.z>-.002?'island':'body'
+}
 // Use the exact same GLB on machines without WebGL2. Only the shading is simpler.
-export async function softwareMesh(device){
+export async function softwareMesh(device,layer){
  const model=await modelData(device)
- if(model.packed)return model.packed
+ if(!layer&&model.packed)return model.packed
  const basePhone=device===standard
  const meshes=[]
  let count=0,total=0
  model.scene.traverse(o=>{
   if(!o.isMesh)return
+  if(layer&&phonePart(o)!==layer&&!(layer==='body'&&o.name==='Display'))return
   meshes.push(o)
   count+=o.geometry.attributes.position.count
-  total+=o.geometry.index.count
+  total+=layer&&o.name==='Display'?displayShape(model).indices.length:o.geometry.index.count
  })
  const vertices=new Float32Array(count*7),indices=new Uint32Array(total)
  const body=meshes.find(o=>o.name.startsWith(basePhone?'qgFOQlZ':'tOqBb'))
- const colors=Object.fromEntries(model.names.map(name=>{
+ const colors=body?Object.fromEntries(model.names.map(name=>{
   if(basePhone)return [name,[16,8,0].map(shift=>((backs[name]>>shift)&255)/255)]
   const rgb=model.changed.get(body)[name].color.toArray()
   return [name,rgb.map(v=>Math.pow(v,.56))]
- }))
- const diffuser=meshes.find(o=>o.material.name.startsWith(basePhone?'fYsaJyI':'LcWrUUj')).material.map.image
- const ctx=makeCanvas(diffuser.width,diffuser.height).getContext('2d')
- ctx.drawImage(diffuser,0,0)
- const flash=ctx.getImageData(0,0,diffuser.width,diffuser.height)
+ })):{}
+ let flash
+ if(body){
+  const diffuser=meshes.find(o=>o.material.name.startsWith(basePhone?'fYsaJyI':'LcWrUUj')).material.map.image
+  const ctx=makeCanvas(diffuser.width,diffuser.height).getContext('2d')
+  ctx.drawImage(diffuser,0,0)
+  flash=ctx.getImageData(0,0,diffuser.width,diffuser.height)
+ }
  let base=0,t=0
  for(const o of meshes){
   const {attributes:{position:p,normal:n},index}=o.geometry
@@ -101,10 +155,13 @@ export async function softwareMesh(device){
    vertices[j]=p.getX(i)*1000;vertices[j+1]=-p.getY(i)*1000;vertices[j+2]=-p.getZ(i)*1000
    vertices[j+3]=n.getX(i);vertices[j+4]=-n.getY(i);vertices[j+5]=-n.getZ(i);vertices[j+6]=finish
   }
-  for(let i=0;i<index.count;i++)indices[t++]=base+index.getX(i)
+  const triangles=layer&&o.name==='Display'?displayShape(model).indices:index.array
+  for(let i=0;i<triangles.length;i++)indices[t++]=base+triangles[i]
   base+=p.count
  }
- return model.packed={vertices,indices,colors,flash,basePhone}
+ const packed={vertices,indices,colors,flash,basePhone}
+ if(!layer)model.packed=packed
+ return packed
 }
 // The same front glass spans the OLED, the black border and the camera island.
 // In view space the softbox stays put as the user turns the phone.
@@ -192,7 +249,7 @@ async function create(){
  function prepare(model,device){
   const basePhone=device===standard
   model.scene.position.z=basePhone?.003975:.004375
-  const [screenW,screenH]=basePhone?[.06648,.14491]:[.0665,.14468]
+  const [screenW,screenH]=displaySize(basePhone).map(n=>n/1000)
   const display=model.scene.getObjectByName('Display')
   const position=display.geometry.attributes.position
   const uv=new Float32Array(position.count*2)
@@ -207,9 +264,10 @@ async function create(){
   // Keep Apple's glass and clearcoat. Replace only the emissive wallpaper.
   display.material.emissiveMap=map
   const reflection={value:0}
-  const points=[]
+  const points=[],parts={body:[],island:[],screen:[]}
   model.scene.traverse(o=>{
    if(!o.isMesh)return
+   parts[phonePart(o)].push(o)
    const p=o.geometry.attributes.position
    for(let i=0;i<p.count;i++)points.push(new Vector3().fromBufferAttribute(p,i))
    // The screen, bezel and island share a plane in USD. Bias depth only.
@@ -224,7 +282,7 @@ async function create(){
     coverGlass(o.material,reflection)
    }
   })
-  let last
+  let last,screen,opening
   return (input,width,settings)=>{
    if(context.isContextLost())throw Error('3D context lost')
    const {rotation,pos,bright,glass}=settings
@@ -248,7 +306,29 @@ async function create(){
    if(canvas.width!==frame.width||canvas.height!==frame.height)renderer.setSize(frame.width,frame.height,false)
    if(settings.view)camera.setViewOffset(frame.full,frame.full,frame.left,frame.top,frame.width,frame.height)
    else if(camera.view?.enabled)camera.clearViewOffset()
-   renderer.render(scene,camera)
+   if(settings.layer){
+    if(!screen){
+     const geometry=display.geometry.clone()
+     geometry.setIndex(displayShape(model).indices)
+     screen=new Mesh(geometry,display.material)
+     // Reserve the display in the depth buffer before drawing the chassis.
+     // MSAA then resolves the inner rim against transparent samples.
+     opening=new Mesh(geometry,new MeshBasicMaterial({colorWrite:false,polygonOffset:true,polygonOffsetUnits:-4}))
+     opening.renderOrder=-1
+     screen.position.z=opening.position.z=model.scene.position.z
+    }
+    const surface=settings.layer==='body'?opening:settings.layer==='screen'?screen:null
+    const hidden=[display]
+    if(settings.layer!=='body')hidden.push(...parts.body)
+    if(settings.layer!=='island')hidden.push(...parts.island)
+    for(const mesh of hidden)mesh.visible=false
+    if(surface)pivot.add(surface)
+    try{renderer.render(scene,camera)}
+    finally{
+     for(const mesh of hidden)mesh.visible=true
+     if(surface)pivot.remove(surface)
+    }
+   }else renderer.render(scene,camera)
    let x=0,y=0,w=frame.width,h=frame.height
    if(!settings.view&&(!width||settings.cover)){
     const v=new Vector3()
