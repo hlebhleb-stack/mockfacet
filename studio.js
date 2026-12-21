@@ -27,9 +27,10 @@ export function load(url){
  if(imgs.size>6)imgs.delete(imgs.keys().next().value)
  return image
 }
-export function texture(input,pos){
+export function texture(input,pos,highRes=false){
  const w=input.width,h=input.height,r=1206/2622,sw=Math.min(w,h*r),sh=sw/r,p=pos/100
- const c=canvas(1206,2622),g=ctx(c)
+ const height=highRes?Math.max(1,Math.min(4096,Math.round(sh))):2622
+ const c=canvas(Math.max(1,Math.round(height*r)),height),g=ctx(c)
  g.fillStyle='white';g.fillRect(0,0,c.width,c.height)
  g.imageSmoothingQuality='high';g.drawImage(input,(w-sw)*p,(h-sh)*p,sw,sh,0,0,c.width,c.height)
  return c

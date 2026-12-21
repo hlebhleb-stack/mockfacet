@@ -38,9 +38,14 @@ async function paint(params){
   }finally{frame.close?.()}
  }
  if(!sc.photo&&!worker){
+  if(settings.figma){
+   settings={...settings,region:await handset.layerRegion(settings)}
+   if(!settings.region)return {empty:true}
+  }
   const result=await renderHandset(input,width,settings,output)
   if(result){
    result.gpu=true
+   result.region=settings.region
    if(settings.layer==='screen')result.layout=await handset.screenLayout(settings)
    return result
   }
@@ -71,12 +76,12 @@ async function paint(params){
  }
  // Keep the same texture identity as the worker for offline software rendering.
  const cached=settings.cacheFinish&&stillTextures.get(input)
- const tex=cached&&cached.pos===settings.pos?cached.tex:texture(input,settings.pos)
+ const tex=cached&&cached.pos===settings.pos?cached.tex:texture(input,settings.pos,settings.figma&&settings.layer==='screen')
  if(settings.cacheFinish&&cached?.tex!==tex)stillTextures.set(input,{pos:settings.pos,tex})
  const c=await render(sc,width,tex,settings,ratio)
  if(!output)return c
  return {png:await new Promise(resolve=>c.toBlob(resolve,'image/png')),width:c.width,height:c.height,
-  layout:settings.layer==='screen'?await handset.screenLayout(settings):undefined}
+  region:settings.region,layout:settings.layer==='screen'?await handset.screenLayout(settings):undefined}
 }
 function discard(key){
  const frame=cache.get(key)

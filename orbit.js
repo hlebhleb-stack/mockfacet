@@ -203,7 +203,7 @@ export async function orbit(mesh,tex,width,settings,canvas){
  // Large software previews already target display pixels. Reserve the 4×
  // sample cost for exports and small covers, including transparent video.
  const aa=size>650&&(exporting||size<1360)?2:1
- const frame=viewport(size,settings.view),n=frame.full*aa
+ const frame=settings.region??viewport(size,settings.view),n=frame.full*aa
  const slot=settings.view?'detail':'base'
  const key=[settings.device,width,settings.cover,settings.rotation,settings.bright,settings.glass,settings.pos,settings.lightAngle,
   frame.width,frame.height,frame.left,frame.top,frame.full].join('/')
@@ -226,7 +226,7 @@ export async function orbit(mesh,tex,width,settings,canvas){
  }
  const result=canvas(w,h),g=result.getContext('2d')
  // Supersample in horizontal strips to cap depth-buffer and canvas memory.
- const rows=Math.min(512,h),strip=canvas(w*aa,rows*aa),ctx=strip.getContext('2d')
+ const rows=Math.min(settings.region?192:512,h),strip=canvas(w*aa,rows*aa),ctx=strip.getContext('2d')
  const tile=ctx.createImageData(strip.width,strip.height),depth=hit?null:new Float32Array(strip.width*strip.height)
  const samples=w*h*aa*aa
  const materials=hit?.materials??(settings.cacheFinish&&samples<=6000000?new Uint8ClampedArray(samples*4):null)

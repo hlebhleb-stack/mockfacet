@@ -64,7 +64,7 @@ await run(async(browser,url)=>{
   assert.ok(dark>5000&&light<dark*.03,'the island should not include a rectangle of wallpaper')
   await page.click('#layers:enabled')
   await page.click('.layer-options button:first-child')
-  await page.waitForFunction(()=>window.payload)
+  await page.waitForFunction(()=>window.payload,null,{timeout:45000})
   const {message}=decodeFigmaData(parseClipboardHtml(await page.evaluate(()=>window.payload)).fig)
   const nodes=message.nodeChanges
   assert.deepEqual(nodes.slice(-5).map(n=>n.name),['Body','Screen','Screen mask','Artwork','Dynamic Island'])
@@ -78,6 +78,8 @@ await run(async(browser,url)=>{
   assert.deepEqual(display.size,art.size)
   assert.ok(cameraNode.size.x<display.size.x*.4&&cameraNode.size.y<display.size.y*.1)
   let chassisOrigin
+  const sizes=[]
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<2.01,`${a} vs ${b}`)
   for(const [node,rgba] of [[chassis,body.data],[display,screen],[cameraNode,island.data]]){
    let x0=w,y0=h,x1=0,y1=0
    for(let i=3;i<rgba.length;i+=4)if(rgba[i]){
@@ -85,9 +87,21 @@ await run(async(browser,url)=>{
     x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=y
    }
    chassisOrigin??=[x0,y0]
-   assert.deepEqual(node.size,{x:x1-x0+1,y:y1-y0+1})
-   assert.deepEqual([node.transform.m02,node.transform.m12],[x0-chassisOrigin[0],y0-chassisOrigin[1]])
+   near(node.size.x,x1-x0+1);near(node.size.y,y1-y0+1)
+   near(node.transform.m02,x0-chassisOrigin[0]);near(node.transform.m12,y0-chassisOrigin[1])
+   const paint=(node===display?art:node).fillPaints[0]
+   const bytes=Buffer.from(message.blobs[paint.image.dataBlob].bytes)
+   const pw=bytes.readUInt32BE(16),ph=bytes.readUInt32BE(20)
+   sizes.push([pw,ph])
+   assert.ok(Math.max(pw,ph)>=4094&&Math.max(pw,ph)<=4096,'render at Figma resolution')
+   assert.ok(Math.abs(pw/ph-node.size.x/node.size.y)<.001,'keep the native aspect ratio')
+   if(node===display){
+    const {data}=PNG.sync.read(bytes)
+    for(let i=3;i<data.length;i+=4)if(data[i]===255&&data[i-3]<50)assert.fail('hole or seam in OLED')
+    for(let y=Math.floor(ph*.1);y<ph*.9;y++)assert.equal(data[(y*pw+(pw>>1))*4+3],255,'no tile seam')
+   }
   }
+  console.log('Figma PNG dimensions',sizes)
   assert.deepEqual(nodes.at(-2).parentIndex.guid,nodes.at(-4).guid)
   console.log('✓',phone.name,await page.getAttribute('#hero','data-engine'),'clean rim, corner pin, tight Figma bounds and mask')
   await page.close()

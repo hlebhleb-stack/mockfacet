@@ -13,6 +13,10 @@ self.onmessage=async({data})=>{
   let sc=library.get(id)
   let canvas
   if(!sc.photo){
+   if(settings.figma){
+    settings.region=await handset.layerRegion(settings)
+    if(!settings.region)return self.postMessage({result:{empty:true}})
+   }
    canvas=await handset.renderHandset(input,width,settings,false)
    if(!canvas){
     if(settings.layer)sc={...sc,mesh:await handset.softwareMesh(sc.device,settings.layer)}
@@ -24,10 +28,12 @@ self.onmessage=async({data})=>{
    tex=texture(input,settings.pos)
    lastPos=settings.pos
   }
-  canvas??=await render(sc,width,tex,settings,ratio)
+  const hd=!gpu&&settings.figma&&settings.layer==='screen'
+  canvas??=await render(sc,width,hd?texture(input,settings.pos,true):tex,settings,ratio)
   if(output){
    const layout=settings.layer==='screen'?await handset.screenLayout(settings):undefined
-   self.postMessage({result:{png:await canvas.convertToBlob({type:'image/png'}),width:canvas.width,height:canvas.height,layout}})
+   self.postMessage({result:{png:await canvas.convertToBlob({type:'image/png'}),width:canvas.width,height:canvas.height,layout,region:settings.region}})
+   if(settings.region)canvas.width=canvas.height=0
   }else{
    const result=canvas.transferToImageBitmap()
    self.postMessage({result,gpu},[result])

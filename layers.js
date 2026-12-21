@@ -2,6 +2,7 @@ import {encodeFigmaData,composeClipboardHtml} from '@figit/fig-kiwi'
 import {zipSync,strToU8} from 'fflate'
 import {paintBackdrop} from './backdrop'
 import {requestFrame} from './renderer'
+import {viewport} from './viewport.mjs'
 
 const png=canvas=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG encoding failed'))))
 const bytes=async blob=>new Uint8Array(await blob.arrayBuffer())
@@ -19,43 +20,51 @@ function bounds({data,width,height}){
 }
 
 // Three independent render passes, sharing one frozen input and camera.
-async function renderLayers({sc,source,options,background,time},trim=false){
- const render=layer=>requestFrame('export',sc,source,0,{...options,layer})
+async function renderLayers({sc,source,options,background,time},figma=false){
+ const render=layer=>requestFrame('export',sc,source,0,{...options,layer,figma})
  const screen=await render('screen')
- const {width,height,layout:{corners}}=screen
+ if(screen.empty)throw Error('hidden')
+ const {width,height}=viewport(2880,options.view)
+ const {corners}=screen.layout
  const [a,b,c]=corners
  if((b[0]-a[0])*(c[1]-a[1])<=(b[1]-a[1])*(c[0]-a[0]))throw Error('hidden')
  const canvas=document.createElement('canvas')
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  const full={x:0,y:0,width,height}
  const layers=[]
- async function add(name,blob){
+ async function add(name,{png:blob,empty,region}){
+  if(empty)return
   let box=full
-  if(trim||name==='Screen'){
+  if(figma||name==='Screen'){
    const image=await createImageBitmap(blob)
-   canvas.width=width;canvas.height=height
+   canvas.width=image.width;canvas.height=image.height
    ctx.drawImage(image,0,0)
    image.close()
-   const pixels=ctx.getImageData(0,0,width,height)
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height)
    const area=bounds(pixels)
    if(!area&&name==='Screen')throw Error('hidden')
-   if(trim){
+   if(figma){
     if(!area)return
-    box=area
-    canvas.width=box.width;canvas.height=box.height
-    ctx.putImageData(pixels,-box.x,-box.y)
-    blob=await png(canvas)
+    const {x,y,density}=region
+    box={x:x+area.x/density,y:y+area.y/density,width:area.width/density,height:area.height/density}
+    if(canvas.width!==area.width||canvas.height!==area.height){
+     canvas.width=area.width;canvas.height=area.height
+     ctx.putImageData(pixels,-area.x,-area.y)
+     blob=await png(canvas)
+    }
    }
+   canvas.width=canvas.height=0
   }
   layers.push({name,bytes:await bytes(blob),...box})
  }
  try{
-  await add('Screen',screen.png)
-  await add('Body',(await render('body')).png)
+  await add('Screen',screen)
+  await add('Body',await render('body'))
   layers.reverse()
-  await add('Dynamic Island',(await render('island')).png)
+  await add('Dynamic Island',await render('island'))
   if(background!=='transparent'){
-   canvas.width=width;canvas.height=height
+   const scale=figma?4096/Math.max(width,height):1
+   canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale)
    paintBackdrop(ctx,time,background)
    layers.unshift({name:'Background',bytes:await bytes(await png(canvas)),...full})
   }

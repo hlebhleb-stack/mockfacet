@@ -3,7 +3,7 @@ import {viewport} from './viewport.mjs'
 import {project} from './orbit'
 import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
 import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
- Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial} from 'three'
+ Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial,Euler,Quaternion} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {texture} from './studio'
@@ -108,6 +108,37 @@ function phonePart(o){
  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
  const {min,max}=o.geometry.boundingBox
  return min.x>-.011&&max.x<.011&&min.y>.063&&max.y<.071&&max.z>-.002?'island':'body'
+}
+// Fit the camera to the visible geometry *before* rasterizing. Keep the
+// original stage coordinates separately so Figma can place each image fill
+// at its own pixel density, even when the phone is tiny on a wide stage.
+export async function layerRegion(settings){
+ const {device,view,layer,rotation}=settings
+ const model=await modelData(device)
+ const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
+ const turn=new Quaternion().setFromEuler(new Euler(pitch,yaw,-roll,'ZXY'))
+ const pivot=device===standard?.003975:.004375
+ const frame=viewport(2880,view),v=new Vector3()
+ let x=frame.width,y=frame.height,right=0,bottom=0
+ model.scene.traverse(o=>{
+  if(!o.isMesh||phonePart(o)!==layer)return
+  const p=o.geometry.attributes.position
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i)
+   v.z+=pivot
+   v.applyQuaternion(turn)
+   const k=frame.full/.176*.47/(.47-v.z)
+   const u=frame.full/2-frame.left+v.x*k,t=frame.full/2-frame.top-v.y*k
+   x=Math.min(x,u);right=Math.max(right,u)
+   y=Math.min(y,t);bottom=Math.max(bottom,t)
+  }
+ })
+ x=Math.max(0,x);y=Math.max(0,y)
+ const w=Math.min(frame.width,right)-x,h=Math.min(frame.height,bottom)-y
+ if(w<=0||h<=0)return null
+ const density=4096/Math.max(w,h)
+ return {x,y,density,width:Math.min(4096,Math.ceil(w*density)),height:Math.min(4096,Math.ceil(h*density)),
+  full:frame.full*density,left:(frame.left+x)*density,top:(frame.top+y)*density}
 }
 // Use the exact same GLB on machines without WebGL2. Only the shading is simpler.
 export async function softwareMesh(device,layer){
@@ -292,7 +323,7 @@ async function create(){
    studioTurn.value[0]=Math.cos(turn)
    studioTurn.value[1]=Math.sin(turn)
    for(const [mesh,options] of model.changed)mesh.material=options[settings.finish]??options[model.names[0]]
-   if((!threaded&&(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement))||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass){
+   if(!settings.region&&((!threaded&&(input instanceof HTMLVideoElement||input instanceof HTMLCanvasElement))||!last||last.input!==input||last.pos!==pos||last.bright!==bright||last.glass!==glass)){
     const g=map.image.getContext('2d')
     g.drawImage(texture(input,pos),0,0)
     display.material.emissiveIntensity=(bright*.00955)**2.2
@@ -302,9 +333,12 @@ async function create(){
    const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
    pivot.rotation.set(pitch,yaw,-roll,'ZXY')
    const n=width||2880
-   const frame=viewport(n,settings.view)
-   if(canvas.width!==frame.width||canvas.height!==frame.height)renderer.setSize(frame.width,frame.height,false)
-   if(settings.view)camera.setViewOffset(frame.full,frame.full,frame.left,frame.top,frame.width,frame.height)
+   const frame=settings.region??viewport(n,settings.view)
+   // Bound the multisampled depth and color buffers on mobile GPUs.
+   const tileW=settings.region?Math.min(frame.width,2048):frame.width
+   const tileH=settings.region?Math.min(frame.height,2048):frame.height
+   if(canvas.width!==tileW||canvas.height!==tileH)renderer.setSize(tileW,tileH,false)
+   if(settings.view)camera.setViewOffset(frame.full,frame.full,frame.left,frame.top,tileW,tileH)
    else if(camera.view?.enabled)camera.clearViewOffset()
    if(settings.layer){
     if(!screen){
@@ -323,8 +357,34 @@ async function create(){
     if(settings.layer!=='island')hidden.push(...parts.island)
     for(const mesh of hidden)mesh.visible=false
     if(surface)pivot.add(surface)
-    try{renderer.render(scene,camera)}
+    let highRes
+    try{
+     if(!settings.region)renderer.render(scene,camera)
+     else{
+      if(surface===screen){
+       highRes=new CanvasTexture(texture(input,pos,true))
+       highRes.colorSpace=map.colorSpace
+       highRes.anisotropy=map.anisotropy
+       display.material.emissiveMap=highRes
+       display.material.emissiveIntensity=(bright*.00955)**2.2
+      }
+      reflection.value=glass/100
+      const result=makeCanvas(frame.width,frame.height),ctx=result.getContext('2d')
+      for(let y=0;y<frame.height;y+=tileH)for(let x=0;x<frame.width;x+=tileW){
+       camera.setViewOffset(frame.full,frame.full,frame.left+x,frame.top+y,tileW,tileH)
+       renderer.render(scene,camera)
+       ctx.drawImage(canvas,x,y)
+      }
+      return result
+     }
+    }
     finally{
+     if(highRes){
+      display.material.emissiveMap=map
+      highRes.dispose()
+      highRes.image.width=highRes.image.height=0
+     }
+     if(settings.region)last=null
      for(const mesh of hidden)mesh.visible=true
      if(surface)pivot.remove(surface)
     }
