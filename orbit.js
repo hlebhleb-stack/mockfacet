@@ -193,8 +193,9 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
       const grain=noise*(10+15*tint[1])
       const r=basePhone?(px-22.07)**2+(Math.abs(py+52.39)-8.87)**2:Math.min((px-21.54)**2+(Math.abs(py+51)-9.615)**2,(px-3.43)**2+(py+51)**2)
       const shadow=(basePhone?kind===4&&pz<10:kind===2&&pz<11.6)&&r<205?.64+.36*Math.min(1,Math.max(0,(r-68)/95)):1
-      const falloff=!basePhone&&pz>4?1-.36*Math.min(1,Math.max(0,(sx+.53*sy+.25)*2.25)):1
-      const diffuse=(glassBack?value*(1.09-sy*.07):value*(1-sy*.24))*falloff
+      const falloff=!basePhone&&pz>4?1-.20*Math.min(1,Math.max(0,(sx+.53*sy+.25)*2.25)):1
+      const diffuse=basePhone?value*(glassBack?1.09-sy*.07:1-sy*.24)
+       :(value+Math.max(0,200-value)*.30)*(1-sy*.24)*falloff
       const glint=(light+Math.max(0,value-191)*.44)*(glassBack?.38:1)*falloff
       if(materials){
        // Before antialiasing, alpha is either 0 or 255. Use 1…254 for
