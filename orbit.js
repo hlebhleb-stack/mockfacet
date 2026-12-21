@@ -159,7 +159,19 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
      const dx=(col+p.x0)/p.size-.5,dy=(row+p.y0)/p.size-.5
      const sx=cs*dx+sn*dy,sy=-sn*dx+cs*dy
      const value=finish(kind,nx,ny,nz,sx*.38,sy*.38)
-     if(kind===2||kind===3||kind===4||kind===6||kind===7){
+     if(kind===13){
+      // Pro glass at the earpiece, using the same falloff in display space.
+      const y=-(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q
+      let shade=value
+      if(y>72.34){
+       const x=Math.abs((A*vertices[a]+B*vertices[b]+C*vertices[c])/q)
+       const t=Math.min(1,Math.max(0,(x-12.1)/2.3))
+       const lip=73.38+.40*t*t*(3-2*t)
+       const weight=Math.min(1,Math.max(0,(26-x)/7))
+       shade+=60*weight*Math.exp(-4.6*Math.abs(y-lip+.05))
+      }
+      data[i]=data[i+1]=data[i+2]=shade
+     }else if(kind===2||kind===3||kind===4||kind===6||kind===7){
       const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz||1)
       const key=lobe((-.58*nx-.67*ny-.46*nz)*inv)
       const strip=lobe((-.12*nx-.22*ny-.97*nz)*inv)**2
@@ -167,6 +179,12 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
       const px=(A*vertices[a]+B*vertices[b]+C*vertices[c])/q
       const py=(A*vertices[a+1]+B*vertices[b+1]+C*vertices[c+1])/q
       const pz=(A*vertices[a+2]+B*vertices[b+2]+C*vertices[c+2])/q
+      // Same recessed receiver as in the Pro aluminium shader. The rear
+      // housing projects into this strip too, so restrict it by depth.
+      if(!basePhone&&kind===2&&Math.abs(px)<14.4&&py< -73.3&&py> -74.18&&pz>.2&&pz<2.2){
+       data[i]=data[i+1]=data[i+2]=6
+       continue
+      }
       let hash=Math.imul(Math.floor(px*22),73856093)^Math.imul(Math.floor(py*22),19349663)^Math.imul(Math.floor(pz*22),83492791)
       hash=Math.imul(hash^(hash>>>16),0x45d9f3b)
       // The iPhone 17 back is matte glass, with less grain than the metal rails.
@@ -175,8 +193,9 @@ function raster(tile,depth,p,mesh,tex,settings,offset,materials){
       const grain=noise*(10+15*tint[1])
       const r=basePhone?(px-22.07)**2+(Math.abs(py+52.39)-8.87)**2:Math.min((px-21.54)**2+(Math.abs(py+51)-9.615)**2,(px-3.43)**2+(py+51)**2)
       const shadow=(basePhone?kind===4&&pz<10:kind===2&&pz<11.6)&&r<205?.64+.36*Math.min(1,Math.max(0,(r-68)/95)):1
-      const diffuse=glassBack?value*(1.09-sy*.07):value*(1-sy*.24)
-      const glint=(light+Math.max(0,value-191)*.44)*(glassBack?.38:1)
+      const falloff=!basePhone&&pz>4?1-.36*Math.min(1,Math.max(0,(sx+.53*sy+.25)*2.25)):1
+      const diffuse=(glassBack?value*(1.09-sy*.07):value*(1-sy*.24))*falloff
+      const glint=(light+Math.max(0,value-191)*.44)*(glassBack?.38:1)*falloff
       if(materials){
        // Before antialiasing, alpha is either 0 or 255. Use 1…254 for
        // grain and the RGB bytes for two 12-bit lighting coefficients.

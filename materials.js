@@ -29,8 +29,9 @@ float contact(vec3 p){
 }
 `
 
-function satin(mat,body){
- mat.customProgramCacheKey=()=>body?'aluminium':'satin'
+function satin(mat,body,pro=false){
+ const backPanel=mat.name.startsWith('WElbLmM')
+ mat.customProgramCacheKey=()=>body?'aluminium':backPanel?'back-panel':pro?'pro-satin':'satin'
  mat.onBeforeCompile=shader=>{
   lightFrame(shader)
   shader.vertexShader='varying vec3 localMM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -69,7 +70,31 @@ function satin(mat,body){
     float bevel = exp(-24.*pow(abs(panel.x-.32),2.))*smoothstep(.62,.95,panel.z);
     float highlights = key*(.055+.54*upper) + .48*rim + .082*strip + .064*bevel + .17*top;
     outgoingLight += highlights * mix(vec3(1.),tint,.74) * falloff;
-    ${body?'outgoingLight *= contact(localMM);':''}
+    ${pro?`
+    // Let the key fall away across the back and below the camera plateau.
+    float fill = smoothstep(-.044,.034,world.x-.53*world.y);
+    float back = smoothstep(4.,8.,-localMM.z);
+    outgoingLight *= mix(1.,1.-.72*fill,back);
+    ${backPanel?'outgoingLight += tint*(.016+.009*upper);':''}
+    ${body?`
+    outgoingLight *= contact(localMM);
+    // Keep the speaker opening dark behind the polished frame.
+    float cavity = (1.-smoothstep(13.45,14.4,abs(localMM.x)))
+     * smoothstep(72.82,73.30,localMM.y)*(1.-smoothstep(73.84,74.18,localMM.y))
+     * smoothstep(.14,.46,-localMM.z)*(1.-smoothstep(2.,2.2,-localMM.z));
+    outgoingLight = mix(outgoingLight,vec3(.0012),cavity);
+    // Keep the side strip visible below the key and shade the lower rail.
+    float rail = smoothstep(32.,35.,abs(localMM.x));
+    outgoingLight += tint * rail * .031 * (1.-smoothstep(-.018,.032,world.x));
+    outgoingLight *= 1.-.52*smoothstep(73.9,75.,abs(localMM.y));
+    // The frontal strip peaks just above the opening and rolls off
+    // towards the top edge. Fade it out when the key or phone turns.
+    float crown = smoothstep(73.80,73.94,localMM.y)*(1.-smoothstep(20.,27.,abs(localMM.x)));
+    float glint = exp(-pow(abs(localMM.y-73.99)*4.5,2.));
+    float frontal = smoothstep(.058,.073,world.y)*smoothstep(.002,.004,world.z);
+    outgoingLight *= mix(1.,.24+1.65*glint,crown*frontal);
+    `:''}
+    `:''}
     #include <opaque_fragment>
    `)
    .replace('#include <dithering_fragment>',`
@@ -86,7 +111,18 @@ function satin(mat,body){
 // The unlit torch should show the Fresnel rings even when facing a dark flag.
 export function studioMaterial(mat){
  const key=mat.name.slice(0,7)
- if(metal.has(key))satin(mat,key==='vUgmkmb')
+ if(metal.has(key))satin(mat,key==='vUgmkmb',true)
+ if(key==='yPeTOPa'){
+  // The polished emblem reflects the fill through the tinted rear glass.
+  mat.onBeforeCompile=shader=>{
+   lightFrame(shader)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 ray = inStudio(reflect(-normalize(vViewPosition),normal).xy);
+    outgoingLight += vec3(.086,.060,.060)*(.5+.5*smoothstep(-1.,1.,-ray.x+ray.y));
+    #include <opaque_fragment>
+   `)
+  }
+ }
  if(key==='LcWrUUj'||key==='fYsaJyI'){
   mat.onBeforeCompile=shader=>{
    lightFrame(shader)

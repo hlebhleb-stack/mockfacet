@@ -50,6 +50,13 @@ await run(async(browser,url)=>{
   const pins=strFromU8(files['After Effects.txt'])
   const [tl,tr,bl]=Array.from(pins.matchAll(/: (-?[\d.]+), (-?[\d.]+)/g),m=>[Number(m[1]),Number(m[2])])
   assert.equal(tl[1]!==tr[1],mobile)
+  if(!mobile){
+   // The top glass dips down in front of the recessed earpiece.
+   const row=Math.round(tl[1]-(bl[1]-tl[1])*1.22/144.68)
+   const receiver=(row*w+Math.round((tl[0]+tr[0])/2))*4
+   assert.equal(body.data[receiver+3],255)
+   assert.ok(body.data[receiver]<65,'the earpiece must not reflect like the exposed silver rail')
+  }
   const [x,y]=tl.map((v,k)=>Math.round(v+.5*(tr[k]-v)+.038*(bl[k]-v)))
   const camera=(y*w+x)*4
   assert.equal(screen[camera+3],255,'the display underneath the island must be continuous')

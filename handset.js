@@ -229,7 +229,7 @@ export async function softwareMesh(device,layer){
    ttTjyns:3,lBQHEyA:3,qctyujh:3,KChxKES:4,NWVRqxS:6,botRksr:4,
    oKEipcl:4,EbFQbFE:7,TeFnKcO:7,XccLaGn:8,jRmiBEo:12,HktMNKN:9,fYsaJyI:9
   })[key]??0:key==='xTzzeAL'?10:key==='vHOOXzH'?11:o.name==='Display'?1:o.name.startsWith('nWyRniY')?7:({
-   vUgmkmb:2,NTEUvFZ:2,vmHtEpz:3,crYYDRb:3,ZKYcumT:4,Dodbyqh:4,
+   bjwbzXN:13,vUgmkmb:2,NTEUvFZ:2,vmHtEpz:3,crYYDRb:3,ZKYcumT:4,Dodbyqh:4,
    IxiedJE:6,WElbLmM:6,obqsXOw:8,nUqwlgV:5,EHAmTpu:12,fREYAZa:9,VHayjpc:9,
    LcWrUUj:9,JledLPX:5,rWTUuVc:5,hGSiEIN:3,mEyfsug:3
   })[key]??0
@@ -248,12 +248,15 @@ export async function softwareMesh(device,layer){
 }
 // The same front glass spans the OLED, the black border and the camera island.
 // In view space the softbox stays put as the user turns the phone.
-function coverGlass(material,reflection){
+function coverGlass(material,reflection,proMask){
  material.toneMapped=false
- material.customProgramCacheKey=()=>'front-glass'
+ material.customProgramCacheKey=()=>proMask?'pro-mask':'front-glass'
  material.onBeforeCompile=shader=>{
   lightFrame(shader)
   shader.uniforms.reflection=reflection
+  if(proMask)shader.vertexShader='varying vec3 maskMM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nmaskMM=position*1000.;')
+  if(proMask)shader.fragmentShader='varying vec3 maskMM;\n'+shader.fragmentShader
   shader.fragmentShader='uniform float reflection;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye = normalize(vViewPosition);
    vec3 ray = reflect(-eye, normal);
@@ -278,6 +281,14 @@ function coverGlass(material,reflection){
    float boost = smoothstep(.30,1.,reflection);
    glass += vec3(.94,.97,1.) * boost * (1.-.7*fresnel) * (.009+.105*key+.046*edge);
    float transmission = 1.-.32*(1.-viewCos)-.44*fresnel;
+   ${proMask?`
+   glass *= .018 + .982 * max(boost, smoothstep(.08,.72,1.-viewCos));
+   // Apple product viewer, dynamic_island_startframe, ~21 px/mm.
+   // The glass peaks at 66 sRGB and halves about 0.15 mm below the lip.
+   float lip = 73.38+.40*smoothstep(12.1,14.4,abs(maskMM.x));
+   float bevel = exp(-10.*abs(maskMM.y-lip+.05));
+   glass += vec3(.06)*bevel*(1.-smoothstep(19.,26.,abs(maskMM.x)));
+   `:''}
    outgoingLight = totalEmissiveRadiance*transmission + glass;
    #include <opaque_fragment>
   `)
@@ -317,11 +328,57 @@ async function create(){
   light.lookAt(0,0,0)
   light.rotateZ(roll)
   rig.add(light)
+  return light
  }
  strip(-.135,.085,.025,.042,.205,3.1,0xfffcf8,-.25)
  strip(.125,-.068,.036,.027,.154,4.2,0xeaf3ff,.5)
  strip(-.04,.135,-.065,.16,.045,2.7,0xf6faff,.3)
  strip(-.068,.066,.19,.19,.24,1.05,0xffffff,-.24)
+ // iPhone18Pro_ROW_L_avif, front and Plum+PT_backLeft. The product
+ // viewer lights an environment with emissive cards. Use the same card
+ // centers and spans, scaled to metres and exposed for our area lights.
+ const original=rig.children.slice()
+ const front=[
+  strip(-.0254,.02,.0544,.042,.1719,1,0xffffff,0),
+  strip(.0254,.02,.0544,.0437,.1568,1,0xffffff,0),
+  strip(0,.082,.0086,.1531,.0419,1,0xffffff,0),
+  strip(0,-.082,.0086,.2539,.05,1,0xffffff,0)
+ ]
+ const rear=[
+  strip(-.0511,.0286,.0557,.2117,.285,1,0xffffff,0),
+  strip(-.0308,.0766,-.0357,.0783,.0679,1,0xffe7e7,0),
+  strip(.0839,0,.1244,.1094,.0985,1,0xffffff,0),
+  strip(-.0114,-.0685,-.0398,.0723,.1454,1,0xffcbcb,0),
+  strip(.0544,0,.0254,.05,.30,1,0xffffff,0),
+  strip(.0042,.0654,.0458,.0875,.0299,1,0xffffff,0),
+  strip(.0274,-.0664,.0353,.1102,.0193,1,0xffe0e0,0),
+  strip(-.1879,.0177,-.0661,.60,.20,1,0xffffff,0)
+ ]
+ // Reuse the four matching panels through the turn. Keep a constant light
+ // count so dragging the phone never triggers a shader recompile.
+ rig.remove(...front)
+ const pairs=[0,2,5,6].map((id,i)=>({light:rear[id],from:front[i],to:rear[id].clone()}))
+ function setStudio(basePhone,finish,facing){
+  for(const light of original)light.visible=basePhone
+  for(const light of rear)light.visible=!basePhone
+  scene.environmentIntensity=basePhone?.32:.145
+  if(basePhone)return
+  const b=Math.min(1,Math.max(0,.5-.78*facing)),back=b*b*(3-2*b)
+  const plum=finish==='Burgundy'
+  const facePower=plum?[15,20,60,15]:[10,15,5,1]
+  const backPower=plum?[7,76,5,3,1.5,250,20,3]:[2,12,5,1,1,100,10,1]
+  const overhead=1-.97*Math.max(0,(-facing-.75)*4)
+  for(let i=0;i<rear.length;i++)rear[i].intensity=backPower[i]*back*(i===5?.011*overhead:.031)
+  for(let i=0;i<pairs.length;i++){
+   const {light,from,to}=pairs[i]
+   light.position.lerpVectors(from.position,to.position,back)
+   light.quaternion.slerpQuaternions(from.quaternion,to.quaternion,back)
+   light.color.lerpColors(from.color,to.color,back)
+   light.width=from.width+(to.width-from.width)*back
+   light.height=from.height+(to.height-from.height)*back
+   light.intensity+=facePower[i]*(1-back)*.033
+  }
+ }
  scene.environmentRotation.set(.21,1.08,-.14)
  camera.position.z=.47
  const pivot=new Group()
@@ -362,7 +419,7 @@ async function create(){
     o.material.polygonOffsetUnits=-4*layer
    }
    if(layer||key==='bjwbzXN'){
-    coverGlass(o.material,reflection)
+    coverGlass(o.material,reflection,!basePhone&&o!==display)
    }
   })
   let last,screen,opening
@@ -383,6 +440,7 @@ async function create(){
     map.needsUpdate=true;last={input,pos,bright,glass}
    }
    const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
+   setStudio(basePhone,settings.finish,Math.cos(yaw)*Math.cos(pitch))
    pivot.rotation.set(pitch,yaw,-roll,'ZXY')
    const n=width||2880
    const frame=settings.region??viewport(n,settings.view)
