@@ -95,6 +95,18 @@ await run(async(browser,url)=>{
    sizes.push([pw,ph])
    assert.ok(Math.max(pw,ph)>=4094&&Math.max(pw,ph)<=4096,'render at Figma resolution')
    assert.ok(Math.abs(pw/ph-node.size.x/node.size.y)<.001,'keep the native aspect ratio')
+   if(node===cameraNode&&!mobile){
+    const {data}=PNG.sync.read(bytes)
+    const edge=y=>{
+     let x=0
+     while(x<pw&&data[(y*pw+x)*4+3]<128)x++
+     return x
+    }
+    const mid=ph>>1
+    // The old straight chord changed slope abruptly about 120px from center.
+    for(let y=mid-300;y<=mid+300;y+=4)
+     assert.ok(Math.abs(edge(y-24)+edge(y+24)-2*edge(y))<=3,'smooth island curvature')
+   }
    if(node===display){
     const {data}=PNG.sync.read(bytes)
     for(let i=3;i<data.length;i+=4)if(data[i]===255&&data[i-3]<50)assert.fail('hole or seam in OLED')

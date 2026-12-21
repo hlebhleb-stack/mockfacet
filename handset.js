@@ -3,7 +3,7 @@ import {viewport} from './viewport.mjs'
 import {project} from './orbit'
 import {RectAreaLightUniformsLib} from "three/examples/jsm/lights/RectAreaLightUniformsLib.js"
 import {Scene,RectAreaLight,DataTexture,RGBAFormat,PerspectiveCamera,WebGLRenderer,SRGBColorSpace,CanvasTexture,NeutralToneMapping,
- Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial,Euler,Quaternion} from 'three'
+ Float32BufferAttribute,EquirectangularReflectionMapping,Vector3,Group,HalfFloatType,DataUtils,Mesh,MeshBasicMaterial,Euler,Quaternion,CatmullRomCurve3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js'
 import {texture} from './studio'
@@ -54,18 +54,20 @@ function modelData(device){
  if(!models.has(device)){
   const loading=bytes(handsetSources[base?2:0])
    .then(data=>new GLTFLoader().parseAsync(data,''))
+   .then(model=>{
+    const rim=model.scene.getObjectByName(base?'NfvLuAJJotPTdeu':'oXwhgMrETYHoWMi')
+    if(rim)roundIsland(rim.geometry)
+    return model
+   })
    .then(model=>base?standardMaterials(model,finishes[standard]):loadFinishes(model))
    .catch(error=>{models.delete(device);throw error})
   models.set(device,loading)
  }
  return models.get(device)
 }
-// Shared triangle edges cancel. The display has two closed boundary loops:
-// an outer bezel (counterclockwise) and a clockwise Dynamic Island cutout.
-function displayShape(model){
- if(model.shape)return model.shape
- const {attributes:{position:p},index}=model.scene.getObjectByName('Display').geometry
- const indices=Array.from(index.array),edges=new Set()
+// Shared triangle edges cancel. Outer loops run counterclockwise, holes clockwise.
+function* boundaries({attributes:{position:p},index}){
+ const indices=index.array,edges=new Set()
  for(let i=0;i<indices.length;i++){
   const a=indices[i],b=indices[i%3===2?i-2:i+1]
   if(!edges.delete(b*p.count+a))edges.add(a*p.count+b)
@@ -76,13 +78,63 @@ function displayShape(model){
   let i=first,area=0
   do{
    const j=next.get(i)
-   if(j===undefined)throw Error('Open display boundary')
+   if(j===undefined)throw Error('Open mesh boundary')
    area+=p.getX(i)*p.getY(j)-p.getX(j)*p.getY(i)
    loop.push(i)
    next.delete(i)
    i=j
   }while(i!==first)
+  yield {loop,area}
+ }
+}
+// The GLBs approximate each rounded end with about 20 straight edges.
+// Subdivide the perimeter triangles in model space before either renderer
+// projects them. Keep the inner cutouts, lens and original shading intact.
+function roundIsland(geometry){
+ const {position}=geometry.attributes
+ const {loop}=Array.from(boundaries(geometry)).find(({area})=>area>0)
+ const curve=new CatmullRomCurve3(loop.map(i=>new Vector3().fromBufferAttribute(position,i)),true)
+ const outer=new Map(loop.map((v,i)=>[v,i]))
+ const src=geometry.index.array,indices=[],samples=[],steps=16
+ for(let i=0;i<src.length;i+=3){
+  let k=0
+  for(;k<3;k++){
+   const a=src[i+k],b=src[i+(k+1)%3],c=src[i+(k+2)%3],s=outer.get(a)
+   if(s===undefined||loop[(s+1)%loop.length]!==b)continue
+   // Preserve the straight top and bottom rails between the rounded ends.
+   if(Math.abs(position.getY(a)-position.getY(b))<1e-7)continue
+   let prev=a
+   for(let j=1;j<steps;j++){
+    const t=j/steps,next=position.count+samples.length
+    samples.push({a,b,t,point:curve.getPoint((s+t)/loop.length)})
+    indices.push(prev,next,c)
+    prev=next
+   }
+   indices.push(prev,b,c)
+   break
+  }
+  if(k===3)indices.push(src[i],src[i+1],src[i+2])
+ }
+ for(const [name,attr] of Object.entries(geometry.attributes)){
+  const values=[],n=attr.itemSize
+  for(let i=0;i<attr.count;i++)for(let j=0;j<n;j++)values.push(attr.getComponent(i,j))
+  for(const {a,b,t,point} of samples){
+   if(name==='position')values.push(point.x,point.y,point.z)
+   else for(let j=0;j<n;j++)values.push(attr.getComponent(a,j)*(1-t)+attr.getComponent(b,j)*t)
+  }
+  geometry.setAttribute(name,new Float32BufferAttribute(values,n))
+ }
+ geometry.setIndex(indices)
+ geometry.computeBoundingBox()
+ geometry.computeBoundingSphere()
+}
+function displayShape(model){
+ if(model.shape)return model.shape
+ const geometry=model.scene.getObjectByName('Display').geometry
+ const p=geometry.attributes.position,indices=Array.from(geometry.index.array)
+ for(const {loop,area} of boundaries(geometry)){
   if(area>=0)continue
+  const first=loop[0]
   // Both the OLED and the depth-only opening need a continuous surface.
   for(let k=2;k<loop.length;k++)indices.push(first,loop[k],loop[k-1])
   return model.shape={indices,z:-p.getZ(first)*1000}
