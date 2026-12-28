@@ -10,3 +10,4 @@ for (const file of files) {
  await mkdir(dirname(target), {recursive: true})
  await copyFile(file, target)
 }
+await copyFile('figma-plugin/listing/demo.webm', 'dist/figma-demo.webm')
