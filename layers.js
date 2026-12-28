@@ -1,3 +1,4 @@
+import {insert} from './figma-plugin/bridge'
 import {encodeFigmaData,composeClipboardHtml} from '@figit/fig-kiwi'
 import {zipSync,strToU8} from 'fflate'
 import {paintBackdrop} from './backdrop'
@@ -139,6 +140,7 @@ async function figmaHtml({name,width,height,layers}){
 }
 
 export async function exportLayers(target,params){
+ if(__FIGMA__&&target==='insert')return insert(await renderLayers(params,true))
  if(target==='zip'){
   downloadZip(await renderLayers(params))
   return 'Layers downloaded'

@@ -18,6 +18,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "build:figma": "node build.mjs --figma",
     "start": "node serve.mjs",
     "test": "node --test *.test.mjs",
     "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs && node tests/accounts.mjs && node tests/projects.mjs",

@@ -21,7 +21,7 @@ async function decode(url){
 export function load(url){
  let image=imgs.get(url)
  if(image)imgs.delete(url)
- else image=threaded?decode(url):new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url})
+ else image=threaded?decode(url):new Promise((resolve,reject)=>{let im=new Image();if(url.startsWith('https://mockfacet.com/'))im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=reject;im.src=url})
  imgs.set(url,image)
  image.catch(()=>{if(imgs.get(url)===image)imgs.delete(url)})
  if(imgs.size>6)imgs.delete(imgs.keys().next().value)

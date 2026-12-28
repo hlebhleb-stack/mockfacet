@@ -1,3 +1,4 @@
+import {Toolbar,insert} from './figma-plugin/bridge'
 import {initialFinishes,standard} from './devices.mjs'
 import {Glass} from './glass'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,useMemo,useSyncExternalStore} from 'react'
@@ -78,11 +79,13 @@ function Editor(){
  const [initialView,setInitialView]=useState(null)
  const [notice,setNotice]=useState(currentNotice)
  function openNotice(id){
+  if(__FIGMA__){setNotice(id);return}
   if(notice)history.replaceState(history.state,'','#'+id)
   else history.pushState({fromFooter:true},'','#'+id)
   setNotice(id)
  }
  function dismissNotice(){
+  if(__FIGMA__){setNotice(null);return}
   if(history.state?.fromFooter)history.back()
   else{
    history.replaceState(null,'',location.href.split('#')[0])
@@ -173,15 +176,15 @@ function Editor(){
   wasCatalog.current=catalog
  },[catalog])
  function returnToGrid(){
-  if(history.state?.fromGrid)history.back()
+  if(!__FIGMA__&&history.state?.fromGrid)history.back()
   else openCatalog()
  }
  function openCatalog(){
   expand(false);setPanel('');browse(true);setDone(null)
-  if(location.hash)history.replaceState(null,'',location.href.split('#')[0])
+  if(!__FIGMA__&&location.hash)history.replaceState(null,'',location.href.split('#')[0])
  }
  function pick(sc,follow=false){
-  if(!follow){
+  if(!__FIGMA__&&!follow){
    if(catalog)history.pushState({fromGrid:true},'',hashFor(sc))
    else history.replaceState(history.state,'',hashFor(sc))
   }
@@ -503,7 +506,7 @@ function Editor(){
     error.message==='clipboard'?'Clipboard unavailable. Download the layers as ZIP.':'Could not export layers. Try again.')
   }finally{setLayerTarget('');save(false)}
  }
- async function download(asVideo){
+ async function download(asVideo,toCanvas=false){
   if(saving){controller.current?.abort();return}
   if(!canExport)return
   const box=outputView()
@@ -517,6 +520,11 @@ function Editor(){
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
    const c=asVideo?await encodeClip({...composition,opts:exportOpts},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,source,mode?0:width,exportOpts,aspect)
    if(!c.png&&!c.blob)throw Error()
+   if(__FIGMA__&&toCanvas){
+    const bytes=new Uint8Array(await c.png.arrayBuffer())
+    toast(await insert({name:sc.name,layers:[{name:'Mockup',x:0,y:0,width:c.width,height:c.height,bytes}]}))
+    return
+   }
    if(c.silent)toast('Saved without audio — unsupported audio codec')
    const a=document.createElement('a')
    a.href=URL.createObjectURL(c.blob??c.png)
@@ -532,6 +540,7 @@ function Editor(){
  const formatId=mode?'background':'format'
  const formatLabel=mode?'Frame size and background':'Export size'
  return <>
+ {__FIGMA__&&<Toolbar load={useFile} flat={()=>download(false,true)} layered={()=>layers('insert')} editing={!catalog} device={mode} disabled={saving||decoding||(!catalog&&!canExport)} toast={toast}/>}
  <PolicyDialog id={notice} onOpen={openNotice} onDismiss={dismissNotice}/>
  {user&&projects&&<ProjectDialog key={user.id} user={user} snapshot={projects==='list'?null:projects} active={project}
   onClose={()=>showProjects(null)} onOpen={resume} onDelete={row=>{if(project?.id===row.id)setProject(null)}}
@@ -602,7 +611,7 @@ function Editor(){
      <Layers/><span>{layerTarget?'Preparing…':'Layers'}</span>
     </Button>
     {layersPanel&&<div ref={layersPanel} inert={panel!=='layers'} className="frost popup layer-options" role="group" aria-label="Layer export">
-     <button onClick={()=>layers('figma')}><Copy/>Copy to Figma</button>
+     <button onClick={()=>layers(__FIGMA__?'insert':'figma')}><Copy/>{__FIGMA__?'Insert layers':'Copy to Figma'}</button>
      <button onClick={()=>layers('zip')}><Download/>Download layers<small>ZIP</small></button>
     </div>}
    </div>}

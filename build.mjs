@@ -54,7 +54,8 @@ import {build} from 'esbuild'
 // One bundle for the render worker and the main-thread fallback, including offline HTML.
 const handset=await build({entryPoints:['handset.js'],bundle:true,format:'iife',globalName:'handset',minify:true,write:false,target:'es2022'})
 const worker=await build({entryPoints:['render-worker.js'],bundle:true,minify:true,write:false,target:'es2022'})
-const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl','.svg':'dataurl'},bundle:true,minify:true,write:false,jsx:'automatic',target:'es2022',legalComments:'inline',define:{'process.env.NODE_ENV':'"production"'}})
+const plugin=process.argv.includes('--figma')
+const bundle=await build({entryPoints:['editor.jsx'],loader:{'.jpeg':'dataurl','.svg':'dataurl'},bundle:true,minify:true,write:false,jsx:'automatic',target:'es2022',legalComments:'inline',define:{__FIGMA__:String(plugin),'process.env.NODE_ENV':'"production"'}})
 const out=process.env.PREVIEW?'preview.html':'MockFacet.html'
 
 const licenses=read('vendor/liquid-glass/LICENSE')+'\n'+'Mediabunny source: https://www.npmjs.com/package/mediabunny/v/'+JSON.parse(read('node_modules/mediabunny/package.json')).version+'\n'+['three','react','react-dom','scheduler','lucide-react','mediabunny'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n')
@@ -76,22 +77,32 @@ if(MOCKFACET_AUTH_METHODS){
 }
 
 function emit(out,records,local){
-const sources=local?modelFiles:modelFiles.map(path=>'data:application/octet-stream;base64,'+fs.readFileSync(path).toString('base64'))
+const sources=plugin?modelFiles.map(p=>'https://mockfacet.com/'+p):local?modelFiles:modelFiles.map(path=>'data:application/octet-stream;base64,'+fs.readFileSync(path).toString('base64'))
 // Both lighting variants share the same photograph and rendered phone.
 const compact=records.map(sc=>baseId(sc.id)!==sc.id?{source:baseId(sc.id),id:sc.id,name:sc.name,white:sc.white,cut:sc.cut,preview:sc.preview,tags:sc.tags}:sc)
-const js='const accountConfig='+JSON.stringify(local?accounts:null)+';const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
-const favicon=local?'favicon.svg':'data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg').toString('base64')
+const js='const accountConfig='+JSON.stringify(!plugin&&local?accounts:null)+';const handsetSources='+JSON.stringify(sources)+';const renderSource='+JSON.stringify(worker.outputFiles[0].text)+';const scenes='+JSON.stringify(compact)+'.map((s,_,all)=>s.source?{...all.find(a=>a.id===s.source),...s}:s);\n'+bundle.outputFiles[0].text
+const favicon=local&&!plugin?'favicon.svg':'data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg').toString('base64')
 const template=read('layout.html').replace('/*HANDSET*/',()=>handset.outputFiles[0].text).replace('/*FAVICON*/',favicon)
  .replace('connect-src blob:', 'connect-src blob:'+(local&&accounts?' '+accounts.url:''))
-const page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')+'\n'+read('mobile.css')+'\n'+read('corners.css')).replace('/*STUDIO*/',()=>js)
+let page=(local?template.replace('connect-src blob:',"connect-src blob: 'self'").replace('img-src data:',"img-src 'self' data:"):template).replace('/*THEME*/',()=>read('editor.css')+'\n'+read('mobile.css')+'\n'+read('corners.css')).replace('/*STUDIO*/',()=>js)
+if(plugin)page=page.replace(/<meta http-equiv="Content-Security-Policy"[^>]+>/,'').replace('</style>',()=>read('figma-plugin/panel.css')+'</style>')
 fs.writeFileSync(out+'.tmp',page+'\n<!--\n'+licenses.replaceAll('--','—')+'\n-->')
 fs.renameSync(out+'.tmp',out)
 
 }
-if(!process.argv.includes('--web'))emit(out,scenes,false)
+if(!plugin&&!process.argv.includes('--web'))emit(out,scenes,false)
 if(!process.env.PREVIEW){
  const records=scenes.map(sc=>({...sc,preview:attachments.get(sc.preview)||null,phone:attachments.get(sc.phone)||null,photo:attachments.get(sc.photo)||null,
   covers:sc.covers&&Object.fromEntries(Object.entries(sc.covers).map(([name,data])=>[name,attachments.get(data)]))}))
+ if(plugin){
+  await import('./figma-plugin/build.mjs')
+  const base='https://mockfacet.com/'
+  const asset=p=>p&&base+p
+  const files=records.map(s=>({...s,photo:asset(s.photo),phone:asset(s.phone),preview:asset(s.preview),
+   covers:s.covers&&Object.fromEntries(Object.entries(s.covers).map(([k,p])=>[k,asset(p)]))}))
+  emit('figma-plugin/plugin/ui.html',files,true)
+ }else{
  fs.writeFileSync('web-assets.json',JSON.stringify([...attachments.values(),...modelFiles,'favicon.svg']))
  emit('web.html',records,true)
+ }
 }
