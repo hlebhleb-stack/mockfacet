@@ -21,7 +21,7 @@
     "build:figma": "node build.mjs --figma",
     "start": "node serve.mjs",
     "test": "node --test *.test.mjs",
-    "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs && node tests/accounts.mjs && node tests/projects.mjs",
+    "test:ui": "node tests/browser.mjs && node tests/lighting.mjs && node tests/policies.mjs && node tests/accounts.mjs && node tests/projects.mjs && node tests/keyframes.mjs",
     "test:exports": "node tests/exports.mjs && node tests/zoom.mjs && node tests/iphone17.mjs && node tests/layers.mjs",
     "build:vercel": "node build.mjs --web && node build-static.mjs",
     "test:video": "node tests/video.mjs",

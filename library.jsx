@@ -289,7 +289,7 @@ export function Library({open,onNotice,onProjects,lighting,setLighting,input,set
      <span className="upload-label">{uploaded?'Replace':'Add media'}</span>
      {uploaded?<RefreshCw aria-hidden="true"/>:<Plus aria-hidden="true"/>}
     </Button>
-    <AccountButton library={collection} refresh={library.refresh} onProjects={onProjects} onBrowse={name=>{type('');changeFilter(name)}}/>
+    <AccountButton catalog={open} library={collection} refresh={library.refresh} onProjects={onProjects} onBrowse={name=>{type('');changeFilter(name)}}/>
    </div>
   </div>
   <div className="sr-only" role="status">{items.length} mockups</div>

@@ -7,7 +7,9 @@ export const minZoom=.25,maxZoom=16
 // Equal travel for each doubling leaves a third of the track below 1×.
 export const zoomStep=scale=>Math.round(Math.log2(scale)*200)
 export const zoomScale=step=>2**(step/200)
-export function useInspection(enabled,stage,hero,dismiss,device,initialView,aspect){
+export function useInspection(enabled,stage,hero,dismiss,device,initialView,aspect,record){
+ const edited=useRef(record)
+ edited.current=record
  const [zoomed,setZoomed]=useState(false)
  const pan=useRef(null),toggle=useRef(null),view=useRef(null)
  const [frame,setFrame]=useState(null)
@@ -53,8 +55,12 @@ export function useInspection(enabled,stage,hero,dismiss,device,initialView,aspe
    else apply(device||scale>1?1:2,0,0)
   }
   pan.current={
+   pose:({scale,x,y})=>{
+    const side=Math.min(canvas.clientWidth,canvas.clientHeight)
+    apply(scale,x*side,y*side)
+   },
    resize:resizeFrame,
-   move:(dx,dy,snap)=>apply(scale,rawX+dx,rawY+dy,snap),
+   move:(dx,dy,snap)=>{edited.current();apply(scale,rawX+dx,rawY+dy,snap)},
    end:()=>{rawX=x;rawY=y}
   }
   function read(points){

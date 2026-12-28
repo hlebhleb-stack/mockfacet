@@ -9,6 +9,9 @@ import {ChevronDown,ChevronLeft,ChevronRight,Maximize2,Minimize2,Check,X,Move,Ro
 import {requestFrame} from './renderer'
 import {exportLayers} from './layers'
 import {fadeFinish,fadeThumbnail,useFormatMotion,usePanel,usePreviewMotion,useRail} from './motion'
+import {MotionTrack} from './MotionTrack'
+import {emptyTrack} from './keyframes.mjs'
+import {Diamond} from 'lucide-react'
 import {Timeline} from './timeline'
 import {useInspection,minZoom,maxZoom,zoomStep,zoomScale} from './inspect'
 import {useRotation} from './rotation'
@@ -110,10 +113,25 @@ function Editor(){
  const autoFormat=vertical?2:0
  const format=photoFormat??(!mode?autoFormat:0)
  const [fixedAspect,setFixedAspect]=useState(null)
- const automatic=formats[autoFormat][3]
+ const holder=useRef(null)
+ const [workspaceAspect,measure]=useState(null)
+ useLayoutEffect(()=>{
+  if(__FIGMA__||catalog||!mode)return
+  const node=holder.current
+  function resize(){
+   const {width,height}=node.getBoundingClientRect()
+   measure(innerWidth>=1000&&innerHeight>550&&width&&height?width/height:null)
+  }
+  resize()
+  const observer=new ResizeObserver(resize)
+  observer.observe(node)
+  return ()=>observer.disconnect()
+ },[catalog,mode])
+ const fluid=!__FIGMA__&&!vertical&&workspaceAspect!==null
+ const automatic=fluid?workspaceAspect:formats[autoFormat][3]
  const originalAspect=project?.settings?.sourceAspect??project?.settings?.view?.aspect
  const deviceAspect=fixedAspect??automatic
- const frameLabel=frames.find(([,value])=>value===deviceAspect)?.[0]??'Original'
+ const frameLabel=fluid&&!fixedAspect?'Auto':frames.find(([,value])=>value===deviceAspect)?.[0]??'Original'
  const [panel,setPanel]=useState(''),[expanded,expand]=useState(false),[drag,setDrag]=useState(false)
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
  const [lightAngle,setLightAngle]=useState(studioAngle)
@@ -124,6 +142,11 @@ function Editor(){
  const alpha=background==='transparent'
  const gradient=!!mode&&!alpha
  const [paused,setPaused]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+ const cursor=useRef(0)
+ const [track,setTrack]=useState(emptyTrack)
+ const [timeline,setTimeline]=useState(false)
+ const animated=!!mode&&track.keys.length>1
+ const exportMenu=gradient||animated
  const video=input.clip
  const [playing,play]=useState(true),[percent,progress]=useState(0)
  const controller=useRef()
@@ -184,6 +207,7 @@ function Editor(){
   if(!__FIGMA__&&location.hash)history.replaceState(null,'',location.href.split('#')[0])
  }
  function pick(sc,follow=false){
+  if(catalog||sc.photo){cursor.current=0;setTrack(emptyTrack);setTimeline(false)}
   if(!__FIGMA__&&!follow){
    if(catalog)history.pushState({fromGrid:true},'',hashFor(sc))
    else history.replaceState(history.state,'',hashFor(sc))
@@ -219,14 +243,18 @@ function Editor(){
  })
  function choose(i){pick(group[(i+group.length)%group.length])}
  function step(dir){choose(position+dir)}
- const turn=useCallback(value=>{rotate(value);quick(true)},[])
+ // Only direct manipulation records a pose. Seeking, layout and playback
+ // also change these values, but must never write back to the timeline.
+ const [editId,setEditId]=useState(0)
+ const record=useCallback(()=>{if(timeline)setEditId(id=>id+1)},[timeline])
+ const turn=useCallback(value=>{record();rotate(value);quick(true)},[record])
  const stage=useRef(null)
  const captureControls=useFormatMotion(stage)
  const [moving,setMoving]=useState(false)
  useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
- const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView,deviceAspect)
- const display=usePreviewMotion(hero,expanded,layoutPanel,cropped,!!mode,mode?deviceAspect:aspect,pan)
+ const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView,deviceAspect,record)
+ const display=usePreviewMotion(hero,expanded,layoutPanel,cropped,!!mode,mode?deviceAspect:aspect,pan,timeline)
  const scale=frame?.scale??1
  const zoomLabel=Number(scale.toFixed(2))+'×'
  const magnified=scale>1
@@ -270,6 +298,7 @@ function Editor(){
  const magnifier=!mode&&inspect&&<Button className="inspect" icon={zoomed?<ZoomOut/>:<ZoomIn/>}
   title={zoomed?'Fit preview':'Zoom preview'} aria-label={zoomed?'Fit preview':'Zoom preview'} onClick={zoom}/>
  function update(key,value){
+  record()
   adjust(s=>s[key]===value?s:{...s,[key]:value})
   quick(true)
  }
@@ -402,7 +431,7 @@ function Editor(){
   const box=outputView()
   const state={version:1,scene:sc.id,colors,rotation,adjust:settings,angle:lightAngle,format,background,
    fixedFrame:mode?!!fixedAspect:photoFormat!==null,sourceAspect:mode&&!fixedAspect?originalAspect:undefined,
-   phase:backdropTime.current,paused,playing,videoTime:video?.currentTime??0,view:box,mediaType:input.file?.type}
+   motion:mode&&track.keys.length?{...track,cursor:cursor.current}:undefined,phase:backdropTime.current,paused,playing,videoTime:video?.currentTime??0,view:box,mediaType:input.file?.type}
   const title=mode?sc.device+' '+finish:sc.name
   showProjects({title,settings:state,file:input.file,thumbnail:projectThumbnail(hero.current,state)})
   setPanel('')
@@ -412,9 +441,11 @@ function Editor(){
   const target=scenes.find(item=>item.id===next.scene)
   request.current++
   pick(target)
+  cursor.current=next.motion?.cursor??0
+  setTrack(next.motion??emptyTrack);setTimeline(!!next.motion)
   setDecoding(false);setInput(media??demo);setMoving(false)
   setColors(next.colors);rotate(next.rotation);adjust(next.adjust);setLightAngle(next.angle)
-  setBackground(next.background);setPaused(next.paused);play(next.playing)
+  setBackground(next.background);setPaused(next.paused);play(next.motion?false:next.playing)
   backdropTime.current=next.phase
   // Legacy photos already had a deliberate export size. Legacy 3D views
   // recorded the browser window, which is available as Original in Auto.
@@ -511,6 +542,7 @@ function Editor(){
   if(!canExport)return
   const box=outputView()
   let exportOpts=box?{...opts,view:box}:opts
+  if(animated&&asVideo)exportOpts.view={...box,aspect:deviceAspect}
   if(gradient)exportOpts={...exportOpts,background,time:backdropTime.current}
   progress(0)
   controller.current=asVideo?new AbortController():null
@@ -518,7 +550,7 @@ function Editor(){
   try{
    const source=asVideo?input:stillSource()
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-   const c=asVideo?await encodeClip({...composition,opts:exportOpts},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,source,mode?0:width,exportOpts,aspect)
+   const c=asVideo?await encodeClip({...composition,opts:exportOpts,motion:animated?track:null},controller.current.signal,progress,!!mode&&alpha):await requestFrame('export',sc,source,mode?0:width,exportOpts,aspect)
    if(!c.png&&!c.blob)throw Error()
    if(__FIGMA__&&toCanvas){
     const bytes=new Uint8Array(await c.png.arrayBuffer())
@@ -550,8 +582,8 @@ function Editor(){
  <main data-zoomed={zoomed} data-solid={gradient?true:undefined} hidden={catalog} data-panel={layoutPanel} data-cropped={cropped} data-media={input!==demo} className={(mode?'device ':'scene ')+(expanded?'expanded':'')}>
   <input id="file" ref={picker} hidden type="file" accept="image/png,image/jpeg,image/webp,video/*" onChange={e=>{if(e.target.files.length)useFile(e.target.files[0]);e.target.value=''}}/>
   <div className="workspace">
-   <section className="artboard" data-wide={mode?deviceAspect===16/9:aspect>1} aria-label="Preview">
-   <div className="frame-holder stage-slot" style={{'--aspect':mode?deviceAspect:aspect}}>
+   <section className="artboard" data-fluid={!!mode&&fluid&&!fixedAspect} data-wide={mode?fluid&&!fixedAspect||deviceAspect===16/9:aspect>1} aria-label="Preview">
+   <div ref={holder} className="frame-holder stage-slot" style={{'--aspect':mode?deviceAspect:aspect}}>
    <div className="stage" aria-live="polite" ref={stage}
     onTouchCancel={()=>{swipe.current=null}}
     onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
@@ -576,10 +608,10 @@ function Editor(){
      onBlur={e=>delete e.currentTarget.dataset.pointer}>
      <Glass fixedContent/>
      <RangeSlider label="Zoom" valueText={zoomLabel} min={zoomStep(minZoom)} max={zoomStep(maxZoom)}
-      value={zoomStep(scale)} onChange={step=>zoom(zoomScale(step))}/>
+      value={zoomStep(scale)} onChange={step=>{record();zoom(zoomScale(step))}}/>
      <output>{zoomLabel}</output>
     </div>}
-    {(video||gradient)&&<Button className="playback" disabled={saving} icon={rolling?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>}
+    {(video||gradient)&&!(timeline&&video&&animated)&&<Button className="playback" disabled={saving} icon={rolling?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v11m6-11v11" stroke="currentColor" strokeLinecap="round"/></svg>:<Play/>}
      aria-label={(rolling?'Pause ':'Play ')+(video?'video':'background')} onClick={()=>video?play(v=>!v):setPaused(v=>!v)}/>}
     {expanded&&!!mode&&moveButton}
     {expanded&&magnifier}
@@ -597,8 +629,8 @@ function Editor(){
    <div className="tools">
     {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title={mode?'Adjust device':'Adjust screen'} onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
     {adjustPanel&&<div ref={adjustPanel} inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label={mode?'Adjust device':'Adjust screen'}>
-     <div className="topline"><strong>Adjust</strong>{adjusted&&<button className="reset" onClick={()=>{adjust(defaults);if(mode)setLightAngle(studioAngle)}}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
-     {!!mode&&<LightDial value={lightAngle} onChange={v=>{if(v!==lightAngle){setLightAngle(v);quick(true)}}}/>}
+     <div className="topline"><strong>Adjust</strong>{adjusted&&<button className="reset" onClick={()=>{record();adjust(defaults);if(mode)setLightAngle(studioAngle)}}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
+     {!!mode&&<LightDial value={lightAngle} onChange={v=>{if(v!==lightAngle){record();setLightAngle(v);quick(true)}}}/>}
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
      <Adjustment label="Reflection" value={settings.glass} onChange={v=>update('glass',v)}/>
      {cropped&&<Adjustment label={input.width/input.height>1206/2622?'Horizontal crop':'Vertical crop'} value={settings.pos} onChange={v=>update('pos',v)}/>}
@@ -617,7 +649,7 @@ function Editor(){
    </div>}
      </div>
    <div className="export" data-glass-group="row">
-    <Button id={formatId} className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={mode?formatLabel+', '+(fixedAspect?'':'Auto ')+frameLabel+', '+backgrounds[background]:formatLabel} title={mode?formatLabel:pixels}>
+    <Button id={formatId} className="trigger" onClick={()=>toggle('format')} aria-expanded={isSize} aria-label={mode?formatLabel+', '+(fixedAspect||fluid?'':'Auto ')+frameLabel+', '+backgrounds[background]:formatLabel} title={mode?formatLabel:pixels}>
      {mode?<><Swatch value={background}/>{frameLabel}</>:format<2?ratio+' ' +(format?'HD':'4K'):ratio}<ChevronDown className="down"/>
     </Button>
     {sizePanel&&<div ref={sizePanel} inert={!isSize} data-closing={!isSize} className="frost popup sizes" role="group" aria-label={formatLabel}>
@@ -629,31 +661,43 @@ function Editor(){
      </div></>:[...formats,['Auto',formats[autoFormat][1]]].map(([label,px],i)=><button key={i} aria-pressed={i===(photoFormat??formats.length)} onClick={()=>{captureControls();setFormat(i===formats.length?null:i);setPanel('');document.getElementById('format').focus({preventScroll:true})}}>
       <span>{label}</span><small>{px}</small><Check/></button>)}
     </div>}
-    <Button id="save" className="trigger" aria-label={encoding?'Cancel video export':gradient?'Export':video?'Export video':'Export'}
-     disabled={saving?!encoding:!canExport} aria-expanded={gradient?panel==='save':undefined} aria-busy={exporting}
-     onClick={()=>gradient&&!saving?toggle('save'):download(!!video)}
-     title={encoding?'Cancel video export':gradient?'Export image or video':video?mode?'Export transparent WebM':'Export video':'Download PNG'}>
+    <Button id="save" className="trigger" aria-label={encoding?'Cancel video export':exportMenu?'Export':video?'Export video':'Export'}
+     disabled={saving?!encoding:!canExport} aria-expanded={exportMenu?panel==='save':undefined} aria-busy={exporting}
+     onClick={()=>exportMenu&&!saving?toggle('save'):download(!!video)}
+     title={encoding?'Cancel video export':exportMenu?'Export image or video':video?mode?'Export transparent WebM':'Export video':'Download PNG'}>
       {!exporting&&(done===composition?<Check className="mobile-icon"/>:<Download className="mobile-icon"/>)}<span aria-live="polite" key={exporting?"busy":done===composition?"done":"ready"}>{exporting?encoding?<span className="export-progress">{percent}%<X aria-hidden="true"/></span>:"Saving":done===composition?"Saved":video&&mode&&alpha?'WebM':'Export'}</span>
     </Button>
-    {savePanel&&gradient&&<div ref={savePanel} inert={panel!=='save'} className="frost popup export-options" role="group" aria-label="Export as">
+    {savePanel&&exportMenu&&<div ref={savePanel} inert={panel!=='save'} className="frost popup export-options" role="group" aria-label="Export as">
      <button onClick={()=>download(false)}>Image<small>PNG</small></button>
-     <button onClick={()=>download(true)}>Video<small>{video?'Full clip':loopSeconds+'s loop'}</small></button>
+     <button onClick={()=>download(true)}>Video<small>{video?'Full clip':animated?track.duration+'s':loopSeconds+'s loop'}</small></button>
     </div>}
    </div>
     </footer>
    </section>
   </div>
-  {video&&!catalog&&!expanded&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
+  {video&&!catalog&&!expanded&&!timeline&&<Timeline video={video} pause={()=>play(false)} disabled={saving}/>}
   {!!mode&&!expanded&&<div className="orbit-tools">
-   <Finishes device={sc.device} group="editor-finish" value={finish} onChange={setFinish}/>
+   {timeline&&!catalog&&<MotionTrack key={input.file?.name} track={track} editId={editId} cursor={cursor} setTrack={next=>{setTrack(next);setDone(null)}} video={video} play={play} disabled={saving||!!projects||!!panel}
+    capture={()=>({rotation,angle:lightAngle,scale,x:view.current?.x??0,y:view.current?.y??0,finish,...settings})}
+    apply={pose=>{
+     rotate(pose.rotation);setLightAngle(pose.angle);pan.current?.pose(pose);quick(true)
+     if(pose.finish&&pose.finish!==finish)setFinish(sc.device,pose.finish)
+     if(pose.bright!==undefined){
+      const {bright,glass,pos}=pose
+      adjust(old=>old.bright===bright&&old.glass===glass&&old.pos===pos?old:{bright,glass,pos})
+     }
+    }}/>}
+   <Finishes device={sc.device} group="editor-finish" value={finish} onChange={(device,color)=>{record();setFinish(device,color)}}/>
    <span className="gesture">
     <span aria-hidden={moving||zoomed}><Rotate3d/>Drag to rotate · Scroll to tilt</span>
     <span aria-hidden={moving||!zoomed}><Rotate3d/>Drag to rotate · Shift-drag to pan</span>
     <span aria-hidden={!moving}><Move/>Drag to move · Click Move again to rotate</span>
    </span>
    <div className="orbit-actions" data-glass-group="row">
+    {!__FIGMA__&&<Button icon={<Diamond/>} title="Animate" aria-label="Animate" aria-expanded={timeline}
+     onClick={()=>{setTimeline(!timeline);if(video)play(false)}}/>}
     {moveButton}
-    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{setMoving(false);zoom();quick(false);rotate(front)}}/>
+    <Button icon={<RotateCcw/>} title="Reset rotation" aria-label="Reset rotation" onClick={()=>{record();setMoving(false);zoom();quick(false);rotate(front)}}/>
    </div>
   </div>}
   {!mode&&<nav data-portrait={aspect<=1} className="rail" aria-label="Mockups">

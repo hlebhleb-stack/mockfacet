@@ -208,7 +208,7 @@ export function useFormatMotion(stage){
   positions.current=Array.from(board.querySelectorAll('header > *,footer > *'),node=>[node,node.getBoundingClientRect()])
  }
 }
-export function usePreviewMotion(hero,expanded,panel,cropped,device,aspect,pan){
+export function usePreviewMotion(hero,expanded,panel,cropped,device,aspect,pan,timeline){
  const current=useRef(),box=useRef(),moving=useRef(),outgoing=useRef()
  const layout=useRef()
  // Match the exact previously visible rectangle on expand, collapse and mobile adjustment.
@@ -264,7 +264,7 @@ export function usePreviewMotion(hero,expanded,panel,cropped,device,aspect,pan){
   })
   observer.observe(el)
   return ()=>observer.disconnect()
- },[expanded,panel,cropped,device,aspect,pan])
+ },[expanded,panel,cropped,device,aspect,pan,timeline])
  return function display(frame,{sc,input,aspect,direction,lightweight,finish,rotation},draw){
   const before=current.current,el=hero.current,device=!sc.photo
   const changed=el.dataset.frame&&before&&(before.sc!==sc||before.input!==input||(!device&&before.aspect!==aspect))

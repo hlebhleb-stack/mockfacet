@@ -1,3 +1,4 @@
+import {SiteMenu} from './SiteMenu'
 import {animateSurface,useDialogHeight} from './motion'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {X} from 'lucide-react'
@@ -25,7 +26,7 @@ function lastProvider(){
  try{return localStorage.getItem(lastKey)}catch{return null}
 }
 
-export function AccountButton({library,refresh,onBrowse,onProjects}){
+export function AccountButton({catalog,library,refresh,onBrowse,onProjects}){
  const {user,saved,recent,failed,syncing}=library
  const [open, setOpen] = useState(false)
  const [last, setLast] = useState(lastProvider)
@@ -37,7 +38,6 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
  const [error, setError] = useState('')
  const dialog = useRef(null)
  const title = useRef(null)
- const trigger = useRef(null)
  const keyboard = useRef(false)
  const busy = useRef(false)
  const showProjects=useRef(false)
@@ -71,7 +71,16 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
  }, [open])
  useDialogHeight(dialog,[open,user?.id,mode,sent,error].join(':'))
 
- if(!auth) return null
+ const opener=useRef(null)
+ function account(next,node){
+  opener.current=node
+  keyboard.current=node.matches(':focus-visible')
+  switchMode(next)
+  refresh()
+  setOpen(true)
+ }
+ const menu=!__FIGMA__&&<SiteMenu {...{catalog,onBrowse,onProjects,user}} loading={user===undefined} account={auth&&account}/>
+ if(!auth)return menu
 
  function switchMode(next){
   setMode(next)
@@ -84,8 +93,8 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
   setOpen(false)
   switchMode('signup')
   setEmail('')
-  if(keyboard.current)trigger.current?.focus({preventScroll:true})
-  else trigger.current?.blur()
+  if(keyboard.current)opener.current?.focus({preventScroll:true})
+  else opener.current?.blur()
   if(showProjects.current&&user)onProjects()
   showProjects.current=false
  }
@@ -142,10 +151,11 @@ export function AccountButton({library,refresh,onBrowse,onProjects}){
  }
 
  return <>
-  <Button ref={trigger} className="account-trigger" aria-haspopup="dialog" disabled={user===undefined}
-   onClick={event => {keyboard.current=event.detail===0;refresh();setOpen(true)}}>
+  <Button className="account-trigger" aria-haspopup="dialog" disabled={user===undefined}
+   onClick={event => account('signup',event.currentTarget)}>
    {user ? 'Account' : 'Sign up'}
   </Button>
+  {menu}
   {open && <dialog ref={dialog} className="account-dialog frost" aria-labelledby="account-title" onClose={close}
    onPointerDown={()=>{keyboard.current=false}}
    onKeyDown={e=>{if(['Tab','Escape','Enter',' '].includes(e.key))keyboard.current=true}}

@@ -18,6 +18,10 @@ await run(async(browser,url)=>{
   await page.goto(url+(mobile?'#iphone-17':'#front'))
   const ready=()=>page.waitForSelector('#hero[data-frame][aria-busy=false]:not([data-moving=true])')
   await ready()
+  if(!mobile){
+   await page.click('#background')
+   await page.click('[data-ratio="16:9"]')
+  }
   if(mobile){
    await page.tap('#background')
    await page.tap('[data-swatch=drift]')

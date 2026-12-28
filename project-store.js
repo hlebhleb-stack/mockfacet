@@ -1,3 +1,4 @@
+import {validTrack} from './keyframes.mjs'
 import {client} from './accounts'
 import {finishes} from './devices.mjs'
 import {backgrounds} from './BackdropLayer'
@@ -15,7 +16,7 @@ const problem=message=>{throw new ProjectError(message)}
 function validate(settings){
  const {scene,rotation,colors,adjust,angle,format,background,view,videoTime,phase}=settings
  const between=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b
- if(settings.version!==1||!scenes.some(s=>s.id===scene)||
+ if(settings.version!==1||(settings.motion!==undefined&&!validTrack(settings.motion,finishes[scenes.find(s=>s.id===scene)?.device]))||!scenes.some(s=>s.id===scene)||
    !Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite)||
    !Object.entries(finishes).every(([device,options])=>Object.hasOwn(options,colors?.[device]))||
    !between(adjust?.bright,55,125)||!between(adjust?.glass,0,100)||!between(adjust?.pos,0,100)||
@@ -96,6 +97,16 @@ export async function saveProject(user,previous,title,{settings,thumbnail,file})
  if(file?.size>50*1024*1024)problem('Choose a file up to 50 MB to save this project.')
  const reuse=file&&previous?.file===file
  const media_id=file?(reuse?previous.media_id:crypto.randomUUID()):null
+ // Keep long tracks within the project's 8 KiB JSON budget. Preserve
+ // exact key times so the cursor still selects its key after reopening.
+ if(settings.motion){
+  const round=n=>Number(n.toFixed(5))
+  const keys=settings.motion.keys.map(k=>({
+   ...k,rotation:k.rotation.map(round),scale:round(k.scale),x:round(k.x),y:round(k.y),
+   angle:round(k.angle),...(k.bright===undefined?{}:{bright:round(k.bright),glass:round(k.glass),pos:round(k.pos)})
+  }))
+  settings={...settings,motion:{...settings.motion,keys}}
+ }
  const row={title,settings,thumbnail,media_id}
  const id=previous?.id??crypto.randomUUID()
  if(file&&!reuse){

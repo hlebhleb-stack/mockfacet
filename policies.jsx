@@ -4,7 +4,7 @@ import {useLayoutEffect,useRef,useState} from 'react'
 import {BackButton} from './controls'
 import {GitHubLogo,XLogo} from './provider-logos'
 
-const email='glebaaagleb@gmail.com'
+export const email='glebaaagleb@gmail.com'
 const owner='Dihtievsky Gleb'
 const notices={
  privacy:{

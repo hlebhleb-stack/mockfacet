@@ -1,4 +1,5 @@
 import {Input,BlobSource,ALL_FORMATS,VideoSampleSink,AudioSampleSink,AudioSampleSource,Output,BufferTarget,CanvasSource,Mp4OutputFormat,WebMOutputFormat,canEncodeVideo,canEncodeAudio} from 'mediabunny'
+import {samplePose} from './keyframes.mjs'
 import {requestFrame} from './renderer'
 import {loopSeconds,paintBackdrop} from './backdrop'
 
@@ -28,7 +29,7 @@ export async function openClip(file){
 
 // Preview follows playback time. Export decodes independently so a slow render
 // never drops frames or changes the playback rate.
-export async function encodeClip({input,sc,opts,width,aspect},signal,progress,transparent){
+export async function encodeClip({input,sc,opts,width,aspect,motion},signal,progress,transparent){
  const media=input.clip?new Input({source:new BlobSource(input.file),formats:ALL_FORMATS}):null
  let output,nextAudio,audioFrames,still
  try{
@@ -36,14 +37,14 @@ export async function encodeClip({input,sc,opts,width,aspect},signal,progress,tr
   const track=await media?.getPrimaryVideoTrack()
   if(media&&(!track||!await track.canDecode()))throw Error('Unsupported codec')
   const start=track?await track.getFirstTimestamp():0
-  const duration=track?(await track.computeDuration())-start:loopSeconds
+  const duration=track?(await track.computeDuration())-start:motion?.duration??loopSeconds
   if(!Number.isFinite(duration)||duration<=0)throw Error('Invalid duration')
   const fps=30,count=Math.ceil(duration*fps)
   function* times(){for(let i=0;i<count;i++)yield start+i/fps}
   const source=track?canvas(input.width,input.height):null,ctx=source?.getContext('2d')
   const audio=await media?.getPrimaryAudioTrack()
   // A static screen only needs one render of the pose for the entire loop.
-  if(!track)still=await requestFrame('encode',sc,input,1440,renderOpts,aspect)
+  if(!track&&!motion)still=await requestFrame('encode',sc,input,1440,renderOpts,aspect)
   const samples=track?new VideoSampleSink(track).samplesAtTimestamps(times()):times()
   let target,encoder,audioEncoder,ext,i=0
   for await(const sample of samples){
@@ -54,7 +55,14 @@ export async function encodeClip({input,sc,opts,width,aspect},signal,progress,tr
      else if(!i)ctx.drawImage(input,0,0)
     }
    }finally{if(track)sample?.close()}
-   const frame=still??await requestFrame('encode',sc,source,sc.photo?width:1440,renderOpts,aspect)
+   let options=renderOpts
+   if(motion){
+    const {rotation,angle,scale,x,y,finish,bright,glass,pos}=samplePose(motion.keys,i/Math.max(1,count-1))
+    options={...renderOpts,rotation,lightAngle:angle,view:{aspect:opts.view.aspect,scale,x,y}}
+    if(finish)options.finish=finish
+    if(bright!==undefined)Object.assign(options,{bright,glass,pos})
+   }
+   const frame=still??await requestFrame('encode',sc,source??input,sc.photo?width:1440,options,aspect)
    try{
     if(!target){
      target=canvas(frame.width+frame.width%2,frame.height+frame.height%2)
@@ -75,7 +83,7 @@ export async function encodeClip({input,sc,opts,width,aspect},signal,progress,tr
     }
     const g=target.getContext('2d')
     if(transparent)g.clearRect(0,0,target.width,target.height)
-    else if(!sc.photo)paintBackdrop(g,(still?opts.time:0)+i/fps,opts.background)
+    else if(!sc.photo)paintBackdrop(g,(!track?opts.time:0)+i/fps,opts.background)
     g.drawImage(frame,0,0,target.width,target.height)
    }finally{if(!still)frame.close?.()}
    await encoder.add(i/fps,Math.min(1/fps,duration-i/fps))
