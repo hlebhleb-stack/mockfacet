@@ -1,7 +1,7 @@
-import {validTrack} from './keyframes.mjs'
+import {validOrbit,validTrack} from './keyframes.mjs'
 import {client} from './accounts'
 import {finishes} from './devices.mjs'
-import {backgrounds} from './BackdropLayer'
+import {savedBackgrounds} from './BackdropLayer'
 import {openClip,release} from './video'
 
 const table='mockfacet_projects'
@@ -16,14 +16,14 @@ const problem=message=>{throw new ProjectError(message)}
 function validate(settings){
  const {scene,rotation,colors,adjust,angle,format,background,view,videoTime,phase}=settings
  const between=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b
- if(settings.version!==1||(settings.motion!==undefined&&!validTrack(settings.motion,finishes[scenes.find(s=>s.id===scene)?.device]))||!scenes.some(s=>s.id===scene)||
+ if(!validOrbit(settings.orbit)||settings.version!==1||(settings.motion!==undefined&&!validTrack(settings.motion,finishes[scenes.find(s=>s.id===scene)?.device]))||!scenes.some(s=>s.id===scene)||
    !Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite)||
    !Object.entries(finishes).every(([device,options])=>Object.hasOwn(options,colors?.[device]))||
    !between(adjust?.bright,55,125)||!between(adjust?.glass,0,100)||!between(adjust?.pos,0,100)||
    !between(angle,0,360)||!Number.isInteger(format)||!between(format,0,4)||
    (settings.fixedFrame!==undefined&&typeof settings.fixedFrame!=='boolean')||
    (settings.sourceAspect!==undefined&&!between(settings.sourceAspect,.01,100))||
-   !Object.hasOwn(backgrounds,background)||!between(videoTime,0,1e9)||!between(phase,0,1e9)||
+   !Object.hasOwn(savedBackgrounds,background)||!between(videoTime,0,1e9)||!between(phase,0,1e9)||
    (view&&(!between(view.scale,.25,16)||!between(view.x,-100,100)||!between(view.y,-100,100)||
    !between(view.aspect,.01,100))))problem('This project needs a newer editor.')
 }

@@ -65,7 +65,7 @@ await run(async(browser,url)=>{
    return route.fulfill({json:single?(result[0]??null):result})
   })
   await page.addInitScript(value=>localStorage.setItem('sb-127-auth-token',JSON.stringify(value)),session)
-  await page.goto(url)
+  await page.goto(url+'#library')
   await page.getByText('Account',{exact:true}).waitFor()
   return page
  }
@@ -100,7 +100,7 @@ await run(async(browser,url)=>{
   await p.waitForSelector('main:not([hidden]) #hero[aria-busy=false]',{state:'attached'})
  }
  async function header(p){
-  const rects=await p.locator('header button:visible,.import button:visible').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()).sort((a,b)=>a.x-b.x))
+  const rects=await p.locator('header>button:visible,.import button:visible').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()).sort((a,b)=>a.x-b.x))
   assert.ok(rects.every((b,i)=>!i||rects[i-1].right<=b.left),JSON.stringify(rects))
  }
  await phone.emulateMedia({reducedMotion:'no-preference'})
@@ -132,7 +132,7 @@ await run(async(browser,url)=>{
  await desktop.setInputFiles('#file',{name:'preview.webp',mimeType:'image/webp',buffer:await readFile('assets/preview33.webp')})
  await desktop.click('#result-42')
  await desktop.click('#background')
- await desktop.click('[data-swatch=ember]')
+ await desktop.click('[data-swatch=graphite]')
  await desktop.getByRole('slider',{name:'Zoom'}).fill(zoomValue(2))
  await desktop.keyboard.press('Tab')
  await desktop.keyboard.press('ArrowLeft')
@@ -155,7 +155,7 @@ await run(async(browser,url)=>{
  assert.equal(uploads,1)
  assert.deepEqual([...files.values()][0],await readFile('assets/preview33.webp'))
  const original=structuredClone([...rows.values()][0].settings)
- assert.equal(original.background,'ember')
+ assert.equal(original.background,'graphite')
  assert.ok(original.view.x>0&&original.view.y>0)
  assert.equal(original.motion.keys[0].spin,1)
  assert.equal(original.motion.keys[0].ease,'Linear')

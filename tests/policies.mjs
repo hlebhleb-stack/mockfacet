@@ -5,7 +5,7 @@ await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'})
  const panel=page.getByRole('dialog')
  const footer=page.locator('.catalog-footer')
- await page.goto(url)
+ await page.goto(url+'#library')
  await footer.waitFor()
  assert.equal(await footer.locator('a').count(),5)
  assert.equal(await page.locator(':is(.catalog-brand,.social-links a)[data-glass-host] > canvas[aria-hidden=true]').count(),3)
@@ -72,13 +72,13 @@ await run(async(browser,url)=>{
  await direct.keyboard.press('Escape')
  await direct.waitForSelector('dialog',{state:'detached'})
  await direct.waitForSelector('.catalog:visible')
- assert.equal(direct.url(),url)
+ assert.equal(direct.url(),url+'#library')
  console.log('✓ footer, responsive dialogs, direct links, history, retained media and search')
 })
 
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'})
- await page.goto(url)
+ await page.goto(url+'#library')
  const aligned=async selector=>page.waitForFunction(selector=>{
   const label=document.querySelector(selector+' span')?.getBoundingClientRect()
   const line=document.querySelector(selector)?.closest('nav').querySelector('.policy-line')

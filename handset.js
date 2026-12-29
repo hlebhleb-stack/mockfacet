@@ -393,7 +393,10 @@ async function create(){
     reflection.value=glass/100
     map.needsUpdate=true;last={input,pos,bright,glass}
    }
-   const [yaw,pitch,roll]=rotation.map(v=>v*Math.PI/180)
+   const [azimuth,elevation]=settings.orbit??[0,0]
+   camera.rotation.set(elevation*Math.PI/180,azimuth*Math.PI/180,0,'YXZ')
+   camera.position.set(0,0,.47).applyQuaternion(camera.quaternion)
+   const [yaw,pitch,roll]=(settings.modelRotation??rotation).map(v=>v*Math.PI/180)
    pivot.rotation.set(pitch,yaw,-roll,'ZXY')
    const n=width||2880
    const frame=settings.region??viewport(n,settings.view)
@@ -500,4 +503,15 @@ export async function renderHandset(input,width,settings,output){
  }
  if(!output)return result
  return {width:result.width,height:result.height,png:await new Promise(resolve=>result.toBlob(resolve))}
+}
+
+// A real orbit for WebGL. Project the same relative pose for the software
+// rasterizer, layer crops and screen corner pins, which use a fixed camera.
+export function orbitPose(rotation,orbit){
+ const rad=Math.PI/180
+ const [yaw,pitch,roll]=rotation
+ const model=new Quaternion().setFromEuler(new Euler(pitch*rad,yaw*rad,-roll*rad,'ZXY'))
+ const inverse=new Quaternion().setFromEuler(new Euler(orbit[1]*rad,orbit[0]*rad,0,'YXZ')).invert()
+ const e=new Euler().setFromQuaternion(inverse.multiply(model),'ZXY')
+ return [e.y/rad,e.x/rad,-e.z/rad]
 }

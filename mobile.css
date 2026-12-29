@@ -326,7 +326,7 @@ main.device .orbit-tools:has(.motion-track){flex-wrap:wrap;row-gap:10px;width:10
  .keyline{margin:6px 9px 0}
 }
 @media(max-width:365px){
- .orbit-tools .finishes label{width:26px}
+ .orbit-tools .finishes label{width:32px}
  .motion-track{--control-size:31px}
  .motion-line .action:not([data-icon=only]){padding-inline:8px;font-size:12px;gap:4px}
  .curve-picker .action{min-width:96px}

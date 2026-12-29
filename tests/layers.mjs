@@ -19,12 +19,13 @@ await run(async(browser,url)=>{
   const ready=()=>page.waitForSelector('#hero[data-frame][aria-busy=false]:not([data-moving=true])')
   await ready()
   if(!mobile){
+ await page.click('#background');await page.click('.background-options [data-swatch=transparent]')
    await page.click('#background')
    await page.click('[data-ratio="16:9"]')
   }
   if(mobile){
    await page.tap('#background')
-   await page.tap('[data-swatch=drift]')
+   await page.tap('[data-swatch=graphite]')
    await page.tap('#background')
    await page.tap('[data-ratio="9:16"]')
    await page.tap('#hero')

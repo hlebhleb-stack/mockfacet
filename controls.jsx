@@ -1,9 +1,16 @@
 import {useLayoutEffect,useRef} from 'react'
-import {ChevronLeft,Sun} from 'lucide-react'
+import {LayoutGrid,Sun,Moon} from 'lucide-react'
 import {finishes} from './devices.mjs'
 import {lightingFor} from './lighting.mjs'
 import {Glass} from './glass'
 import {DarkSide} from './dark-side'
+
+import {useDark,toggleTheme} from './theme'
+export function ThemeButton({menu=false}){
+ const dark=useDark(),label=dark?'Light mode':'Dark mode',icon=dark?<Sun/>:<Moon/>
+ return menu?<button onClick={toggleTheme}>{icon}{label}</button>:
+  <Button className="theme-toggle" aria-label={label} title={label} icon={icon} onClick={toggleTheme}/>
+}
 
 export function Lighting({scene,onChange}){
  const pair=lightingFor(scene.id)
@@ -20,7 +27,7 @@ export function Button({icon,className='',children,...props}){
 }
 
 export function BackButton({label,onClick}){
- return <Button className="back" aria-label={label} title="Catalog" onClick={onClick} icon={<ChevronLeft aria-hidden="true"/>}/>
+ return <Button className="back" aria-label={label} title="Catalog" onClick={onClick} icon={<LayoutGrid aria-hidden="true"/>}/>
 }
 
 export function Slider({min,max,value,onValueChange,...props}){

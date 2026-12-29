@@ -1,3 +1,4 @@
+import {floor,isStudio} from './studio-floor'
 // One seamless loop for swatches, the stage, PNG snapshots and encoded frames.
 export const loopSeconds=12
 const tau=2*Math.PI
@@ -131,7 +132,8 @@ function ember(data,n,t){
 }
 
 const fields={horizon,drift,ember}
-export function paintBackdrop(ctx,seconds,background){
+export function paintBackdrop(ctx,seconds,background,phone,view,orbit,lightAngle){
+ if(isStudio(background))return floor(ctx,background,seconds,phone,view,orbit,lightAngle)
  const {width,height}=ctx.canvas
  const n=width<100?48:192
  const {canvas,g,image}=grid(ctx,n)

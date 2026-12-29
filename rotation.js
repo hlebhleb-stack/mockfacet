@@ -4,7 +4,7 @@ const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI
 const wrap=degrees=>degrees-360*Math.floor((degrees+180)/360)
 
 // Everything lives on the stage so scrolling in the catalog and panels stays native.
-export function useRotation(stage,enabled,turn,view,pan,moving){
+export function useRotation(stage,enabled,turn,view,pan,moving,cameraMode){
  useEffect(()=>{
   if(!enabled)return
   const node=stage.current,points=new Map()
@@ -19,6 +19,7 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
    pan.current?.move(dx,dy,e.altKey?0:e.pointerType==='touch'?7:5)
   }
   function tilt(delta){
+   if(cameraMode)return
    if(Number.isFinite(delta)&&delta)turn(([x,y,z])=>[x,y,wrap(z+delta)])
   }
   function down(e){
@@ -59,7 +60,7 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
    if(!action){
     const travel=Math.hypot(dx,dy)
     if(travel<3)return
-    action=radius*scale>61&&Math.abs(dx*x+dy*y)<.45*radius*travel?'tilt':'orbit'
+    action=!cameraMode&&radius*scale>61&&Math.abs(dx*x+dy*y)<.45*radius*travel?'tilt':'orbit'
    }
    points.set(e.pointerId,next)
    if(action==='pan')drag(e,dx,dy)
@@ -73,7 +74,7 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
    if(e.ctrlKey||e.metaKey||gesture!==null||points.size)return
    e.preventDefault()
    const unit=e.deltaMode===1?16:e.deltaMode===2?node.clientHeight:1
-   if(moving){
+   if(moving||cameraMode){
     drag(e,-e.deltaX*unit,-e.deltaY*unit)
     clearTimeout(wheelEnd)
     wheelEnd=setTimeout(stopPan,160)
@@ -99,5 +100,5 @@ export function useRotation(stage,enabled,turn,view,pan,moving){
    stopPan()
    for(const [name,fn] of Object.entries(events))node.removeEventListener(name,fn)
   }
- },[stage,enabled,turn,view,pan,moving])
+ },[stage,enabled,turn,view,pan,moving,cameraMode])
 }

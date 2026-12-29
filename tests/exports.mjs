@@ -10,6 +10,7 @@ await run(async (browser,url)=>{
  for(const device of [false,true]){
   await page.goto(url+(device?'#front':'#backlight'))
   await page.waitForSelector('main:visible')
+  if(device){ await page.click('#background');await page.click('.background-options [data-swatch=transparent]')}
   const rotations=[[0,0],[32,-41],[-28,55],[-20,-65],[180,0],[69,18],[0,0,90]]
   const sizes=new Set()
   let backSize

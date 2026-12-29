@@ -9,7 +9,7 @@ await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'})
  const issues=[]
  let checked=0
- await page.goto(url)
+ await page.goto(url+'#library')
  // Simulate notches and the home indicator in engines without a device shell.
  await page.evaluate(()=>{
   const style=document.querySelector('#studio-theme')

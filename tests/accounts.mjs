@@ -40,7 +40,7 @@ await run(async(browser,url)=>{
     localStorage.setItem('mockups/recent','[36]')
    }
   },{tokenKey,account:session('alice'),mobile})
-  await p.goto(url)
+  await p.goto(url+'#library')
   await p.getByRole('button',{name:'Account',exact:true}).waitFor()
   return p
  }

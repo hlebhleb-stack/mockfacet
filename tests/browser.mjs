@@ -47,7 +47,7 @@ await run(async (browser,url)=>{
  const grid=()=>page.waitForSelector('.catalog:visible')
  const controls='main .action,main .thumb,main .gesture,main .finishes,main .popup:not([inert])'
  const bar='.catalog-bar>.searchbox,.catalog-bar>.categories,.catalog-bar>.upload'
- await page.goto(url)
+ await page.goto(url+'#library')
  await grid()
  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'light')
  assert.deepEqual(await ids(),[42,52,33,34,36,38])
@@ -388,7 +388,7 @@ await run(async (browser,url)=>{
  await mobile.tap('#result-34');await mobile.waitForSelector('#hero[data-frame="34"]')
  await mobile.close()
  const reload=await browser.newPage()
- await reload.goto(url)
+ await reload.goto(url+'#library')
  await reload.click('#result-36')
  await reload.waitForSelector('main .back')
  await reload.reload()

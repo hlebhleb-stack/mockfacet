@@ -61,7 +61,7 @@ await run(async(browser,url)=>{
 
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
- await page.goto(url)
+ await page.goto(url+'#library')
  // Align a card heart with the search edge, then bring the upper row
  // within the shader's merge distance. Both search edges should stay intact.
  await page.waitForSelector('.searchbox')
@@ -177,7 +177,7 @@ await run(async(browser,url)=>{
 
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
- await page.goto(url)
+ await page.goto(url+'#library')
  await page.locator('[data-id="42"]').scrollIntoViewIfNeeded()
  await page.waitForSelector('[data-id="42"] img[data-current][data-ready=true]')
  const layers=await page.locator('[data-id="42"] .cover-stack img').elementHandles()
@@ -309,7 +309,7 @@ await run(async(browser,url)=>{
  }
  console.log('✓ mobile zoom and adjustment sliders fade both ways without resetting scale')
  await page.tap('#background')
- await page.tap('.background-options [data-swatch=drift]')
+ await page.tap('.background-options [data-swatch=graphite]')
  await page.waitForSelector('.sizes',{state:'detached'})
  for(const [trigger,popup] of [['#background','.sizes'],['#save','.export-options']]){
   await page.tap(trigger)

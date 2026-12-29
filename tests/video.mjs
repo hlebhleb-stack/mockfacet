@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises'
 await run(async(browser,url)=>{
  const page=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
  page.on('console',m=>{if(m.type()==='error')console.log(m.text())})
- await page.goto(url)
+ await page.goto(url+'#library')
  const bytes=await page.evaluate(async()=>{
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
   canvas.width=180;canvas.height=390
@@ -77,6 +77,7 @@ await run(async(browser,url)=>{
  await page.click('.back')
  await page.click('#result-42')
  await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
+ await page.click('#background');await page.click('.background-options [data-swatch=transparent]')
  // The poster is red, but we paused on blue. Inspect the first new frame
  // before the playback loop has a chance to correct a stale poster.
  await page.evaluate(()=>{
@@ -118,7 +119,7 @@ await run(async(browser,url)=>{
  assert.ok(pixels[2]>.41&&pixels[2]<.45,'0.5× WebM must retain the margin')
  await page.getByRole('slider',{name:'Zoom'}).fill(zoomValue(1))
  await page.click('#background')
- assert.deepEqual(await page.locator('.background-options button').allTextContents(),['Transparent','Horizon','Drift','Ember'])
+ assert.deepEqual(await page.locator('.background-options button').allTextContents(),['Transparent','Horizon','Pearl','Graphite'])
  const swatches=await page.locator('.background-options canvas').evaluateAll(nodes=>nodes.map(c=>c.toDataURL()))
  assert.equal(new Set(swatches).size,3,'Every gradient needs a distinct preview')
  await page.click('.background-options [data-swatch=horizon]')
@@ -193,7 +194,7 @@ await run(async(browser,url)=>{
   g.drawImage(c,0,0,32,32)
   return g.canvas.toDataURL()
  })
- for(const name of ['horizon','ember','drift']){
+ for(const name of ['horizon','pearl','graphite']){
   if(name!=='horizon'){
    await page.tap('#background')
    await page.tap('.background-options [data-swatch='+name+']')
@@ -211,18 +212,14 @@ await run(async(browser,url)=>{
  await page.waitForSelector('main[data-zoomed=false]')
  await page.tap('#save')
  const [image]=await Promise.all([page.waitForEvent('download'),page.tap('.export-options button:first-child')])
- const drift=PNG.sync.read(await readFile(await image.path()))
- const [r,g,b,a]=drift.data.subarray(4*(drift.width-1),4*drift.width)
- assert.ok(a===255&&r>=180&&r<=195&&r===g&&g===b,'Drift must export a neutral silver upper right corner')
- assert.ok(drift.data[4*drift.width*(drift.height-1)]>245,'Drift must keep the lower left white')
+ const graphite=PNG.sync.read(await readFile(await image.path()))
+ assert.ok(graphite.data[0]<100&&graphite.data[3]===255)
  await page.tap('#background')
- await page.tap('.background-options [data-swatch=ember]')
+ await page.tap('.background-options [data-swatch=pearl]')
  await page.tap('#save')
- const [warm]=await Promise.all([page.waitForEvent('download'),page.tap('.export-options button:first-child')])
- const ember=PNG.sync.read(await readFile(await warm.path()))
- const top=4*Math.floor(ember.width/2),bottom=top+4*ember.width*(ember.height-1)
- assert.ok(ember.data[top]>110&&ember.data[top]>ember.data[top+1]&&ember.data[top+1]>ember.data[top+2]+25,'Ember must have burnt orange shadows')
- assert.ok(ember.data[bottom]>240&&ember.data[bottom+1]>175&&ember.data[bottom+1]>ember.data[bottom+2],'Ember must have apricot highlights')
+ const [light]=await Promise.all([page.waitForEvent('download'),page.tap('.export-options button:first-child')])
+ const pearl=PNG.sync.read(await readFile(await light.path()))
+ assert.ok(pearl.data[0]>150&&pearl.data[3]===255)
  await page.tap('#background')
  await page.tap('.background-options [data-swatch=transparent]')
  await page.waitForSelector('main .playback',{state:'detached'})

@@ -11,7 +11,7 @@ await run(async(browser,url)=>{
   await tap('.categories>button')
   await page.getByRole('menuitemradio',{name,exact:true}).tap()
  }
- await page.goto(url)
+ await page.goto(url+'#library')
  await page.waitForSelector('.catalog-bar')
  assert.equal(await page.locator('.entry').first().getAttribute('data-id'),'42')
  assert.equal(await page.getAttribute('#search','placeholder'),'Search')

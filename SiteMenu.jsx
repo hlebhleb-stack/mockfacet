@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {Menu,UserRound,FolderOpen,Heart,History,LayoutGrid,Mail} from 'lucide-react'
-import {Button} from './controls'
+import {ThemeButton,Button} from './controls'
 import {usePanel} from './motion'
 import {email} from './policies'
 
@@ -36,6 +36,7 @@ export function SiteMenu({catalog,onBrowse,onProjects,account,user,loading}){
     {user&&<button onClick={onProjects}><FolderOpen/>My projects</button>}
    </section>
    <section>
+    <ThemeButton menu/>
     {account&&<button disabled={loading} onClick={()=>account('login',trigger.current)}><UserRound/>{user?'Account settings':'Log in'}</button>}
     <a href={'mailto:'+email}><Mail/>Support</a>
    </section>

@@ -64,7 +64,7 @@ export function RangeSlider({ label, valueText, value: current, min, max, onChan
         height: TRACK * unit,
         fillEnd: (MARGIN.x + s.value.x * length) * unit,
         track: tokens.track,
-        accent: '#202022',
+        accent: tokens.text,
       })
       const { lens, x } = glassCenter()
       return {
@@ -131,7 +131,7 @@ export function RangeSlider({ label, valueText, value: current, min, max, onChan
 
 
   return (
-    <div ref={areaRef} className="adjust-range" data-theme="light">
+    <div ref={areaRef} className="adjust-range">
       <canvas ref={canvasRef} aria-hidden="true" style={{
         left: -MARGIN.x * unit, top: '50%', marginTop: -MARGIN.top * unit,
         width: areaW + MARGIN.x * 2 * unit, height: (MARGIN.top + MARGIN.bottom) * unit,

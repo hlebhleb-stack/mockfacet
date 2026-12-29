@@ -57,8 +57,8 @@ export async function encodeClip({input,sc,opts,width,aspect,motion},signal,prog
    }finally{if(track)sample?.close()}
    let options=renderOpts
    if(motion){
-    const {rotation,angle,scale,x,y,finish,bright,glass,pos}=samplePose(motion.keys,i/Math.max(1,count-1))
-    options={...renderOpts,rotation,lightAngle:angle,view:{aspect:opts.view.aspect,scale,x,y}}
+    const {rotation,orbit,angle,scale,x,y,finish,bright,glass,pos}=samplePose(motion.keys,i/Math.max(1,count-1))
+    options={...renderOpts,rotation,orbit,lightAngle:angle,view:{aspect:opts.view.aspect,scale,x,y}}
     if(finish)options.finish=finish
     if(bright!==undefined)Object.assign(options,{bright,glass,pos})
    }
@@ -83,7 +83,7 @@ export async function encodeClip({input,sc,opts,width,aspect,motion},signal,prog
     }
     const g=target.getContext('2d')
     if(transparent)g.clearRect(0,0,target.width,target.height)
-    else if(!sc.photo)paintBackdrop(g,(!track?opts.time:0)+i/fps,opts.background)
+    else if(!sc.photo)paintBackdrop(g,(!track?opts.time:0)+i/fps,opts.background,frame,null,options.orbit,options.lightAngle)
     g.drawImage(frame,0,0,target.width,target.height)
    }finally{if(!still)frame.close?.()}
    await encoder.add(i/fps,Math.min(1/fps,duration-i/fps))

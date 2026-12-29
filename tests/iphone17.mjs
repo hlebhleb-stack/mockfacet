@@ -15,7 +15,7 @@ await run(async(browser,url)=>{
   const png=PNG.sync.read(await readFile(await file.path()))
   return {name:file.suggestedFilename(),...png}
  }
- await page.goto(url)
+ await page.goto(url+'#library')
  await page.waitForSelector('#result-52 img[data-current]')
  const urls=await page.locator('#result-52 img').evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
   await img.decode()
@@ -26,6 +26,7 @@ await run(async(browser,url)=>{
  await color(card,'Mist Blue').check()
  await page.click('#result-52')
  await frame(52)
+ await page.click('#background');await page.click('.background-options [data-swatch=transparent]')
  assert.equal(new URL(page.url()).hash,'#iphone-17')
  assert.ok(await color('main','Mist Blue').isChecked())
  await page.click('#hero')

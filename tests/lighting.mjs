@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 
 await run(async (browser,url)=>{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
- await page.goto(url)
+ await page.goto(url+'#library')
  const lines=page.locator('.entry[data-id="36"] .lighting')
  await page.tap('.entry[data-id="34"] .lighting')
  await lines.tap()
@@ -64,7 +64,7 @@ await run(async (browser,url)=>{
 // On a light cover, separately clipped layers used to leave a dark, one-pixel arc.
 await run(async (browser,url)=>{
  const page=await browser.newPage({viewport:{width:1512,height:960},deviceScaleFactor:2})
- await page.goto(url)
+ await page.goto(url+'#library')
  await page.click('[data-id="38"] .lighting')
  await page.mouse.move(0,0)
  const card=page.locator('#result-38')

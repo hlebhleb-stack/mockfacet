@@ -7,6 +7,7 @@ await run(async(browser,url)=>{
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const page=await browser.newPage({viewport,reducedMotion:'reduce'})
   await page.goto(url+'#front')
+ await page.click('#background');await page.click('.background-options [data-swatch=transparent]')
   await page.waitForSelector('#hero[data-frame="42"][aria-busy=false]')
   assert.equal(await page.locator('.inspect').count(),0)
   const slider=page.getByRole('slider',{name:'Zoom'})

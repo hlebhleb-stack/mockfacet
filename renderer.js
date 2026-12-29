@@ -23,7 +23,7 @@ if(typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap==='function'&&
   worker.addEventListener('error',release,{once:true})
  }catch{release()}
 }
-const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.finish,sc.photo?null:settings.lightAngle,ratio].join('/')
+const keyOf=({sc,width,settings,ratio})=>[sc.id,width,settings.cover,settings.pos,settings.glass,settings.bright,settings.rotation,settings.orbit,settings.finish,sc.photo?null:settings.lightAngle,ratio].join('/')
 async function paint(params){
  let {sc,input,width,settings,ratio,output,dynamic}=params
  if(output&&settings.background){
@@ -32,7 +32,7 @@ async function paint(params){
    const {width,height}=frame
    const canvas=Object.assign(document.createElement('canvas'),{width,height})
    const g=canvas.getContext('2d')
-   paintBackdrop(g,settings.time,settings.background)
+   paintBackdrop(g,settings.time,settings.background,frame,null,settings.orbit,settings.lightAngle)
    g.drawImage(frame,0,0)
    return {width,height,png:await new Promise(resolve=>canvas.toBlob(resolve))}
   }finally{frame.close?.()}
@@ -112,6 +112,9 @@ async function pump(){
  }
 }
 export function requestFrame(kind,sc,input,width,settings,ratio=16/9){
+ if(!sc.photo&&settings.orbit?.some(Boolean)){
+  settings={...settings,modelRotation:settings.rotation,rotation:handset.orbitPose(settings.rotation,settings.orbit)}
+ }
  const dynamic=kind==='motion'||kind==='encode'||(kind==='preview'&&input instanceof HTMLVideoElement)
  if(!dynamic&&input!==cachedInput){
   for(const key of cache.keys())discard(key)

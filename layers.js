@@ -1,6 +1,7 @@
 import {insert} from './figma-plugin/bridge'
 import {encodeFigmaData,composeClipboardHtml} from '@figit/fig-kiwi'
 import {zipSync,strToU8} from 'fflate'
+import {isStudio} from './studio-floor'
 import {paintBackdrop} from './backdrop'
 import {requestFrame} from './renderer'
 import {viewport} from './viewport.mjs'
@@ -66,7 +67,10 @@ async function renderLayers({sc,source,options,background,time},figma=false){
   if(background!=='transparent'){
    const scale=figma?4096/Math.max(width,height):1
    canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale)
-   paintBackdrop(ctx,time,background)
+   if(isStudio(background)){
+    const frame=await requestFrame('encode',sc,source,720,options)
+    try{paintBackdrop(ctx,time,background,frame,null,options.orbit,options.lightAngle)}finally{frame.close?.()}
+   }else paintBackdrop(ctx,time,background)
    layers.unshift({name:'Background',bytes:await bytes(await png(canvas)),...full})
   }
   return {name:sc.device+' '+options.finish,width,height,corners,layers}
