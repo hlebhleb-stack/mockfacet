@@ -252,13 +252,15 @@ function device(sc,im,tex,scale,{bright,glass},{g:background,left,top,x,y}){
   }else mask.setTransform(k,0,0,k,-x0*k,-y0*k)
   mask.fill(new Path2D(sc.cut))
   if(sc.id===33||sc.grip){
-   // Cast the thumb's contact shadow onto the handset before hiding it.
-   // Shadow-only draws also work in Canvas implementations without filter.
    g.save()
-   g.globalCompositeOperation='source-atop'
-   g.shadowColor=sc.id===39?'rgba(38,25,17,.11)':'rgba(20,9,3,.44)'
-   g.shadowOffsetX=n+1.1*k;g.shadowOffsetY=1.1*k;g.shadowBlur=k*3.4
-   g.drawImage(mask.canvas,-n,0)
+   // Backlight has a clean luminous display. Keep the soft hand mask
+   // without projecting an extra shadow across the uploaded media.
+   if(sc.grip){
+    g.globalCompositeOperation='source-atop'
+    g.shadowColor=sc.id===39?'rgba(38,25,17,.11)':'rgba(20,9,3,.44)'
+    g.shadowOffsetX=n+1.1*k;g.shadowOffsetY=1.1*k;g.shadowBlur=k*3.4
+    g.drawImage(mask.canvas,-n,0)
+   }
    g.globalCompositeOperation='destination-out'
    g.shadowColor='black';g.shadowBlur=Math.max(.64,k*.49)
    g.shadowOffsetX=n;g.shadowOffsetY=0

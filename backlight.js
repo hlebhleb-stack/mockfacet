@@ -78,16 +78,20 @@ export function backlight(photo,scene,makeCanvas){
  for(let y=286;y<1355;y++){
   const right=Math.round(edge[y])
   if(!right)continue
-  for(let j=-5;j<36;j++){
+  // The old reflective rim extends several pixels into the finger at
+  // the rounded corner. Continue clean skin under the antialiased edge.
+  const inset=7*smooth((y-805)/40)*smooth((1355-y)/33)
+  for(let j=-8;j<36;j++){
    const x=right+j,i=4*(y*w+x)
    const shift=Math.round(smooth(1-j/36)*(1+9*smooth((895-y)/80)))
    const up=Math.round(shift*Math.max(0,Math.min(1,(440-y)/135)))
-   const s=i+4*(shift-w*up)
+   const offset=Math.max(shift,inset*smooth(1-j/22))
+   const s=i+4*(Math.floor(offset)-w*up),fraction=offset%1
    // Only the fingers receive the contact shadow. A rectangular clip
    // would put a visible horizontal line across the window at fingertip height.
    const skin=smooth((175-d[s+1])/120)
    const shade=1-.39*skin*smooth((y-815)/44)*smooth((1355-y)/50)*smooth(1-j/17)
-   for(let c=0;c<3;c++)d[i+c]=d[s+c]*shade
+   for(let c=0;c<3;c++)d[i+c]=(d[s+c]+fraction*(d[s+c+4]-d[s+c]))*shade
   }
  }
  g.putImageData(image,0,0)
