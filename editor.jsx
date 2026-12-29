@@ -55,6 +55,11 @@ function FrameOptions({fixed,automatic,original,choose}){
  </div>
 }
 const defaults={bright:100,glass:30,pos:50}
+function cropAxis({width,height}){
+ const extra=height-width*2622/1206
+ if(extra>=.5)return 'Vertical'
+ return width-height*1206/2622>=.5?'Horizontal':null
+}
 // Retain the starting direction for legacy links and directional searches.
 const front=[0,0,0]
 const orientation=id=>({41:[33,0,0],43:[-32,0,0],44:[22,-32,-30],45:[-25,-24,24],46:[8,-59,-38]})[id>=51?id-10:id]||front
@@ -67,8 +72,8 @@ function draw(target,c){
  ctx.drawImage(c,0,0)
  ctx.globalCompositeOperation='source-over'
 }
-function Adjustment({label,value,onChange,min=0,max=100}){
- return <div className="adjust"><div>{label}<output>{value}%</output></div>
+function Adjustment({label,value,onChange,min=0,max=100,hint}){
+ return <div className="adjust"><div>{label}{hint&&<small className="crop-help">{hint}</small>}<output>{value}%</output></div>
   <RangeSlider label={label} min={min} max={max} value={value} onChange={onChange}/></div>
 }
 const hashFor=s=>'#'+s.name.toLowerCase().replaceAll(' ','-')
@@ -136,7 +141,9 @@ function Editor(){
  const [input,setInput]=useState(demo),[settings,adjust]=useState(defaults)
  const [lightAngle,setLightAngle]=useState(studioAngle)
  const litSettings=useMemo(()=>({...settings,lightAngle}),[settings,lightAngle])
- const adjusted=Object.keys(defaults).some(k=>settings[k]!==defaults[k])||(!!mode&&lightAngle!==studioAngle)
+ const axis=input===demo?null:cropAxis(input)
+ const initialAdjust=axis==='Vertical'?{...defaults,pos:0}:defaults
+ const adjusted=Object.keys(defaults).some(k=>settings[k]!==initialAdjust[k])||(!!mode&&lightAngle!==studioAngle)
  const [background,setBackground]=useState('transparent')
  const backdropTime=useRef(0)
  const alpha=background==='transparent'
@@ -160,7 +167,7 @@ function Editor(){
  const direction=useRef(0),savedTimer=useRef()
  const [done,setDone]=useState(null)
  const focusSearch=useRef(false),wasCatalog=useRef(catalog)
- const cropped=Math.abs(input.width/input.height/(1206/2622)-1)>.002
+ const cropped=!!axis
  // Keep a fixed camera frame while rotating. Only covers and downloads trim transparent margins.
  const setup=useMemo(()=>mode?{...litSettings,device:sc.device,finish}:settings,[settings,litSettings,mode,sc.device,finish])
  const opts=useMemo(()=>({...setup,rotation:mode?rotation:null}),[setup,mode,rotation])
@@ -254,6 +261,29 @@ function Editor(){
  useEffect(()=>{if(catalog||!mode)setMoving(false)},[catalog,mode])
  const inspect=(!!mode||touchScreen.matches&&expanded)&&!catalog&&!renderFailed
  const [zoomed,zoom,frame,view,pan]=useInspection(inspect,stage,hero,dismiss,!!mode,initialView,deviceAspect,record)
+ const cropDrag=useRef(null)
+ const canSlide=axis==='Vertical'&&!expanded&&!saving&&!catalog&&(panel==='adjust'||(!mode&&!panel))
+ function beginSlide(e){
+  if(!canSlide||e.button!==0||!e.isPrimary){cropDrag.current=null;return}
+  const height=e.currentTarget.clientHeight
+  const travel=height*(input.height*1206/(input.width*2622)-1)
+  cropDrag.current={id:e.pointerId,x:e.clientX,y:e.clientY,pos:settings.pos,
+   distance:Math.max(60,Math.min(height*.75,travel*(mode ? .85 : .55))),active:false}
+  e.target.setPointerCapture(e.pointerId)
+ }
+ function slide(e){
+  const drag=cropDrag.current
+  if(!canSlide||drag?.id!==e.pointerId)return
+  const dy=drag.y-e.clientY
+  if(!drag.active){
+   if(Math.abs(dy)<4||Math.abs(dy)<Math.abs(e.clientX-drag.x))return
+   drag.active=true
+   swipe.current=null
+   dismiss.current=true
+  }
+  const pos=Math.round(Math.min(100,Math.max(0,drag.pos+dy*100/drag.distance)))
+  if(pos!==settings.pos)update('pos',pos)
+ }
  const display=usePreviewMotion(hero,expanded,layoutPanel,cropped,!!mode,mode?deviceAspect:aspect,pan,timeline)
  const scale=frame?.scale??1
  const zoomLabel=Number(scale.toFixed(2))+'×'
@@ -463,8 +493,8 @@ function Editor(){
   try{
    const media=await decodeFile(file)
    if(request.current!==id){if(media.clip)release(media.clip);return}
-   notify('');setInput(media);play(true);adjust(s=>({...s,pos:50}))
-   const crop=Math.abs(media.width/media.height/(1206/2622)-1)>.002
+   const crop=cropAxis(media)
+   notify('');setInput(media);play(true);adjust(s=>({...s,pos:crop==='Vertical'?0:50}))
    expand(false);setPanel(!clip&&!catalog&&crop?'adjust':'')
   }catch{if(id===request.current)toast(clip?'Video unreadable — try MP4 or WebM':'File unreadable — try another screenshot')}
   finally{if(id===request.current)setDecoding(false)}
@@ -514,7 +544,7 @@ function Editor(){
    }
    if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
   }
-  const away=e=>{if(!catalog&&!e.target.closest('.popup,.trigger,.finder')){if(e.type==='pointerdown')dismiss.current=!!panel;setPanel('')}}
+  const away=e=>{if(!catalog&&!e.target.closest('.popup,.trigger,.finder,[data-slide-crop]')){if(e.type==='pointerdown')dismiss.current=!!panel;setPanel('')}}
   const events={paste,dragover:over,dragleave:out,drop,keydown:key,pointerdown:away,focusin:away}
   for(let name in events)window.addEventListener(name,events[name])
   return ()=>{for(let name in events)window.removeEventListener(name,events[name])}
@@ -585,13 +615,16 @@ function Editor(){
    <section className="artboard" data-fluid={!!mode&&fluid&&!fixedAspect} data-wide={mode?fluid&&!fixedAspect||deviceAspect===16/9:aspect>1} aria-label="Preview">
    <div ref={holder} className="frame-holder stage-slot" style={{'--aspect':mode?deviceAspect:aspect}}>
    <div className="stage" aria-live="polite" ref={stage}
+    data-slide-crop={canSlide||undefined} title={canSlide?'Drag up or down to reposition the screen':undefined}
+    onPointerDown={beginSlide} onPointerMove={slide}
+    onLostPointerCapture={()=>{cropDrag.current=null}}
     onTouchCancel={()=>{swipe.current=null}}
     onTouchStart={e=>swipe.current=!mode&&!panel&&!zoomed&&e.touches.length===1?e.touches[0]:null}
     onTouchEnd={e=>{let start=swipe.current,end=e.changedTouches[0];swipe.current=null
      if(start&&end&&!e.touches?.length&&Math.abs(start.clientX-end.clientX)>50&&Math.abs(start.clientY-end.clientY)<40){dismiss.current=true;step(start.clientX>end.clientX?1:-1)}}}>
     {!!mode&&!catalog&&<Backdrop value={background} video={video} time={backdropTime} paused={!video&&(paused||saving)}/>}
     {(!ready||ready.input!==input)&&!renderFailed&&<span className="loading-preview" role="status">Loading preview…</span>}
-    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&moving?'Drag to move the phone.':mode&&zoomed?'Drag to rotate. Shift-drag or use two fingers to pan.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed)toggleFocus();dismiss.current=false}}/>
+    <canvas id="hero" data-moving={lightweight} aria-busy={!previewReady&&!renderFailed} aria-label={mode&&moving?'Drag to move the phone.':mode&&zoomed?'Drag to rotate. Shift-drag or use two fingers to pan.':mode?'Drag to rotate iPhone. Scroll or twist to tilt. Use Shift and arrow keys for fine steps, or brackets to tilt.':sc.name+' mockup'} ref={hero} onClick={()=>{if(!mode&&!dismiss.current&&!zoomed){if(canSlide&&panel)setPanel('');else toggleFocus()};dismiss.current=false}}/>
     {!!mode&&zoomed&&<canvas className="detail" hidden ref={detail} aria-hidden="true"/>}
     {!!mode&&!panel&&!renderFailed&&<div className="guides" aria-hidden="true" data-move={moving}
      data-center-x={!frame?.x} data-center-y={!frame?.y}/>}
@@ -629,11 +662,11 @@ function Editor(){
    <div className="tools">
     {!expanded&&<Button className="trigger" id="adjust" aria-label="Adjust" aria-expanded={isAdjust} title={mode?'Adjust device':'Adjust screen'} onClick={()=>toggle('adjust')}><SlidersHorizontal className="mobile-icon"/><span>Adjust</span></Button>}
     {adjustPanel&&<div ref={adjustPanel} inert={!isAdjust} data-closing={!isAdjust} className="frost popup controls" role="group" aria-label={mode?'Adjust device':'Adjust screen'}>
-     <div className="topline"><strong>Adjust</strong>{adjusted&&<button className="reset" onClick={()=>{record();adjust(defaults);if(mode)setLightAngle(studioAngle)}}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
+     <div className="topline"><strong>Adjust</strong>{adjusted&&<button className="reset" onClick={()=>{record();adjust(initialAdjust);if(mode)setLightAngle(studioAngle)}}>Reset</button>}<button className="close" aria-label="Close adjustments" onClick={()=>{setPanel('');document.getElementById('adjust').focus()}}><X/></button></div>
      {!!mode&&<LightDial value={lightAngle} onChange={v=>{if(v!==lightAngle){record();setLightAngle(v);quick(true)}}}/>}
      <Adjustment label="Brightness" value={settings.bright} min={55} max={125} onChange={v=>update('bright',v)}/>
      <Adjustment label="Reflection" value={settings.glass} onChange={v=>update('glass',v)}/>
-     {cropped&&<Adjustment label={input.width/input.height>1206/2622?'Horizontal crop':'Vertical crop'} value={settings.pos} onChange={v=>update('pos',v)}/>}
+     {cropped&&<Adjustment label={axis+' crop'} hint={axis==='Vertical'?'Drag ↕ on preview':null} value={settings.pos} onChange={v=>update('pos',v)}/>}
     </div>}
 
    </div>

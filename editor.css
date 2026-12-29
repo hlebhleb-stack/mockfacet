@@ -658,3 +658,6 @@ main header .project-save{margin-left:var(--pair-gap)}
 @container editor (min-width:1000px) and (min-height:551px) and (orientation:landscape){
  .device .artboard[data-fluid=true]{width:100%;height:100%}
 }
+.crop-help{font-size:11px;color:#68686c;font-weight:400}
+main .stage[data-slide-crop]{touch-action:none;user-select:none}
+main .stage[data-slide-crop],main .stage[data-slide-crop] #hero{cursor:ns-resize}
