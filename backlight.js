@@ -69,29 +69,54 @@ export function backlight(photo,scene,makeCanvas){
  }
  // Rightmost mesh intersection per scanline. Remap only the narrow fringe,
  // sampling the wall and fingertips on their respective sides of the phone.
- const edge=new Float32Array(h)
+ const edge=new Float32Array(h),bottom=new Float32Array(w)
  scene.contour.forEach(([ax,ay],i,ring)=>{
   const [bx,by]=ring[(i+1)%ring.length]
   for(let y=Math.ceil(k*Math.min(ay,by));y<k*Math.max(ay,by);y++)
    edge[y]=Math.max(edge[y],ax*k+(bx-ax)*(y-ay*k)/(by-ay))
+  for(let x=Math.ceil(k*Math.min(ax,bx));x<k*Math.max(ax,bx);x++)
+   bottom[x]=Math.max(bottom[x],ay*k+(by-ay)*(x-ax*k)/(bx-ax))
  })
+ // Read the fingertip from the original rows, before displacing them.
+ const tip=d.slice(4*w*950,4*w*1043)
  for(let y=286;y<1355;y++){
   const right=Math.round(edge[y])
   if(!right)continue
   // The old reflective rim extends several pixels into the finger at
   // the rounded corner. Continue clean skin under the antialiased edge.
+  // Sample along the diagonal fingertip rather than across its silhouette.
+  const finger=smooth((y-964)/24)*smooth((1042-y)/20)
   const inset=7*smooth((y-805)/40)*smooth((1355-y)/33)
   for(let j=-8;j<36;j++){
    const x=right+j,i=4*(y*w+x)
    const shift=Math.round(smooth(1-j/36)*(1+9*smooth((895-y)/80)))
    const up=Math.round(shift*Math.max(0,Math.min(1,(440-y)/135)))
    const offset=Math.max(shift,inset*smooth(1-j/22))
-   const s=i+4*(Math.floor(offset)-w*up),fraction=offset%1
+   const rise=finger*offset,dy=rise%1
+   const source=finger?tip:d
+   const s=i+4*(Math.floor(offset)-w*(finger?950+Math.floor(rise):up)),fraction=offset%1
    // Only the fingers receive the contact shadow. A rectangular clip
    // would put a visible horizontal line across the window at fingertip height.
-   const skin=smooth((175-d[s+1])/120)
+   const skin=smooth((175-source[s+1])/120)
    const shade=1-.39*skin*smooth((y-815)/44)*smooth((1355-y)/50)*smooth(1-j/17)
-   for(let c=0;c<3;c++)d[i+c]=(d[s+c]+fraction*(d[s+c+4]-d[s+c]))*shade
+   for(let c=0;c<3;c++){
+    const p=s+c
+    const color=source[p]+fraction*(source[p+4]-source[p])
+    const above=source[p-4*w]+fraction*(source[p+4-4*w]-source[p-4*w])
+    d[i+c]=(color+dy*(above-color))*shade
+   }
+  }
+ }
+ // Continue the supporting finger under the speaker edge. Work along
+ // columns here because the lower rail is almost horizontal.
+ for(let x=1620;x<1806;x++){
+  const amount=8*smooth((x-1620)/32)*smooth((1806-x)/32)
+  for(let y=Math.floor(bottom[x])-5;y<bottom[x]+26;y++){
+   const distance=y-bottom[x]
+   const offset=amount*smooth(1-distance/26)
+   const i=4*(y*w+x),src=i+4*w*Math.floor(offset),t=offset%1
+   const shade=1-.18*(amount/8)*smooth(1-distance/12)
+   for(let c=0;c<3;c++)d[i+c]=(d[src+c]+t*(d[src+c+4*w]-d[src+c]))*shade
   }
  }
  g.putImageData(image,0,0)
