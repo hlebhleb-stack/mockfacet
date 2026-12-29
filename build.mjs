@@ -12,7 +12,7 @@ function url(f,type='png'){
 }
 const trace=(s,width=1672)=>s.replace(/[0-9.]+/g,n=>(Number(n)*850/width).toFixed(3))
 // Finger path traced in the 4K source, relative to the phone inspection area.
-const backlightHand='M180 579 C197 548 217 546 232 546 C256 546 275 559 292 574 C335 610 366 663 375 719 C381 753 383 788 386 819 Q389 849 385 882 L371 984 C473 1029 574 1109 647 1243 L662 1270 L150 1270 Z'
+const backlightHand='M180 579 C197 548 217 546 232 546 C256 546 275 559 292 574 C335 610 366 663 375 719 C381 753 383 788 386 819 Q389 849 385 882 L371 985 C473 1024 574 1109 647 1243 L662 1270 L150 1270 Z'
  .replace(/(\d+) (\d+)/g,(_,x,y)=>[(+x+700)*850/3840,(+y+245)*850/3840].map(v=>v.toFixed(4)).join(' '))
 // The thumb and heel of the hand overlap the near edge in two places.
 // Daylight removes the dark outer matte, so meet its inset thumb tip.

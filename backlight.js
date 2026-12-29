@@ -42,6 +42,36 @@ function fitGrip(d,w){
   const amount=(23*smooth((y-1215)/82)+6*smooth((y-1297)/50))*smooth((1640-y)/145)
   shiftRow(y,Math.min(1178+(y-1290)*1.65,1347+(y-1488)*.8),135,amount)
  }
+ // The source hand has a stair-stepped edge. Continue the same tangent
+ // as the foreground mask across the two exposed sections of the palm.
+ function blendEdge(x,y,distance,stride,weight){
+  const i=4*(y*w+x)
+  const t=smooth(.5+distance/5)
+  const whole=Math.floor(distance),f=distance-whole
+  const a=i-whole*stride
+  for(let c=0;c<3;c++){
+   const skin=(1-f)*d[a+c+stride*11]+f*d[a+c+stride*10]
+   const shade=(1-f)*d[a+c-stride*11]+f*d[a+c-stride*12]
+   d[i+c]+=weight*((1-t)*shade+t*skin-d[i+c])
+  }
+ }
+ for(let x=1070;x<1190;x++){
+  const u=x-1071
+  const edge=1230+.385*u+.00162*u*u
+  const weight=smooth((x-1070)/16)*smooth((1190-x)/15)
+  for(let y=Math.floor(edge)-10;y<=edge+10;y++){
+   const delta=y+.5-edge
+   blendEdge(x,y,delta,4*w,weight*smooth((10-Math.abs(delta))/4))
+  }
+ }
+ for(let y=1478;y<1538;y++){
+  const edge=1347+.56*(y-1488)
+  const weight=smooth((y-1478)/9)*smooth((1538-y)/23)
+  for(let x=Math.floor(edge)-10;x<=edge+10;x++){
+   const delta=edge-x-.5
+   blendEdge(x,y,delta,-4,weight*smooth((10-Math.abs(delta))/4))
+  }
+ }
 }
 export function backlight(photo,scene,makeCanvas){
  if(plates.has(photo))return plates.get(photo)
